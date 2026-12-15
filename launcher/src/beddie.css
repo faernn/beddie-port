@@ -440,3 +440,14 @@ details[open] > summary.card-head::after {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Content sits at the top of the page instead of spreading down it. */
+#pane,
+#pane > * {
+  flex: none;
+}
+
+#pane > .mods-page,
+#pane > div:has(> .mod-head) {
+  align-content: start;
+}
