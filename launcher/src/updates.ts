@@ -1,3 +1,4 @@
+import { BRAND } from './brand'
 import { backendText } from './backend-text'
 import { icons } from './controls'
 import { setNotice } from './feedback'
@@ -33,10 +34,10 @@ function releaseSummary(info: UpdateInfo): string {
 
 function updateMenu(): string {
   return `<button type="button" class="rail-update-btn" id="rail-update-btn" popovertarget="update-menu"
-      aria-label="${tx('VODKA version')}"></button>
-    <div class="action-menu" popover id="update-menu" role="group" aria-label="${tx('VODKA update')}">
+      aria-label="${tx('Beddie version')}"></button>
+    <div class="action-menu" popover id="update-menu" role="group" aria-label="${tx('Beddie update')}">
       <p>${tx('Installed v{0}', state.boot.appVersion)}</p>
-      ${state.boot.platform?.updateMode === 'manual' ? `
+      ${!BRAND.updates ? '' : state.boot.platform?.updateMode === 'manual' ? `
       <p>${tx('Download {0} and extract it into a new folder.', state.boot.platform.archive)}</p>
       <button type="button" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>` : `
       <button type="button" data-action="review-update" id="menu-update" hidden></button>
@@ -57,7 +58,7 @@ function drawUpdateUi(): void {
     rail.disabled = state.updateInstalling
     rail.classList.toggle('has-update', !!available)
     const label = state.updateInstalling ? t('Updating…') : state.updateChecking ? t('Checking…')
-      : available ? t('Update v{0}', available.latestVersion) : t('Updates')
+      : available ? t('Update v{0}', available.latestVersion) : BRAND.updates ? t('Updates') : ''
     rail.innerHTML = `<bdi dir="ltr" class="rail-update-ver">v${esc(version)}</bdi><span class="rail-update-label">${esc(label)}</span>
       ${available ? `<span class="compact-update">${icons.download}<bdi dir="ltr">v${esc(available.latestVersion)}</bdi></span>` : ''}`
     rail.title = `VODKA v${version} · ${available ? t('Update v{0}', available.latestVersion) : label}`

@@ -11,7 +11,14 @@ type GraphicsPreset = {
   settings: Values
 }
 
-const profiles = [
+type Profile = {
+  id: string; label: string; console: string; mode: string; texture: string; draw: string; density: string; blur: string
+  /** Frames are capped and frame generation stays off: it takes video memory a 6 GB card does not have. */
+  cap?: string
+}
+
+const profiles: Profile[] = [
+  { id: 'vram-6gb', label: '6 GB', console: 'series-s', mode: 'performance', texture: '1 level down', draw: '80%', density: '50%', blur: 'off', cap: '30' },
   { id: 'performance', label: 'Performance', console: 'series-s', mode: 'performance', texture: '1 level down', draw: '80%', density: '65%', blur: 'off' },
   { id: 'balanced', label: 'Balanced', console: 'series-s', mode: 'quality', texture: 'full', draw: '100%', density: '100%', blur: 'default' },
   { id: 'quality', label: 'Quality', console: 'series-x', mode: 'native', texture: 'full', draw: '125%', density: '100%', blur: 'default' },
@@ -44,11 +51,16 @@ function graphicsPresets() {
       texture_detail: profile.texture, draw_scale: profile.draw, crowd_density: profile.density,
       traffic_density: profile.density, motion_blur: profile.blur, depth_of_field: profile.blur,
     })
+    if (profile.cap) {
+      Object.assign(settings, { frame_rate: profile.cap, ray_reconstruction: 'off' })
+      if ('frame_generation' in settings) settings.frame_generation = 'off'
+    }
     const mode = profile.mode === 'native' && !nvidia ? t('Native') : formatChoiceLabel(profile.mode)
     const description = [
       profile.console === 'series-s' ? 'Series S' : 'Series X',
       ...(presetOverrides().length
         ? [upscalingPresetLabel(nvidia, profile.mode)]
+        : profile.cap ? [`${nvidia ? 'DLSS' : 'FSR'} ${mode}`, `${t('Frame generation')}: ${t('Off')}`, `${t('FPS cap')} ${profile.cap}`]
         : [t('{0} {1} + {0} FG 2×', nvidia ? 'DLSS' : 'FSR', mode), ...(nvidia ? [t('Reflex and MFG-Unlocker on')] : [])]),
       t('Textures {0}', formatChoiceLabel(profile.texture)),
       t('Draw distance {0}', profile.draw), t('Crowds and traffic {0}', profile.density),

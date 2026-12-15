@@ -1,0 +1,14 @@
+# Beddie değişiklikleri
+
+Taban: VODKA 0.7.5 (`926b76c`). Değişiklik tarihi: 16 Aralık 2026.
+
+- Launcher: logo, simge, renkler, Oyna sayfasındaki günbatımı görseli, "6 GB" ön ayarı (`launcher/src/graphics-presets.ts`).
+- Oyun içi panel: "ember" renk sabitleri (`crates/larp-gpu/src/overlay.rs`).
+- Güncelleyici arayüzde kapalı (`launcher/src/brand.ts`). Uygulama kimliği `app.beddie.launcher`.
+
+## İlk sürümden önce
+
+- [ ] Windows'ta derle ve dene. Rust tarafı bu değişikliklerden sonra derlenmedi.
+- [ ] Depo adresi belli olunca değiştir: `launcher/src-tauri/src/updater.rs` (`REPO`, `Source`), `main.rs` (`releases`, `fluxer`, `kofi` bağlantıları), `diagnostics.rs` (hata bildirme adresi). Şu an hepsi VODKA'ya gider.
+- [ ] 6 GB kartta VRAM, gerçek FPS ve %1 low ölç.
+- [ ] Güncelleyiciyi ancak kendi sürüm akışın hazır olunca aç: `BRAND.updates`.

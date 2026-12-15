@@ -1,3 +1,4 @@
+import { BRAND } from '../../brand'
 import { renderPins } from '../../runner-settings'
 import {
   advancedEngineFields, advancedGroup, advancedGroups, advancedOverrideFields,
@@ -98,10 +99,10 @@ function gameRows(): string {
     <div class="flat-rows">
       <div class="setting-row" data-row-key="version">
         <div class="setting-info">
-          <span class="setting-label">${tx('VODKA version')}</span>
+          <span class="setting-label">${tx('Beddie version')}</span>
         </div>
         <div class="setting-control-cell">
-          ${state.boot?.platform?.updateMode === 'manual'
+          ${!BRAND.updates ? `v${esc(state.boot.appVersion)}` : state.boot?.platform?.updateMode === 'manual'
             ? `<button type="button" class="btn sm" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>`
             : `<button type="button" class="btn sm" data-action="previous-versions">
             ${icons.revert}<span>${tx('Other versions')}</span>
