@@ -153,7 +153,7 @@ function group(label: string, contents: string): string {
 export function renderSection(section: Section, filtering: boolean): string {
   switch (section.id) {
     case 'upscaling':
-      return (filtering ? '' : renderUpscalingPreset() + renderDlssRuntimeCallouts()) + fields(section.keys)
+      return (filtering ? '' : (state.advanced ? renderUpscalingPreset() : '') + renderDlssRuntimeCallouts()) + fields(section.keys)
     case 'keybinds':
       return renderKeybindsTab()
     case 'game':

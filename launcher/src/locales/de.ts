@@ -165,7 +165,6 @@ export default {
   "System": "System",
   "Logs": "Protokolle",
   "Changes here apply the next time you start the game. Press F10 in game to change settings now.": "Änderungen hier gelten ab dem nächsten Spielstart. Drücke im Spiel F10, um Einstellungen sofort zu ändern.",
-  "Check Logs for mods that failed to load.": "Prüfe unter „Protokolle“, welche Mods nicht geladen wurden.",
   "The game closed unexpectedly": "Das Spiel wurde unerwartet beendet",
   "Problems": "Probleme",
   "Copy diagnostics": "Diagnosedaten kopieren",

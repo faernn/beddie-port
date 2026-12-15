@@ -126,7 +126,6 @@ export default {
   "System": "Система",
   "Logs": "Журналы",
   "Changes here apply the next time you start the game. Press F10 in game to change settings now.": "Изменения вступят в силу при следующем запуске игры. Чтобы изменить настройки сейчас, нажмите F10 в игре.",
-  "Check Logs for mods that failed to load.": "В разделе «Журналы» проверьте, какие моды не загрузились.",
   "The game closed unexpectedly": "Игра неожиданно закрылась",
   "Problems": "Проблемы",
   "Copy diagnostics": "Копировать диагностику",

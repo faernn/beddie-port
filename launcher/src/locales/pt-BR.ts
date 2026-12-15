@@ -165,7 +165,6 @@ export default {
   "System": "Sistema",
   "Logs": "Logs",
   "Changes here apply the next time you start the game. Press F10 in game to change settings now.": "Estas mudanças só valem na próxima vez que você iniciar o jogo. Para ajustar agora, pressione F10 no jogo.",
-  "Check Logs for mods that failed to load.": "Veja em Logs quais mods não foram carregados.",
   "The game closed unexpectedly": "O jogo fechou inesperadamente",
   "Problems": "Problemas",
   "Copy diagnostics": "Copiar diagnóstico",

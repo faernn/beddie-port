@@ -128,7 +128,6 @@ export default {
   "System": "النظام",
   "Logs": "السجلات",
   "Changes here apply the next time you start the game. Press F10 in game to change settings now.": "تسري التغييرات هنا عند تشغيل اللعبة مجددًا. لتعديل الإعدادات الآن، اضغط F10 داخل اللعبة.",
-  "Check Logs for mods that failed to load.": "راجع «السجلات» لمعرفة التعديلات التي تعذّر تحميلها.",
   "The game closed unexpectedly": "أُغلقت اللعبة بشكل غير متوقع",
   "Problems": "المشكلات",
   "Copy diagnostics": "نسخ بيانات التشخيص",

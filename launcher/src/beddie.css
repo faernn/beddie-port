@@ -210,7 +210,7 @@
 
 .hero .foot-status {
   flex: none;
-  max-width: 240px;
+  max-width: 320px;
   margin: 0;
   padding-inline: 12px;
   background: rgb(11 9 16 / 0.74);

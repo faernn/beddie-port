@@ -130,7 +130,6 @@ export default {
   "System": "시스템",
   "Logs": "로그",
   "Changes here apply the next time you start the game. Press F10 in game to change settings now.": "여기서 변경한 설정은 다음 게임 실행 시 적용됩니다. 바로 변경하려면 게임에서 F10을 누르세요.",
-  "Check Logs for mods that failed to load.": "로그에서 불러오지 못한 모드를 확인하세요.",
   "The game closed unexpectedly": "게임이 예기치 않게 종료되었습니다",
   "Problems": "문제",
   "Copy diagnostics": "진단 정보 복사",

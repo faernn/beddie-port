@@ -130,7 +130,6 @@ export default {
   "System": "系統",
   "Logs": "記錄",
   "Changes here apply the next time you start the game. Press F10 in game to change settings now.": "此處的變更會在下次啟動遊戲時生效。如要立即調整設定，請在遊戲中按 F10。",
-  "Check Logs for mods that failed to load.": "請在「記錄」中查看哪些模組載入失敗。",
   "The game closed unexpectedly": "遊戲意外關閉",
   "Problems": "問題",
   "Copy diagnostics": "複製診斷資訊",

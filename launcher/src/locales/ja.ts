@@ -127,7 +127,6 @@ export default {
   "System": "システム",
   "Logs": "ログ",
   "Changes here apply the next time you start the game. Press F10 in game to change settings now.": "ここでの変更は次回ゲームを起動したときに反映されます。今すぐ変更するには、ゲーム中に F10 を押してください。",
-  "Check Logs for mods that failed to load.": "読み込みに失敗した MOD がないか「ログ」を確認してください。",
   "The game closed unexpectedly": "ゲームが予期せず終了しました",
   "Problems": "問題",
   "Copy diagnostics": "診断情報をコピー",
