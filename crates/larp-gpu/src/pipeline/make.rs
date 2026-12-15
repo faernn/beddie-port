@@ -1554,7 +1554,9 @@ fn lazy_pipelines() -> bool {
 /// Mark it *before* either path can warm and discard a previously used PSO.
 fn prior_draws() -> &'static HashSet<String> {
     static DRAWN: OnceLock<HashSet<String>> = OnceLock::new();
-    DRAWN.get_or_init(super::created::drawn)
+    DRAWN.get_or_init(|| {
+        super::created::drawn_to_keep(total_ram_gib(), crate::host::adapter_memory_if_initialized())
+    })
 }
 
 fn prior_quads() -> &'static HashSet<String> {

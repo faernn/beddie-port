@@ -110,6 +110,7 @@ const RUNTIME_ONLY: &[&str] = &[
     // Resource placement and which thread records the same command lists.
     "LARP_SHADOW_SLABS", "LARP_COPY_SLAB", "LARP_DEFER_LISTS",
     "LARP_KEEP_DRAWN_PIPELINES",
+    "LARP_DRAWN_CAP",
     "LARP_KEEP_WORLD_LOAD",
     "LARP_KEPT_MIPS_MB",
     "LARP_QUAD_PREWARM",

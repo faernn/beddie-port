@@ -158,12 +158,13 @@ function scheduleColorSave(): void {
   }, 220)
 }
 
-async function refreshSettings(report = false): Promise<void> {
-  if (state.savingCount > 0 || Object.keys(state.pendingSettingWrites).length > 0 || !state.config.paths.dataDir) return
+/** True once `state.values` holds what is on disk. */
+async function refreshSettings(report = false): Promise<boolean> {
+  if (state.savingCount > 0 || Object.keys(state.pendingSettingWrites).length > 0 || !state.config.paths.dataDir) return false
   const request = ++state.settingsRequest
   try {
     const snapshot = await invoke<Values>('load_settings', { dataDir: state.config.paths.dataDir })
-    if (request !== state.settingsRequest) return
+    if (request !== state.settingsRequest) return false
     const changed = JSON.stringify(snapshot) !== JSON.stringify(state.values)
     state.values = snapshot
     if (changed) {
@@ -171,8 +172,10 @@ async function refreshSettings(report = false): Promise<void> {
       else if (state.tab === 'Settings' && (state.search || state.changedOnly || state.settingsTab !== 'folders')) views.refreshSettingsViewPreservingFocus()
     }
     if (report) setNotice(t('Reloaded settings.ini from disk.'))
+    return true
   } catch (error) {
     if (report && request === state.settingsRequest) setNotice(error, true)
+    return false
   }
 }
 

@@ -1,6 +1,7 @@
 import { advancedEngineFields, graphicsTabFields, postfxFields, upscalingTabFields, worldFields } from './controls'
 import { t } from './i18n'
-import { flushSettingWrites, saveConfig } from './persistence'
+import { flushSettingWrites, refreshSettings, saveConfig } from './persistence'
+import { type LookId, outputFor, type Pc, planLooks, recommendedLook } from './pc-looks'
 import { formatChoiceLabel, isNvidiaGpu, settingValue } from './render'
 import { state } from './state'
 import { type LaunchOptions, type Values } from './types'
@@ -11,19 +12,6 @@ type GraphicsPreset = {
   settings: Values
 }
 
-type Profile = {
-  id: string; label: string; console: string; mode: string; texture: string; draw: string; density: string; blur: string
-  /** Frames are capped and frame generation stays off: it takes video memory a 6 GB card does not have. */
-  cap?: string
-}
-
-const profiles: Profile[] = [
-  { id: 'vram-6gb', label: '6 GB', console: 'series-s', mode: 'performance', texture: '1 level down', draw: '80%', density: '50%', blur: 'off', cap: '30' },
-  { id: 'performance', label: 'Performance', console: 'series-s', mode: 'performance', texture: '1 level down', draw: '80%', density: '65%', blur: 'off' },
-  { id: 'balanced', label: 'Balanced', console: 'series-s', mode: 'quality', texture: 'full', draw: '100%', density: '100%', blur: 'default' },
-  { id: 'quality', label: 'Quality', console: 'series-x', mode: 'native', texture: 'full', draw: '125%', density: '100%', blur: 'default' },
-]
-
 function presetOverrides(): [string, string][] {
   const pins = state.config.linux?.pins
   if (!pins) return []
@@ -31,48 +19,67 @@ function presetOverrides(): [string, string][] {
     .flatMap(key => pins[key] ? [[key, pins[key]]] : [])
 }
 
-function upscalingPreset(nvidia: boolean, mode: string): GraphicsPreset {
-  const provider = nvidia ? 'dlss' : 'fsr'
-  const settings: Values = {
-    upscaler: provider, upscaler_mode: mode, frame_generator: provider, frame_generation: '2x',
-  }
-  // Compute the writable subset once. Matching, preview and apply must agree.
-  for (const [key] of presetOverrides()) delete settings[key]
-  if (nvidia) settings.reflex = 'on'
-  return { launch: nvidia ? { useMfgUnlocker: true } : {}, settings }
+/** Size of the screen the launcher is on, in real pixels. */
+function screenSize(): { width: number; height: number } {
+  const ratio = window.devicePixelRatio || 1
+  return { width: Math.round(window.screen.width * ratio), height: Math.round(window.screen.height * ratio) }
 }
 
+/** What the launcher knows about this PC, and the output to set when the player has not chosen one. */
+function thisPc(): { pc: Pc; output: string } {
+  const gpu = state.hardware?.gpu ?? ''
+  const vramGb = state.hardware?.vramBytes ? state.hardware.vramBytes / 2 ** 30 : null
+  const chosen = state.config.launch.resolution
+  // Linux profiles inherit the size from their runner unless it is set here.
+  const output = chosen !== 'default' || state.config.linux ? ''
+    : outputFor(screenSize(), vramGb, gpu, state.definitions.get('resolution')?.choices ?? [])
+  const lines = Number((output || chosen).split('x')[1]) || 1080
+  return { pc: { gpu, nvidia: isNvidiaGpu(), vramGb, cores: state.hardware?.logicalCores ?? 0, lines }, output }
+}
+
+const lookLabels: Record<LookId, string> = { smooth: 'Smooth', balanced: 'Balanced', sharp: 'Sharp' }
+
 function graphicsPresets() {
-  const nvidia = isNvidiaGpu()
-  return profiles.map(profile => {
-    const { launch, settings } = upscalingPreset(nvidia, profile.mode)
-    launch.console = profile.console
-    Object.assign(settings, {
-      texture_detail: profile.texture, draw_scale: profile.draw, crowd_density: profile.density,
-      traffic_density: profile.density, motion_blur: profile.blur, depth_of_field: profile.blur,
-    })
-    if (profile.cap) {
-      Object.assign(settings, { frame_rate: profile.cap, ray_reconstruction: 'off' })
-      if ('frame_generation' in settings) settings.frame_generation = 'off'
+  const { pc, output } = thisPc()
+  const recommended = recommendedLook(pc)
+  return planLooks(pc).map(look => {
+    const settings: Values = {
+      upscaler: look.provider, upscaler_mode: look.mode, frame_generator: look.provider, frame_generation: look.frameGeneration,
+      frame_rate: look.fps, ray_reconstruction: look.rayReconstruction,
+      texture_detail: look.texture, draw_scale: look.draw, crowd_density: look.population, traffic_density: look.population,
+      motion_blur: look.blur, depth_of_field: look.blur,
     }
-    const mode = profile.mode === 'native' && !nvidia ? t('Native') : formatChoiceLabel(profile.mode)
+    if (pc.nvidia) settings.reflex = 'on'
+    const overrides = presetOverrides()
+    const excluded = overrides.map(([key, value]) =>
+      t('{0}: {1}', t(state.definitions.get(key)?.label ?? key), formatChoiceLabel(value)))
+    for (const [key] of overrides) delete settings[key]
+    const launch: Partial<LaunchOptions> = { console: look.console }
+    if (look.provider === 'dlss') launch.useMfgUnlocker = true
+    if (output) launch.resolution = output
+    const upscaler = `${look.provider.toUpperCase()} ${look.mode === 'native' && look.provider === 'fsr' ? t('Native') : formatChoiceLabel(look.mode)}`
+    const fg = look.frameGeneration === 'off' ? '' : 'FG 2×'
     const description = [
-      profile.console === 'series-s' ? 'Series S' : 'Series X',
-      ...(presetOverrides().length
-        ? [upscalingPresetLabel(nvidia, profile.mode)]
-        : profile.cap ? [`${nvidia ? 'DLSS' : 'FSR'} ${mode}`, `${t('Frame generation')}: ${t('Off')}`, `${t('FPS cap')} ${profile.cap}`]
-        : [t('{0} {1} + {0} FG 2×', nvidia ? 'DLSS' : 'FSR', mode), ...(nvidia ? [t('Reflex and MFG-Unlocker on')] : [])]),
-      t('Textures {0}', formatChoiceLabel(profile.texture)),
-      t('Draw distance {0}', profile.draw), t('Crowds and traffic {0}', profile.density),
-      t('Motion blur and depth of field {0}', formatChoiceLabel(profile.blur)),
+      ...(output ? [formatChoiceLabel(output)] : []),
+      look.console === 'series-s' ? 'Series S' : 'Series X',
+      ...('upscaler' in settings && 'upscaler_mode' in settings ? [upscaler] : []),
+      ...('frame_rate' in settings ? [`${t('FPS cap')} ${look.fps}`] : []),
+      ...('frame_generation' in settings ? [`${t('Frame generation')}: ${fg ? '2×' : t('Off')}`] : []),
+      t('Textures {0}', formatChoiceLabel(look.texture)),
+      t('Draw distance {0}', look.draw), t('Crowds and traffic {0}', look.population),
+      t('Motion blur and depth of field {0}', formatChoiceLabel(look.blur)),
+      ...(excluded.length ? [t('Unchanged by preset · {0}', excluded.join(', '))] : []),
     ].join(' · ')
-    const tags = [profile.cap ? profile.cap + ' FPS' : 'FG 2×', nvidia ? 'DLSS' : 'FSR', profile.console === 'series-s' ? 'Series S' : 'Series X']
-    return { id: profile.id, label: profile.label, description, tags, launch, settings }
+    const tags = [
+      ...('frame_rate' in settings ? [look.fps + ' FPS'] : []),
+      ...('frame_generation' in settings && fg ? [fg] : []),
+      ...('upscaler' in settings && 'upscaler_mode' in settings ? [upscaler] : []),
+    ]
+    return { id: look.id, label: lookLabels[look.id], recommended: look.id === recommended, description, tags, launch, settings }
   })
 }
 
-// Preserve the player's output size, FPS cap and other independent choices.
-// Track them alongside the preset so changing any graphics row also clears it.
+// Keep the choices a look does not make alongside it, so changing any graphics row also clears it.
 function graphicsSnapshot(): string {
   return JSON.stringify([...graphicsTabFields, ...postfxFields, ...upscalingTabFields, ...worldFields, ...advancedEngineFields]
     .map(key => key in state.config.launch ? state.config.launch[key as keyof LaunchOptions] : settingValue(key)))
@@ -106,33 +113,24 @@ function applyPreset({ launch, settings }: GraphicsPreset, label: string): void 
 function applyGraphicsPreset(id: string): void {
   const preset = graphicsPresets().find(item => item.id === id)
   if (!preset || state.hardwarePending) return
-  applyPreset(preset, presetOverrides().length ? preset.description : t(preset.label))
+  applyPreset(preset, preset.label)
   snapshot = graphicsSnapshot()
   try { localStorage.setItem(snapshotKey, snapshot) } catch { /* session only */ }
   views.refreshSettingsViewPreservingFocus()
 }
 
-function upscalingPresetLabel(nvidia: boolean, mode = 'quality'): string {
-  const overrides = presetOverrides()
-  if (overrides.length) {
-    const { settings } = upscalingPreset(nvidia, mode)
-    const applied = ['upscaler', 'upscaler_mode', 'frame_generator', 'frame_generation']
-      .filter(key => key in settings)
-      .map(key => t('{0}: {1}', t(state.definitions.get(key)?.label ?? key), formatChoiceLabel(settings[key])))
-    if (nvidia) applied.push(t('Reflex and MFG-Unlocker on'))
-    const excluded = overrides.map(([key, value]) =>
-      t('{0}: {1}', t(state.definitions.get(key)?.label ?? key), formatChoiceLabel(value)))
-    return [...applied, t('Unchanged by preset · {0}', excluded.join(', '))].join(' · ')
-  }
-  return nvidia ? t('DLSS Quality + DLSS FG 2× + Reflex + MFG-Unlocker') : t('FSR Quality + FSR FG 2×')
+// A new installation starts on the look worked out for its PC. Anything the
+// player has already chosen, here or in settings.ini, is left alone.
+async function chooseFirstLook(): Promise<void> {
+  const waiting = (): boolean => state.hardwarePending || !state.hardware?.vramBytes || !state.ready ||
+    state.firstRunPending || !!state.process?.active || !!state.config.linux
+  try { if (localStorage.getItem(snapshotKey)) return } catch { return }
+  // Judge by what is on disk, never by an empty list that failed to load.
+  if (waiting() || !await refreshSettings() || waiting()) return
+  const look = graphicsPresets().find(item => item.recommended)
+  if (!look || state.config.launch.console !== state.boot.defaultLaunch.console ||
+      Object.keys(look.settings).some(key => settingValue(key) !== 'default')) return
+  applyGraphicsPreset(look.id)
 }
 
-// The Settings shortcut changes only upscaling and frame generation.
-function applyBestPreset(): void {
-  if (state.hardwarePending) return
-  const nvidia = isNvidiaGpu()
-  applyPreset(upscalingPreset(nvidia, 'quality'), upscalingPresetLabel(nvidia))
-  views.refreshSettingsViewPreservingFocus()
-}
-
-export { applyBestPreset, applyGraphicsPreset, graphicsPresets, matchesPreset, presetOverrides, upscalingPresetLabel }
+export { applyGraphicsPreset, chooseFirstLook, graphicsPresets, matchesPreset, presetOverrides }

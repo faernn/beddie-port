@@ -3,32 +3,38 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { advancedEngineFields, graphicsTabFields, postfxFields, upscalingTabFields, worldFields } from '../src/controls.ts'
+import { outputFor, planLooks, recommendedLook } from '../src/pc-looks.ts'
 import { ShaderStats } from '../src/shaderStats.ts'
 import { launcherScript, statements } from './launcher-source.mjs'
 
 // Exercise the actual page logic, mocking only the host, storage and queues.
-const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGraphicsPreset', 'applyBestPreset', 'applyPreset', 'presetOverrides', 'upscalingPreset', 'graphicsPresets',
+const names = ['getFieldDimState', 'runAction', 'applyGraphicsPreset', 'applyPreset', 'presetOverrides', 'graphicsPresets', 'thisPc', 'chooseFirstLook',
   'showFirstRun', 'requiredSetupFailure', 'firstRunReady', 'firstRunPlayHint', 'firstRunSubtitle',
   'matchesPreset', 'graphicsSnapshot', 'settingValue', 'formatChoiceLabel', 'beginPreparation', 'finishPreparation',
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',
-  'requestPlayAfterFocus', 'renderFactsBarInner', 'recommendedLook']
-const variables = ['TITLE_CASE', 'profiles', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart']
+  'requestPlayAfterFocus', 'renderFactsBarInner']
+const variables = ['TITLE_CASE', 'lookLabels', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart']
 const parts = statements.filter(node =>
   (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) ||
   (ts.isVariableStatement(node) && variables.includes(node.declarationList.declarations[0].name.getText())))
 assert.equal(parts.length, names.length + variables.length)
 const script = launcherScript(parts.map(node => node.getText().replace(/^export /, '')).join('\n'))
 
+const outputs = ['1280x720', '1920x1080', '2560x1440', '3840x2160', '2560x1080', '3440x1440', '1920x1200']
+
 function fixture(nvidia = true) {
   const elements = {}
   const writes = []
   const state = {
     advancedEngineFields, graphicsTabFields, postfxFields, upscalingTabFields, worldFields, elements, writes,
-    ready: true, hardwarePending: false, values: { frame_rate: '40' }, pendingSettingWrites: {},
+    ready: true, hardwarePending: false, values: {}, pendingSettingWrites: {},
     config: { launch: { console: 'series-s', resolution: '1920x1080' }, paths: { cacheDir: 'cache' } },
     shaderStats: new ShaderStats(), telemetry: { startedAt: 1000 }, Date: { now: () => 11000 },
     setupChecks: [], selectedRuntimes: () => ({ pending: [], recommended: [] }),
+    outputFor, planLooks, recommendedLook, definitions: new Map([['resolution', { choices: outputs }]]),
+    hardware: { gpu: nvidia ? 'NVIDIA GeForce RTX 4060' : 'AMD Radeon RX 7600', vramBytes: 8 * 2 ** 30, logicalCores: 12 },
+    localStorage: { getItem: () => null, setItem() {} }, screenSize: () => ({ width: 1920, height: 1080 }), refreshSettings: async () => true,
     isNvidiaGpu: () => nvidia, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},
     el: id => elements[id], icons: { play: 'play', stop: 'stop' }, esc: String, tx: String,
     t: (key, ...values) => key.replace(/\{(\d+)\}/g, (_, index) => values[index]),
@@ -40,43 +46,46 @@ function fixture(nvidia = true) {
   return state
 }
 
-test('presets use one batch, preserve resolution and cap, and describe actual GPU choices', () => {
+test('looks use one batch, keep a chosen resolution, and describe what they write', () => {
   for (const nvidia of [true, false]) {
     const s = fixture(nvidia)
-    for (const [id, mode, draw, density] of [
-      ['performance', 'performance', '80%', '65%'], ['balanced', 'quality', '100%', '100%'],
-      ['quality', 'native', '125%', '100%'],
-    ]) {
+    for (const id of ['smooth', 'balanced', 'sharp']) {
       s.applyGraphicsPreset(id)
       const [config, batch] = s.writes.splice(0)
       assert.equal(config, 'config')
       assert.equal(s.writes.length, 0)
-      assert.equal(batch.frame_generation, '2x')
-      assert.equal(batch.frame_generator, nvidia ? 'dlss' : 'fsr')
-      assert.equal(batch.upscaler, batch.frame_generator)
-      assert.equal(batch.upscaler_mode, mode)
-      assert.equal(batch.draw_scale, draw)
-      assert.equal(batch.crowd_density, density)
-      assert.equal(batch.traffic_density, density)
+      assert.equal(batch.frame_generation, 'off')
+      assert.equal(batch.frame_rate, '30')
+      assert.equal(batch.upscaler, nvidia ? 'dlss' : 'fsr')
+      assert.equal(batch.frame_generator, batch.upscaler)
+      assert.equal(batch.traffic_density, batch.crowd_density)
       assert.equal(batch.reflex, nvidia ? 'on' : undefined)
       assert.equal(s.config.launch.useMfgUnlocker, nvidia ? true : undefined)
-      assert.equal(s.config.launch.console, id === 'quality' ? 'series-x' : 'series-s')
       assert.equal(s.config.launch.resolution, '1920x1080')
-      assert.equal(s.values.frame_rate, '40')
       const selected = s.graphicsPresets().find(s.matchesPreset)
       assert.equal(selected.id, id)
-      assert.match(selected.description, nvidia ? /DLSS FG 2×/ : /FSR FG 2×/)
-      assert.ok(selected.description.includes(draw) && selected.description.includes(density))
+      assert.ok(selected.description.includes(batch.draw_scale) && selected.description.includes(batch.crowd_density))
       assert.doesNotMatch(selected.description, /Gi?B/)
-      if (!nvidia) assert.doesNotMatch(selected.description, /Reflex|DLAA|MFG/)
+      if (!nvidia) assert.doesNotMatch(selected.description, /Reflex|DLAA|DLSS/)
     }
   }
 })
 
-test('individual changes clear the preset and the Settings shortcut remains limited to upscaling', () => {
+test('a look sets the output of the screen only where none was chosen, and stays selected', () => {
+  const s = fixture()
+  s.config.launch.resolution = 'default'
+  s.applyGraphicsPreset('balanced')
+  assert.equal(s.config.launch.resolution, '1920x1080')
+  assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'balanced')
+  s.config.launch.resolution = '1280x720'
+  s.applyGraphicsPreset('sharp')
+  assert.equal(s.config.launch.resolution, '1280x720')
+})
+
+test('individual changes clear the look', () => {
   const s = fixture()
   s.hardwarePending = true
-  s.applyGraphicsPreset('quality')
+  s.applyGraphicsPreset('sharp')
   assert.deepEqual(s.writes, [])
   s.hardwarePending = false
   s.applyGraphicsPreset('balanced')
@@ -89,10 +98,25 @@ test('individual changes clear the preset and the Settings shortcut remains limi
     else target[key] = previous
     assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'balanced')
   }
-  s.applyBestPreset()
-  assert.deepEqual(s.writes.at(-1), {
-    upscaler: 'dlss', upscaler_mode: 'quality', frame_generator: 'dlss', frame_generation: '2x', reflex: 'on',
-  })
+})
+
+test('a new installation starts on the recommended look and never overrides a choice', async () => {
+  const start = async change => {
+    const s = fixture()
+    s.boot = { defaultLaunch: { console: 'series-s' } }
+    change?.(s)
+    await s.chooseFirstLook()
+    return s
+  }
+  const s = await start()
+  assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'balanced')
+  assert.equal((await start(s => { s.hardware.vramBytes = 6 * 2 ** 30 })).values.texture_detail, '2 levels down')
+  for (const change of [
+    s => { s.values.texture_detail = 'full' }, s => { s.config.launch.console = 'series-x' }, s => { s.firstRunPending = true },
+    s => { s.ready = false }, s => { s.hardwarePending = true }, s => { s.hardware = undefined }, s => { s.config.linux = { pins: {} } },
+    s => { s.process = { active: true } }, s => { s.refreshSettings = async () => false },
+    s => { s.localStorage = { getItem: () => 'chosen before' } }, s => { s.localStorage = { getItem() { throw new Error('blocked') } } },
+  ]) assert.deepEqual((await start(change)).writes, [], String(change))
 })
 
 test('Play when done is consumed once and only a successful current run establishes readiness', () => {
@@ -244,46 +268,33 @@ test('Play and Settings install only missing components and preserve a custom gr
     assert.deepEqual([s.config, s.values], before)
     assert.deepEqual(s.writes, [])
     assert.equal(s.runtimeNote('dlss'), '')
-    await s.runAction('apply-best-preset')
-    assert.equal(s.config.launch.useMfgUnlocker, true)
-    assert.equal(s.values.frame_generation, '2x')
-    assert.equal(s.writes.length, 2)
   }
 })
 
-test('N05 presets describe, write and match the effective values with pinned frame generation', () => {
+test('N05 looks describe, write and match the effective values with pinned settings', () => {
   for (const nvidia of [true, false]) {
     const s = fixture(nvidia)
+    s.hardware = { gpu: nvidia ? 'NVIDIA GeForce RTX 3060' : 'AMD Radeon RX 6700 XT', vramBytes: 12 * 2 ** 30, logicalCores: 12 }
+    s.definitions.set('frame_generation', { label: 'Frame generation' })
+    s.applyGraphicsPreset('balanced')
+    assert.equal(s.writes.at(-1).frame_generation, '2x')
+    s.values = {}
     s.config.linux = { pins: { frame_generation: 'off' } }
-    s.definitions = new Map([['frame_generation', { label: 'Frame generation' }]])
-    const feedback = []
-    const flush = s.flushSettingWrites
-    s.flushSettingWrites = label => { feedback.push(label); flush() }
-    s.applyBestPreset()
     s.applyGraphicsPreset('balanced')
     const selected = s.graphicsPresets().find(s.matchesPreset)
     assert.equal(selected.id, 'balanced')
-    for (const text of [selected.description, ...feedback]) {
-      assert.doesNotMatch(text, /2[×x]/)
-      assert.match(text, /Unchanged by preset · Frame generation: Off/)
-    }
-    assert.equal(feedback.length, 2)
-    for (const changes of s.writes.filter(write => typeof write === 'object')) {
-      assert.equal('frame_generation' in changes, false)
-      assert.equal(changes.upscaler, nvidia ? 'dlss' : 'fsr')
-    }
+    assert.doesNotMatch(selected.description + selected.tags, /2[×x]/)
+    assert.match(selected.description, /Unchanged by preset · Frame generation: Off/)
+    assert.equal('frame_generation' in s.writes.at(-1), false)
     assert.equal(s.settingValue('frame_generation'), 'off')
-    delete s.config.linux.pins.frame_generation
-    s.applyBestPreset()
-    assert.equal(s.settingValue('frame_generation'), '2x')
-    assert.match(feedback.at(-1), /2×/)
   }
 })
 
-test('the recommended look follows the memory of the card, like the PC check', () => {
+test('Play names the card the looks were made for', () => {
   const s = fixture()
-  for (const [gb, look] of [[6, '6 GB'], [8, 'Balanced'], [10, 'Balanced'], [12, 'Quality'], [24, 'Quality']]) {
-    s.hardware = { vramBytes: gb * 2 ** 30 }
-    assert.equal(s.playHeading()[1], 'Recommended for GPU: ' + look)
-  }
+  assert.equal(s.playHeading()[1], 'Three looks set up for your PC: GPU, 8 GB')
+  s.hardware.vramBytes = 6143 * 2 ** 20
+  assert.equal(s.playHeading()[1], 'Three looks set up for your PC: GPU, 6 GB')
+  s.hardware = undefined
+  assert.equal(s.playHeading()[1], 'GPU')
 })

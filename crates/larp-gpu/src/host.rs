@@ -1876,6 +1876,12 @@ pub(crate) fn hardware_host_attempted() -> bool {
     HOST.get().is_some()
 }
 
+/// The adapter's dedicated memory if the host exists, without creating it.
+pub(crate) fn adapter_memory_if_initialized() -> Option<u64> {
+    let host = HOST.get()?.as_ref().ok()?;
+    Some(host.adapter_memory()).filter(|&bytes| bytes != 0)
+}
+
 /// Offline translation may apply replacements without ever creating a GPU.
 pub(crate) fn shadow_od() -> bool {
     HOST.get().and_then(|h| h.as_ref().ok()).is_some_and(|host| host.shadow_od)

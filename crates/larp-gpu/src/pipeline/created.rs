@@ -378,13 +378,23 @@ fn read_keys(path: &Path) -> HashSet<String> {
 }
 
 // Adapted from hodenbaer #1521 (dd6bfd84), following HailLucifer666 #1090.
-fn read_key_lines(mut reader: impl BufRead) -> HashSet<String> {
+fn read_key_lines(reader: impl BufRead) -> HashSet<String> {
+    let mut keys = HashSet::new();
+    scan_key_lines(reader, |key| {
+        if !keys.contains(key) {
+            keys.insert(key.to_owned());
+        }
+    });
+    keys
+}
+
+/// Passes every valid key of `reader` to `each`, in file order.
+fn scan_key_lines(mut reader: impl BufRead, mut each: impl FnMut(&str)) {
     // Both files contain the 32 lowercase hex digits of key_of or quad_key.
     // A corrupt line must neither end the scan at an invalid UTF-8 byte nor
     // grow the line buffer indefinitely. Accept LF, CRLF and a whole final
     // key without a terminator. Stop on a real read error.
     const MAX_LINE: usize = 32 + 2 + 1; // key, CRLF, and one byte to detect an overlong line
-    let mut keys = HashSet::new();
     let mut buf = Vec::with_capacity(MAX_LINE);
     loop {
         buf.clear();
@@ -400,13 +410,9 @@ fn read_key_lines(mut reader: impl BufRead) -> HashSet<String> {
         }
         let line = buf.strip_suffix(b"\r\n").or_else(|| buf.strip_suffix(b"\n")).unwrap_or(&buf);
         if line.len() == 32 && line.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
-            let key = std::str::from_utf8(line).expect("ASCII hex");
-            if !keys.contains(key) {
-                keys.insert(key.to_owned());
-            }
+            each(std::str::from_utf8(line).expect("ASCII hex"));
         }
     }
-    keys
 }
 
 /// Appends what was put aside and the files lack: the containers first,
@@ -811,6 +817,60 @@ pub(crate) fn quads() -> HashSet<String> {
 pub(crate) fn drawn() -> HashSet<String> {
     let Some(dir) = super::blobs::dir() else { return HashSet::new() };
     read_keys(&dir.join(DRAWN_FILE))
+}
+
+// Beddie: adapted from CLANCY_DRAWN_CAP of ka1qux/clancy-larp 1.9.2
+// (GPL-3.0). The list grows with every session and each pipeline it names
+// stays resident: some 70 KB of card memory and 150 to 200 KB of RAM by
+// their measurement on an RX 7800 XT, or 400 MB and 1 GB for 6,000. A
+// pipeline past the cap is made at its first draw from its blob, so the
+// picture does not change. Offline preparation still covers the whole list.
+const DRAWN_CAP: usize = 6000;
+
+/// Installed RAM in whole GiB (a 24 GB PC reports 23) and card memory from
+/// which the whole list is kept. A 12 GB card reports a little under 12.
+const UNCAPPED_FROM_GIB: u64 = 23;
+const CARD_UNCAPPED_FROM: u64 = 11 << 30;
+
+/// The drawn pipelines to keep resident: the last of the list where the PC
+/// or its card is short of memory, or else all of it. `LARP_DRAWN_CAP`
+/// overrides the limit (0: none).
+pub(super) fn drawn_to_keep(ram_gib: Option<u64>, card_bytes: Option<u64>) -> HashSet<String> {
+    let Some(dir) = super::blobs::dir() else { return HashSet::new() };
+    let cap = drawn_cap(std::env::var("LARP_DRAWN_CAP").ok().as_deref(), ram_gib, card_bytes);
+    let Ok(file) = std::fs::File::open(dir.join(DRAWN_FILE)) else { return HashSet::new() };
+    let (keys, left_out) = latest_keys(BufReader::new(file), cap);
+    if left_out != 0 {
+        tracing::info!(
+            kept = keys.len(),
+            left_out,
+            "pipelines: the oldest of the drawn list are not kept resident (LARP_DRAWN_CAP)"
+        );
+    }
+    keys
+}
+
+fn drawn_cap(asked: Option<&str>, ram_gib: Option<u64>, card_bytes: Option<u64>) -> usize {
+    let roomy = ram_gib.is_some_and(|gib| gib >= UNCAPPED_FROM_GIB)
+        && card_bytes.is_some_and(|bytes| bytes >= CARD_UNCAPPED_FROM);
+    match asked.and_then(|v| v.trim().parse().ok()) {
+        Some(0) => usize::MAX,
+        Some(n) => n,
+        None if roomy => usize::MAX,
+        None => DRAWN_CAP,
+    }
+}
+
+/// The last `cap` distinct keys and how many others the list has.
+fn latest_keys(reader: impl BufRead, cap: usize) -> (HashSet<String>, usize) {
+    let (mut order, mut seen) = (Vec::new(), HashSet::new());
+    scan_key_lines(reader, |key| {
+        if seen.insert(key.to_owned()) {
+            order.push(key.to_owned());
+        }
+    });
+    let left_out = order.len().saturating_sub(cap);
+    (order.split_off(left_out).into_iter().collect(), left_out)
 }
 
 type Shaders = Vec<(&'static str, String)>;
@@ -1256,6 +1316,30 @@ mod tests {
         assert!(keys.contains(b), "a valid final line after invalid UTF-8 was lost");
         assert_eq!(keys, HashSet::from([a.to_owned(), b.to_owned()]));
         Ok(())
+    }
+
+    #[test]
+    fn only_the_latest_drawn_keys_are_kept_past_the_cap() {
+        let key = |n: u32| format!("{n:032x}");
+        let text = format!("{}\n{}\ntorn\n{}\n{}\n{}", key(1), key(2), key(1), key(3), key(4));
+        let read = |cap| latest_keys(text.as_bytes(), cap);
+        assert_eq!(read(2), (HashSet::from([key(3), key(4)]), 2));
+        assert_eq!(read(4).1, 0);
+        assert_eq!(read(usize::MAX).0, read_key_lines(text.as_bytes()));
+        assert_eq!(latest_keys(&b""[..], 2), (HashSet::new(), 0));
+    }
+
+    #[test]
+    fn the_drawn_cap_is_lifted_only_with_memory_to_spare_unless_asked() {
+        const GIB: u64 = 1 << 30;
+        let card = |gb: u64| Some(gb * GIB - (256 << 20));
+        for (ram, card) in [(Some(15), card(16)), (Some(63), card(6)), (Some(63), card(8)), (Some(63), None), (None, card(16))] {
+            assert_eq!(drawn_cap(None, ram, card), DRAWN_CAP);
+            assert_eq!(drawn_cap(Some("lots"), ram, card), DRAWN_CAP);
+            assert_eq!(drawn_cap(Some("0"), ram, card), usize::MAX);
+        }
+        assert_eq!(drawn_cap(None, Some(23), card(12)), usize::MAX);
+        assert_eq!(drawn_cap(Some(" 300 "), Some(63), card(16)), 300);
     }
 
     #[test]

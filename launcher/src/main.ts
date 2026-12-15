@@ -7,6 +7,7 @@ import { setNotice } from './feedback'
 import { setLanguage, t } from './i18n'
 import { type ModChange } from './mods'
 import { firstRunProcessChanged, runFirstRunAction } from './pages/first-run'
+import { chooseFirstLook } from './graphics-presets'
 import { editShortcut, setWindowPreference } from './pages/settings-launcher-rows'
 import {
   commitCapturedKey,
@@ -518,7 +519,7 @@ async function main(): Promise<void> {
   if (repair && !state.boot.notice) setNotice(repair[1], true)
   deliverStartupStatus(state.boot.startupStatus)
 
-  void refreshReady()
+  const ready = refreshReady()
   void refreshSettings()
   void refreshBindings()
   if (state.config.paths.larpExe) {
@@ -532,7 +533,8 @@ async function main(): Promise<void> {
   // Keep the Play checklist visible while recommendations load in the background.
   void refreshSetup()
 
-  void detectHardware().catch(error => setNotice(error, true))
+  const hardware = detectHardware().catch(error => setNotice(error, true))
+  void Promise.all([ready, hardware]).then(chooseFirstLook)
 }
 
 async function detectHardware(): Promise<void> {

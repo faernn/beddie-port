@@ -6,15 +6,27 @@
 
 ## Türkçe
 
-Beddie, [VODKA](https://github.com/skuza-oss/vodka) 0.7.5 üzerine kurulu bir Windows D3D12 uyumluluk katmanı ve launcher'dır. Amacı 6 GB ekran kartlarında dengeli VRAM kullanımı ve düzenli kare akışıdır.
+Beddie, [VODKA](https://github.com/skuza-oss/vodka) 0.7.5 üzerine kurulu bir Windows D3D12 uyumluluk katmanı ve launcher'dır. Amacı 6 ve 8 GB ekran kartlarında dengeli VRAM kullanımı ve düzenli kare akışıdır. Bilgisayarını tanır ve ona uygun üç seçenek sunar.
 
-> **Durum: geliştirme aşamasında.** Henüz derlenmiş sürüm yok. 6 GB profili gerçek kartlarda ölçülmedi.
+> **Durum: geliştirme aşamasında.** Henüz derlenmiş sürüm yok. Grafik motoru (`larp-gpu`) ve launcher Windows hedefi için tip denetiminden geçti, ama tam derleme yapılmadı ve oyunda ölçülmedi.
 
 ### VODKA'dan farkı
 
-- **6 GB ön ayarı:** Series S, DLSS veya FSR Performance, 30 FPS sınırı, kare oluşturma kapalı, texture detayı 1 seviye düşük, çizim mesafesi %80, kalabalık ve trafik %50.
-- **Sade launcher:** üç sekme, dört hazır görünüm ve tek Oyna düğmesi. Krom ve elektrik mavisi Beddie teması oyun içi panelde de var. Uzman ayarları "Gelişmiş ayarlar" düğmesinin arkasında.
+- **Bilgisayarına göre üç seçenek:** Akıcı, Dengeli ve Net. Ekran kartının modeline ve belleğine, işlemci çekirdeklerine ve ekran çözünürlüğüne göre ayarlanır. Önerilen seçenek işaretlidir ve yeni kurulumda kendiliğinden seçilir. Senin yaptığın ayarların üzerine yazmaz.
+- **Uzun oynayışta daha az VRAM:** VODKA'nın bellekte tuttuğu "daha önce çizilmiş" pipeline listesi her oturumda büyür. Beddie, 24 GB'tan az RAM'i veya 11 GB'tan az VRAM'i olan bilgisayarlarda son 6000 tanesini tutar. Görüntü değişmez. Listeden düşen bir pipeline ilk kullanıldığında kısa bir takılma olabilir. Kaynak: [clancy-larp](https://github.com/ka1qux/clancy-larp).
+- **Sade launcher:** üç sekme ve tek Oyna düğmesi. Krom ve elektrik mavisi Beddie teması oyun içi panelde de var. Uzman ayarları "Gelişmiş ayarlar" düğmesinin arkasında.
 - **VODKA güncelleyicisi kapalı:** Beddie kurulumunun üzerine VODKA yazmasını önler.
+
+| 1080p, RTX 2060 / RTX 4060 | Akıcı | Dengeli | Net |
+| --- | --- | --- | --- |
+| **6 GB** texture detayı | −2 seviye (önerilen) | −1 seviye | −1 seviye |
+| **6 GB** DLSS | Performance | Balanced | Quality |
+| **6 GB** kalabalık ve trafik | %50 | %50 | %75 |
+| **8 GB** texture detayı | −1 seviye | −1 seviye (önerilen) | Tam |
+| **8 GB** DLSS | Performance | Balanced | Quality |
+| **8 GB** kalabalık ve trafik | %50 | %75 | %100 |
+
+9 GB altındaki her seçenekte Series S, 30 FPS sınırı, kare oluşturma kapalı ve ışın yeniden oluşturma kapalıdır. Kurallar `launcher/src/pc-looks.ts` dosyasındadır.
 
 Motorun geri kalanı VODKA ile aynıdır. `vodka.exe` adı ve `LARP_*` ayarları değişmedi.
 
@@ -33,11 +45,11 @@ Rust (MSVC), LLVM, Windows SDK, Node ve pnpm gerekir. Adımlar için [VODKA READ
 
 ## English
 
-Beddie is a Windows D3D12 compatibility layer and launcher built on [VODKA](https://github.com/skuza-oss/vodka) 0.7.5. It aims for balanced VRAM use and even frame delivery on 6 GB graphics cards.
+Beddie is a Windows D3D12 compatibility layer and launcher built on [VODKA](https://github.com/skuza-oss/vodka) 0.7.5. It aims for balanced VRAM use and even frame delivery on 6 and 8 GB graphics cards, and offers three looks worked out for your PC.
 
-> **Status: in development.** There is no compiled release yet, and the 6 GB profile has not been measured on real cards.
+> **Status: in development.** There is no compiled release yet. The graphics engine (`larp-gpu`) and the launcher type-check for Windows, but no full build has been made and nothing has been measured in game.
 
-**What differs from VODKA:** a 6 GB preset (Series S, DLSS or FSR Performance, 30 FPS cap, no frame generation, textures one level down, 80% draw distance, 50% crowds and traffic), a simpler launcher (three tabs, one Play button, four ready-made looks, expert settings behind a toggle) with matching in-game panel colours, and VODKA's updater switched off so it cannot overwrite Beddie. The rest of the engine is VODKA's.
+**What differs from VODKA:** three looks (Smooth, Balanced, Sharp) tuned for the model and memory of your card, your processor and your screen, with the recommended one picked on a new installation; a cap of 6,000 on the previously drawn pipelines kept in memory on PCs with under 24 GB of RAM or an 11 GB card, adapted from [clancy-larp](https://github.com/ka1qux/clancy-larp); a simpler launcher (three tabs, one Play button, expert settings behind a toggle) with matching in-game panel colours, and VODKA's updater switched off so it cannot overwrite Beddie. The rest of the engine is VODKA's.
 
 **Requirements:** Windows 10/11 x64, an AVX2 CPU, an NVIDIA GeForce RTX card (AMD RDNA 2 and newer is experimental), and your own copy of the game. 16 GB of RAM and an SSD are recommended.
 
@@ -45,6 +57,6 @@ Beddie is a Windows D3D12 compatibility layer and launcher built on [VODKA](http
 
 ## License and credits
 
-GPL-3.0, see [LICENSE](LICENSE). Beddie is a modified version of **VODKA** by skuza, itself a fork of **larp**, which builds on **VIctory** by Marvisak and contributors. The simplified launcher also took cues from **[Tequila](https://github.com/recompdev/tequila)** (GPL-3.0). Typeface: Exo 2 (SIL OFL 1.1). Full upstream credits are in [UPSTREAM-README.md](UPSTREAM-README.md#license-and-credits).
+GPL-3.0, see [LICENSE](LICENSE). Beddie is a modified version of **VODKA** by skuza, itself a fork of **larp**, which builds on **VIctory** by Marvisak and contributors. The pipeline cap and the grading of graphics cards are adapted from **[clancy-larp](https://github.com/ka1qux/clancy-larp)** 1.9.2 by ka1qux and contributors (GPL-3.0). The simplified launcher also took cues from **[Tequila](https://github.com/recompdev/tequila)** (GPL-3.0). Typeface: Exo 2 (SIL OFL 1.1). Full upstream credits are in [UPSTREAM-README.md](UPSTREAM-README.md#license-and-credits).
 
 Beddie is an independent community project. It is not affiliated with or endorsed by the game's developer or publisher, Microsoft, or NVIDIA.

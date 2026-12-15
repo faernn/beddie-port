@@ -3,6 +3,7 @@ import type { ImportResult } from '../api/saves'
 import { backendText } from '../backend-text'
 import { icons } from '../controls'
 import { renderNoticeActions, setNotice } from '../feedback'
+import { chooseFirstLook } from '../graphics-presets'
 import { t } from '../i18n'
 import { saveConfig } from '../persistence'
 import { shadersReady } from '../preparation'
@@ -239,6 +240,7 @@ async function finishSetup(): Promise<void> {
     // A fully auto-detected installation may never have needed a config write.
     if (state.boot.firstRun) await saveConfig()
     state.firstRunPending = false
+    void chooseFirstLook()
     saves = undefined
     redrawSetup('topbar-launch')
   } catch {

@@ -1,0 +1,127 @@
+// Works out three looks for one PC. Pure: everything it knows comes in through `Pc`.
+//
+// The card tiers and the upscaler steps by tier and output are adapted from
+// `gpu_tier` and `recommendation` of ka1qux/clancy-larp 1.9.2 (GPL-3.0).
+
+export type LookId = 'smooth' | 'balanced' | 'sharp'
+export const lookIds: readonly LookId[] = ['smooth', 'balanced', 'sharp']
+
+export type Pc = {
+  gpu: string
+  nvidia: boolean
+  /** Null while unknown: the 8 GB plan is the safe guess. */
+  vramGb: number | null
+  /** Logical processors, 0 while unknown. */
+  cores: number
+  /** Lines of the picture the game puts out. */
+  lines: number
+}
+
+export type LookPlan = {
+  id: LookId
+  console: 'series-s' | 'series-x'
+  provider: 'dlss' | 'fsr'
+  mode: string
+  fps: '30' | '60'
+  frameGeneration: 'off' | '2x'
+  texture: 'full' | '1 level down' | '2 levels down'
+  draw: string
+  population: string
+  blur: 'off' | 'default'
+  rayReconstruction: 'off' | 'default'
+}
+
+/** 0: built-in graphics, GTX, RX 6400/6500. 1: RTX 2060/3050/3060/4060 class. 2: RTX 3070/4060 Ti class. 3: RTX 3080/4070 and up. */
+export function gpuTier(gpu: string): 0 | 1 | 2 | 3 {
+  const name = gpu.toUpperCase()
+  const number = (after: string): number => Number(new RegExp(after + '\\s*(\\d+)').exec(name)?.[1] ?? NaN)
+  const ti = /[ -]?TI\b/.test(name)
+  const rtx = number('RTX')
+  const rx = number('RX')
+  let tier = 2
+  if (rtx >= 2000 && rtx < 10000) {
+    const series = Math.floor(rtx / 1000)
+    const model = rtx % 1000
+    if (series === 2) tier = model < 70 ? 1 : 2
+    else if (series === 3) tier = model <= 50 || (model === 60 && !ti) ? 1 : model < 80 ? 2 : 3
+    else tier = model <= 50 || (series === 4 && model === 60 && !ti) ? 1 : model < 70 ? 2 : 3
+  } else if (name.includes('GTX')) tier = 0
+  else if (rx) {
+    if (rx < 6600) tier = 0
+    else if (rx < 6700 || (rx >= 7600 && rx < 7700)) tier = 1
+    else if (rx < 6800 || (rx === 6800 && !/ XTX?\b/.test(name)) || (rx >= 7700 && rx < 7800) || (rx >= 9060 && rx < 9070)) tier = 2
+    else tier = 3
+  } else if (/\bARC\b/.test(name)) tier = 1
+  else if (name.includes('INTEL') || (name.includes('RADEON') && /GRAPHICS|\b\d{3}M\b/.test(name))) tier = 0
+  // A laptop card shares its name with a desktop one but not its power limit.
+  if (/LAPTOP|MOBILE|MAX-Q/.test(name)) tier = Math.max(0, tier - 1)
+  return tier as 0 | 1 | 2 | 3
+}
+
+const modes = ['ultra performance', 'performance', 'balanced', 'quality', 'native']
+
+/** The middle look's upscaler step. A third of the size only pays at 4K. */
+function middleStep(tier: number, lines: number): number {
+  if (lines <= 1200) return [1, 2, 3, 3][tier]
+  if (lines <= 1600) return [1, 1, 2, 3][tier]
+  return [0, 0, 1, 2][tier]
+}
+
+export function recommendedLook(pc: Pc): LookId {
+  return (pc.vramGb !== null && pc.vramGb < 7) || gpuTier(pc.gpu) === 0 ? 'smooth' : 'balanced'
+}
+
+export function planLooks(pc: Pc): LookPlan[] {
+  const tier = gpuTier(pc.gpu)
+  const vram = pc.vramGb ?? 8
+  const six = vram < 7
+  const eight = !six && vram < 9
+  // Generated frames keep textures of their own in video memory.
+  const roomForFrames = vram >= 9
+  const large = vram >= 11
+  const provider = pc.nvidia && !/GTX/i.test(pc.gpu) ? 'dlss' : 'fsr'
+  const floor = pc.lines > 1600 ? 0 : 1
+  const middle = Math.min(middleStep(tier, pc.lines), six ? 2 : 3)
+  const step = (n: number): string => modes[Math.max(floor, Math.min(n, large && tier === 3 && pc.lines <= 1200 ? 4 : 3))]
+  // People and cars cost processor time, and their models video memory.
+  const crowd = !pc.cores || pc.cores > 8 ? 100 : pc.cores > 4 ? 75 : 50
+  const population = (most: number): string => Math.min(crowd, most) + '%'
+  const rayReconstruction = roomForFrames ? 'default' : 'off'
+  const fast = roomForFrames && tier === 3
+  return [
+    {
+      id: 'smooth', provider, rayReconstruction, console: 'series-s', mode: step(middle - 1),
+      fps: fast ? '60' : '30', frameGeneration: roomForFrames ? '2x' : 'off',
+      texture: six ? '2 levels down' : large ? 'full' : '1 level down',
+      draw: '80%', population: population(50), blur: 'off',
+    },
+    {
+      id: 'balanced', provider, rayReconstruction, console: large && tier >= 2 ? 'series-x' : 'series-s', mode: step(middle),
+      fps: fast ? '60' : '30', frameGeneration: roomForFrames && !fast ? '2x' : 'off',
+      texture: six || eight ? '1 level down' : 'full',
+      draw: six || tier <= 1 ? '80%' : '100%', population: population(six ? 50 : eight ? 75 : 100), blur: 'default',
+    },
+    {
+      id: 'sharp', provider, rayReconstruction, console: large ? 'series-x' : 'series-s', mode: step(middle + 1),
+      fps: '30', frameGeneration: fast ? '2x' : 'off',
+      texture: six ? '1 level down' : 'full',
+      draw: large && tier === 3 ? '125%' : '100%', population: population(six ? 75 : 100), blur: 'default',
+    },
+  ]
+}
+
+/** The largest listed output that fits the screen and that the card has memory for; '' when none does. */
+export function outputFor(screen: { width: number; height: number }, vramGb: number | null, gpu: string, choices: readonly string[]): string {
+  const vram = vramGb ?? 8
+  const most = vram < 7 ? 1200 : vram < 11 || gpuTier(gpu) < 3 ? 1600 : 2160
+  const aspect = screen.width / screen.height
+  // Windows scaling rounds the size a web page is told.
+  const fits = choices.flatMap(choice => {
+    const [width, height] = choice.split('x').map(Number)
+    return width <= screen.width + 3 && height <= Math.min(most, screen.height + 3) ? [{ choice, width, height }] : []
+  })
+  const largest = (ratio: number): string | undefined => fits
+    .filter(size => Math.abs(size.width / size.height - ratio) < 0.05)
+    .sort((a, b) => b.width * b.height - a.width * a.height)[0]?.choice
+  return largest(aspect) ?? largest(16 / 9) ?? ''
+}

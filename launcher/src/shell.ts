@@ -13,7 +13,6 @@ import { modsPage, refreshMods, runModAction } from './pages/mods'
 import { playHeading, playPage, updateFactsBar, updateQuickGraphics, updateShaderDrawer } from './pages/play'
 import { refreshSaveSources, runSaveAction, savesPage } from './pages/saves'
 import {
-  applyBestPreset,
   drawSettingsTabContent,
   flushPendingWrites,
   refreshSettingsViewPreservingFocus,
@@ -540,9 +539,6 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     }
     case 'graphics-preset':
       applyGraphicsPreset(triggerBtn?.dataset.profile ?? '')
-      break
-    case 'apply-best-preset':
-      applyBestPreset()
       break
     case 'install-dlss-fg':
       await installRuntimeIds(dlssFgStackState().missingIds)

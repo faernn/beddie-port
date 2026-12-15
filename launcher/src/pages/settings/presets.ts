@@ -1,22 +1,8 @@
 import { icons } from '../../controls'
-import { presetOverrides, upscalingPresetLabel } from '../../graphics-presets'
 import { t } from '../../i18n'
-import { getFieldDimState, isBusyProcess, isNvidiaGpu, settingValue, tx } from '../../render'
+import { getFieldDimState, isBusyProcess, settingValue, tx } from '../../render'
 import { state } from '../../state'
 import { esc } from '../../ui'
-
-function renderUpscalingPreset(): string {
-  if (state.hardwarePending) return ''
-  const nvidia = isNvidiaGpu()
-  const excluded = presetOverrides().length > 0
-  return `<div class="upscaling-preset">
-    <span class="setting-desc">${esc(upscalingPresetLabel(nvidia))}
-      ${excluded ? `<button type="button" class="link-btn" data-jump-settings="game" data-show-overrides>${tx('Launch overrides')}</button>` : ''}</span>
-    <button type="button" class="btn sm" data-action="apply-best-preset">
-      ${nvidia ? tx('Apply RTX preset') : excluded ? tx('Apply FSR preset') : tx('Apply FSR 2× Setup')}
-    </button>
-  </div>`
-}
 
 function renderDlssRuntimeCallouts(): string {
   if (!state.runtimesChecked) return ''
@@ -48,6 +34,4 @@ function renderDlssRuntimeCallouts(): string {
     .join('')
 }
 
-// One preset implementation serves Play and Settings.
-export { applyBestPreset } from '../../graphics-presets'
-export { renderDlssRuntimeCallouts, renderUpscalingPreset }
+export { renderDlssRuntimeCallouts }
