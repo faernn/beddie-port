@@ -139,31 +139,26 @@ function playHeading(): [string, string] {
   }
   const gpu = compactGpuName(state.hardware?.gpu)
   const vram = state.hardware?.vramBytes
-  return [shadersReady() ? t('Ready to play') : t('Play'), vram ? t('{0} · {1} video memory', gpu, formatBytes(vram)) : gpu]
+  const checked = state.runtimesChecked && state.setupChecks.length > 0 && !selectedRuntimes().pending.length &&
+    !state.setupChecks.some(check => check.status === 'bad' || check.status === 'warn')
+  return [shadersReady() || checked ? t('Ready to play') : t('Play'), vram ? t('{0} · {1} video memory', gpu, formatBytes(vram)) : gpu]
 }
 
+// Only what needs attention, each with a way to fix it.
 function renderFactsBarInner(): string {
-  const { recommended, pending } = selectedRuntimes()
-  const checked = state.runtimesChecked && !!recommended.length
-  const problems = state.setupChecks.filter(check => check.status === 'bad' || check.status === 'warn').length
-  const gameProblem = state.setupChecks.some(check => check.id === 'gamefiles' && check.status === 'bad')
-  const preparing = state.process?.active && state.process.kind === 'shaders'
-  const ready = shadersReady()
   const fact = (id: string, dot: string, label: string, action: string): string => `
     <button type="button" class="fact-item clickable" id="fact-${id}" ${action}>
       <span class="dot ${dot}"></span><span>${esc(label)}</span>
     </button>`
-  return [
-    fact('game', gameProblem ? 'warn' : 'ok', t('Game folder'), `data-jump-settings="game" data-focus-path="gameDir" title="${esc(state.config.paths.gameDir)}"`),
-    fact('runtimes', !checked ? 'hollow' : pending.length ? 'warn' : 'ok',
-      !checked ? t('Runtimes') : pending.length ? t('Runtimes · {0} pending', pending.length) : t('Runtimes verified'),
-      'data-tab="Runtimes"'),
-    fact('shaders', preparing ? 'live' : ready ? 'ok' : 'hollow',
-      preparing ? t('Shaders · Preparing') : ready ? t('Shaders ready') : t('Shaders · Not checked'),
-      preparing || ready ? 'data-tab="Logs"' : 'popovertarget="launch-menu"'),
-    fact('pc', problems ? 'warn' : state.setupChecks.length ? 'ok' : 'hollow',
-      state.setupChecks.length ? t('PC recommendations · {0}', problems) : t('Review PC recommendations'), 'data-tab="Setup"'),
-  ].join('')
+  const { pending } = selectedRuntimes()
+  const problems = state.setupChecks.filter(check => check.status === 'bad' || check.status === 'warn').length
+  const gameProblem = state.setupChecks.some(check => check.id === 'gamefiles' && check.status === 'bad')
+  const facts: string[] = []
+  if (gameProblem) facts.push(fact('game', 'warn', t('Game folder'), `data-jump-settings="game" data-focus-path="gameDir" title="${esc(state.config.paths.gameDir)}"`))
+  if (state.runtimesChecked && pending.length) facts.push(fact('runtimes', 'warn', t('Runtimes · {0} pending', pending.length), 'data-tab="Runtimes"'))
+  if (problems) facts.push(fact('pc', 'warn', t('PC recommendations · {0}', problems), 'data-tab="Setup"'))
+  if (!state.process?.active && !shadersReady()) facts.push(fact('shaders', 'hollow', t('Prepare shaders'), 'data-process="shaders"'))
+  return facts.join('')
 }
 
 const lastFacts = new WeakMap<HTMLElement, string>()
@@ -180,44 +175,35 @@ function updateFactsBar(): void {
   }
 }
 
-function renderPresetRow(): { hint: string; control: string } {
+const presetNotes: Record<string, string> = {
+  'vram-6gb': 'Least video memory. Capped at 30 FPS.',
+  performance: 'Highest speed. Fewer people and shorter views.',
+  balanced: 'A good balance for most PCs.',
+  quality: 'More detail. Needs a card with 12 GB or more.',
+}
+
+function renderPresetCards(): string {
   const presets = graphicsPresets()
   const current = presets.find(matchesPreset)
   const entry = current ?? presets[0]
-  const buttons = presets.map(item => `
-    <button type="button" class="seg-btn" role="radio" id="graphics-${item.id}" data-action="graphics-preset"
+  return `<div class="look-cards" role="radiogroup" aria-label="${tx('Preset')}">${presets.map(item => `
+    <button type="button" class="look-card" role="radio" id="graphics-${item.id}" data-action="graphics-preset"
       data-profile="${item.id}" title="${esc(item.description)}" aria-checked="${item === current}"
-      tabindex="${item === entry ? 0 : -1}"${state.hardwarePending ? ' disabled' : ''}>${tx(item.label)}</button>`).join('')
-  return {
-    hint: state.hardwarePending ? t('Detecting…') : current?.description ?? t('Custom mix'),
-    control: `<div class="segmented" role="radiogroup" aria-label="${tx('Preset')}">${buttons}</div>`,
-  }
-}
-
-function generatorSelect(disabled: boolean): string {
-  const options = segmentedTitleControls.frame_generator.filter(option => option.value !== 'dlss' || isNvidiaGpu())
-  const current = settingValue('frame_generator')
-  return `<div class="select-wrap generator-select">
-    <select class="select-native" id="quick-generator" aria-label="${tx('Frame generator')}" data-setting="frame_generator"${disabled ? ' disabled' : ''}>
-      ${options.map(option => `<option value="${esc(option.value)}"${current === option.value ? ' selected' : ''}>${tx(option.label)}</option>`).join('')}
-    </select><span class="select-chevron">${icons.chevron}</span>
-  </div>`
+      tabindex="${item === entry ? 0 : -1}"${state.hardwarePending ? ' disabled' : ''}>
+      <strong>${tx(item.label)}</strong><small>${tx(presetNotes[item.id])}</small>
+    </button>`).join('')}</div>`
 }
 
 function renderQuickGraphicsInner(): string {
-  const up = settingValue('upscaler')
-  const fg = settingValue('frame_generation')
-  const gen = settingValue('frame_generator')
-  const generatorDisabled = getFieldDimState('frame_generator').disabled
-  const preset = renderPresetRow()
   const pins = state.config.linux?.pins
   const pinned = t('Pinned in Settings → Game & Launcher')
   const overrides = presetOverrides().length
     ? `<button type="button" class="link-btn" data-jump-settings="game" data-show-overrides>${tx('Launch overrides')}</button>` : ''
-  const wantsXessFg = !generatorDisabled && gen === 'xess'
+  const fg = settingValue('frame_generation')
+  const wantsXess = fg !== 'default' && fg !== 'off' && settingValue('frame_generator') === 'xess'
   // Launcher writes are loaded on startup. Only the in-game F10 menu
   // queues changes in the running process, even for When::Now settings.
-  const row = (label: string, hint: string, control: string, note = ''): string => `
+  const card = (label: string, hint: string, control: string, note = ''): string => `
     <div class="quick-item">
       <div class="quick-copy">
         <span class="quick-label">${esc(label)}</span>
@@ -226,22 +212,12 @@ function renderQuickGraphicsInner(): string {
       <div class="quick-pair">${control}</div>
       ${note}
     </div>`
-  return `<div class="quick-grid">
-    ${row(t('Preset'), preset.hint, preset.control, overrides)}
-    ${row(t('Console profile'), t('Series S uses less video memory. Series X shows more detail.'),
-      renderSegmentedHtml('option', 'console', state.config.launch.console, [
-        { value: 'series-s', label: 'Series S' }, { value: 'series-x', label: 'Series X' },
-      ]))}
-    ${row(t('Resolution'), '', renderResolutionSelectHtml('quick-resolution'))}
-    ${row(t('Upscaler'), pins?.upscaler || pins?.upscaler_mode ? pinned : displayChoice('upscaler_mode') !== settingValue('upscaler_mode') && up !== 'off'
-      ? t('DLAA is unavailable with these settings. Using Quality.') : '',
-      renderSegmentedHtml('setting', 'upscaler', up, segmentedTitleControls.upscaler) +
-        renderUpscalerModeSelectHtml('quick-upscaler-mode', up === 'off'),
-      up === 'xess' && !wantsXessFg ? runtimeNote('xess') : '')}
-    ${row(t('Frame generation'), pins?.frame_generation ? pinned : '',
-      renderSegmentedHtml('setting', 'frame_generation', fg, frameGenerationOptions()) + generatorSelect(generatorDisabled),
-      wantsXessFg ? runtimeNote('xess') : runtimeNote('dlss'))}
-    ${row(t('FPS cap'), pins?.frame_rate ? pinned : '', renderSegmentedHtml('setting', 'frame_rate', settingValue('frame_rate'), segmentedTitleControls.frame_rate))}
+  return `${renderPresetCards()}${overrides}
+  <div class="quick-grid">
+    ${card(t('Resolution'), '', renderResolutionSelectHtml('quick-resolution'))}
+    ${card(t('FPS cap'), pins?.frame_rate ? pinned : '', renderSegmentedHtml('setting', 'frame_rate', settingValue('frame_rate'), segmentedTitleControls.frame_rate))}
+    ${card(t('Frame generation'), pins?.frame_generation ? pinned : '', renderSegmentedHtml('setting', 'frame_generation', fg, frameGenerationOptions()),
+      fg === 'default' || fg === 'off' ? '' : runtimeNote(wantsXess ? 'xess' : 'dlss'))}
   </div>`
 }
 

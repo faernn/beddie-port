@@ -51,6 +51,8 @@ class LauncherState {
   dismissedVersion = ''
   packages: Package[] = []
   runtimesChecked = false
+  /** The component list stays folded while every recommended file is in place. */
+  runtimesOpen = false
   runtimeRequest = 0
   settingsRequest = 0
   cacheEdit: CacheEdit | undefined
@@ -81,6 +83,8 @@ class LauncherState {
   search = ''
   settingsTab: SettingsTab = 'graphics'
   changedOnly = false
+  /** Everyday settings only, until the player asks for the rest. */
+  advanced = false
   paletteOpen = false
   tokensOpen = false
   colorSaveTimer: number | undefined

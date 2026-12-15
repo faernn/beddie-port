@@ -159,9 +159,9 @@ test('a crash is announced once outside Play and never announced again after vie
   assert.equal(state.notice, undefined)
 })
 
-test('a crash replaces the failure notice, View log resets stale filters, and dismissal survives remount', () => {
+test('a crash replaces the failure notice, the card opens the logs folder, and dismissal survives remount', () => {
   const host = { hidden: true, replaceChildren() { this.innerHTML = '' }, scrollIntoView() {} }
-  const elements = { 'crash-card': host, 'dismiss-crash': {}, 'view-crash-log': {} }
+  const elements = { 'crash-card': host, 'dismiss-crash': {} }
   globalThis.document = { getElementById: id => elements[id] }
   connectViews({ updateChrome: updateCrashCard })
   state.process = { kind: 'play', active: false, failed: true, message: 'legacy failure', crash }
@@ -169,10 +169,8 @@ test('a crash replaces the failure notice, View log resets stale filters, and di
   assert.equal(state.notice, undefined)
   updateCrashCard()
   assert.equal(host.hidden, false)
-  elements['view-crash-log'].onclick()
-  assert.equal(state.logSearch, '')
-  assert.equal(state.logFilter, 'problems')
-  assert.equal(state.autoScroll, true)
+  assert.match(host.innerHTML, /data-action="open-logs"/)
+  assert.doesNotMatch(host.innerHTML, /data-tab="Logs"/)
   elements['dismiss-crash'].onclick()
   assert.equal(host.hidden, true)
   updateCrashCard()

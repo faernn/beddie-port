@@ -13,7 +13,7 @@ Beddie, [VODKA](https://github.com/skuza-oss/vodka) 0.7.5 üzerine kurulu bir Wi
 ### VODKA'dan farkı
 
 - **6 GB ön ayarı:** Series S, DLSS veya FSR Performance, 30 FPS sınırı, kare oluşturma kapalı, texture detayı 1 seviye düşük, çizim mesafesi %80, kalabalık ve trafik %50.
-- **Beddie launcher'ı:** yeni logo, pembe günbatımı teması ve aynı renklerde oyun içi panel.
+- **Sade launcher:** üstte üç sekme, büyük Oyna düğmesi ve dört hazır görünüm kartı. Uzman ayarları "Gelişmiş ayarlar" düğmesinin arkasında.
 - **VODKA güncelleyicisi kapalı:** Beddie kurulumunun üzerine VODKA yazmasını önler.
 
 Motorun geri kalanı VODKA ile aynıdır. `vodka.exe` adı ve `LARP_*` ayarları değişmedi.
@@ -37,7 +37,7 @@ Beddie is a Windows D3D12 compatibility layer and launcher built on [VODKA](http
 
 > **Status: in development.** There is no compiled release yet, and the 6 GB profile has not been measured on real cards.
 
-**What differs from VODKA:** a 6 GB preset (Series S, DLSS or FSR Performance, 30 FPS cap, no frame generation, textures one level down, 80% draw distance, 50% crowds and traffic), the Beddie launcher theme with matching in-game panel colours, and VODKA's updater switched off so it cannot overwrite Beddie. The rest of the engine is VODKA's.
+**What differs from VODKA:** a 6 GB preset (Series S, DLSS or FSR Performance, 30 FPS cap, no frame generation, textures one level down, 80% draw distance, 50% crowds and traffic), a simpler launcher (three tabs, one Play button, four ready-made looks, expert settings behind a toggle) with matching in-game panel colours, and VODKA's updater switched off so it cannot overwrite Beddie. The rest of the engine is VODKA's.
 
 **Requirements:** Windows 10/11 x64, an AVX2 CPU, an NVIDIA GeForce RTX card (AMD RDNA 2 and newer is experimental), and your own copy of the game. 16 GB of RAM and an SSD are recommended.
 
@@ -45,6 +45,6 @@ Beddie is a Windows D3D12 compatibility layer and launcher built on [VODKA](http
 
 ## License and credits
 
-GPL-3.0, see [LICENSE](LICENSE). Beddie is a modified version of **VODKA** by skuza, itself a fork of **larp**, which builds on **VIctory** by Marvisak and contributors. Full upstream credits are in [UPSTREAM-README.md](UPSTREAM-README.md#license-and-credits).
+GPL-3.0, see [LICENSE](LICENSE). Beddie is a modified version of **VODKA** by skuza, itself a fork of **larp**, which builds on **VIctory** by Marvisak and contributors. The launcher layout is inspired by **[Tequila](https://github.com/recompdev/tequila)** (GPL-3.0). Full upstream credits are in [UPSTREAM-README.md](UPSTREAM-README.md#license-and-credits).
 
 Beddie is an independent community project. It is not affiliated with or endorsed by the game's developer or publisher, Microsoft, or NVIDIA.

@@ -8,7 +8,7 @@ import { flashCopied, renderNotice, setNotice, updateSyncPill } from './feedback
 import { setLanguage, t } from './i18n'
 import { updateCrashCard } from './pages/crash-card'
 import { refreshBindings } from './pages/keybinds'
-import { logsPage, renderLogActions, runLogAction } from './pages/logs'
+import { runLogAction } from './pages/logs'
 import { modsPage, refreshMods, runModAction } from './pages/mods'
 import { playHeading, playPage, updateFactsBar, updateQuickGraphics, updateShaderDrawer } from './pages/play'
 import { refreshSaveSources, runSaveAction, savesPage } from './pages/saves'
@@ -20,6 +20,7 @@ import {
   resetActiveSettingsTab,
   resetSetting,
   selectSettingsSection,
+  setAdvanced,
   syncSettingsCounts,
   settingsPage,
 } from './pages/settings'
@@ -60,17 +61,17 @@ import { state } from './state'
 import { type ProcessKind, type Tab } from './types'
 import { esc } from './ui'
 import { connectViews, type Page } from './views'
+import { BRAND } from './brand'
 import logoUrl from './assets/beddie-logo.png'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
-const pages: Record<Tab, { label: string; icon: string; page: Page }> = {
+const pages: Record<Exclude<Tab, 'Logs'>, { label: string; icon: string; page: Page }> = {
   Play: { label: 'Play', icon: icons.play, page: playPage },
   Settings: { label: 'Settings', icon: icons.settings, page: settingsPage },
   Saves: { label: 'Saves', icon: icons.folder, page: savesPage },
   Mods: { label: 'Mods', icon: icons.mods, page: modsPage },
   System: { label: 'System', icon: icons.setup, page: systemPage },
-  Logs: { label: 'Logs', icon: icons.console, page: logsPage },
 }
 
 const app = document.querySelector<HTMLDivElement>('#app')!
@@ -92,7 +93,7 @@ function getTopbarSubtitle(): string {
       return t('Changes apply the next time you play.')
     case 'Saves':
       return t('Beddie backs up your saves before every import or update.')
-    case 'Logs':
+    default:
       return ''
   }
 }
@@ -136,7 +137,7 @@ function updateSystemBadge(): void {
 
 function updateChrome(): void {
   syncRunnerControls()
-  for (const btn of document.querySelectorAll<HTMLButtonElement>('.rail-nav [role="tab"][data-tab]')) {
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('.top-tabs [role="tab"][data-tab]')) {
     const selected = btn.dataset.tab === state.tab
     btn.setAttribute('aria-selected', String(selected))
     btn.tabIndex = selected ? 0 : -1
@@ -144,8 +145,9 @@ function updateChrome(): void {
 
   updateSystemBadge()
 
-  const consoleDot = el('nav-dot-console')
-  if (consoleDot) consoleDot.hidden = !state.process?.active
+  const frame = el('app-frame')
+  if (frame) frame.dataset.tab = state.tab
+  el('more-btn')?.classList.toggle('active', state.tab === 'Saves' || state.tab === 'Mods')
 
   updateActionbar()
   if (state.tab !== 'Play') el('play-facts')?.setAttribute('hidden', '')
@@ -161,7 +163,7 @@ function updateChrome(): void {
   updatePaletteTrigger()
 
   updateCrashCard()
-  pages[state.tab].page.update?.()
+  pages[visibleTab()].page.update?.()
   updateSyncPill()
   drawUpdateUi()
 
@@ -328,10 +330,9 @@ function renderPane(): void {
   const pane = el('pane')
   if (!canvas || !pane) return
 
-  canvas.classList.toggle('is-console', state.tab === 'Logs')
   pane.setAttribute('aria-labelledby', 'tab-' + state.tab)
 
-  const { page } = pages[state.tab]
+  const { page } = pages[visibleTab()]
   const html = page.render()
   if (page.restoreFocus) replaceContent(pane, html)
   else pane.innerHTML = html
@@ -393,23 +394,26 @@ async function stopProcess(): Promise<void> {
   }
 }
 
+function visibleTab(): Exclude<Tab, 'Logs'> {
+  return state.tab === 'Logs' ? 'Play' : state.tab
+}
+
 function normalizeTab(value: string): Tab {
   switch (value) {
     case 'Setup':
     case 'Runtimes': return 'System'
-    case 'Console': return 'Logs'
     case 'Play':
     case 'Settings':
     case 'Saves':
     case 'Mods':
-    case 'System':
-    case 'Logs': return value
+    case 'System': return value
     default: return 'Play'
   }
 }
 
 function selectTab(destination: string, focus = false): void {
   const next = normalizeTab(destination)
+  if (destination === 'Runtimes') state.runtimesOpen = true
   if (state.tab !== next) {
     state.tab = next
     if (state.tab === 'Mods') state.mods = undefined
@@ -490,8 +494,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
         selectTab('System', true)
         const row = (id && el('progress-' + id)?.closest('.runtime-row')) || el('runtime-section')
         row?.scrollIntoView({ block: 'center' })
-      } else if (state.process?.active || state.process?.failed) selectTab('Logs')
-      else selectTab('Play')
+      } else selectTab('Play')
       break
     case 'open-palette':
       setPaletteOpen(!state.paletteOpen)
@@ -556,6 +559,10 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     case 'reset-setting':
       if (triggerBtn?.dataset.revertKey) await resetSetting(triggerBtn.dataset.revertKey, { changeLanguage, changePath })
+      break
+    case 'toggle-advanced':
+      setAdvanced(!state.advanced)
+      drawSettingsTabContent()
       break
     case 'changed-filter':
       state.changedOnly = !state.changedOnly
@@ -664,61 +671,52 @@ function mountShell(): void {
   state.tab = normalizeTab(state.tab)
   app.innerHTML = `
     <div class="app-frame" id="app-frame">
-      <div class="titlebar" data-tauri-drag-region>
+      <header class="titlebar top-nav" data-tauri-drag-region>
+        <button type="button" class="brand-home" data-tab="Play" title="${tx('Play')}">
+          <img src="${logoUrl}" alt="Beddie" width="53" height="48" draggable="false">
+        </button>
+        <nav class="top-tabs" role="tablist" aria-label="${tx('Primary views')}">
+          ${(['Play', 'Settings', 'System'] as const).map(id => `
+            <button type="button" class="top-tab" id="tab-${id}" role="tab" data-tab="${id}"
+              title="${tx(pages[id].label)}" aria-controls="pane" aria-selected="${id === state.tab}">
+              ${pages[id].icon}<span>${tx(pages[id].label)}</span>
+              ${id === 'System' ? '<span class="nav-pill" id="nav-badge-system" aria-hidden="true" hidden>0</span>' : ''}
+            </button>`).join('')}
+        </nav>
+        <div class="top-right">
+          ${BRAND.updates ? updateMenu() : ''}
+          <button type="button" class="top-more" id="more-btn" popovertarget="more-menu" title="${tx('More options')}" aria-label="${tx('More options')}">⋯</button>
+          <div class="action-menu" popover id="more-menu" role="group" aria-label="${tx('More options')}">
+            <button type="button" id="tab-Saves" data-tab="Saves">${icons.folder}${tx('Saves')}</button>
+            <button type="button" id="tab-Mods" data-tab="Mods">${icons.mods}${tx('Mods')}</button>
+            <button type="button" data-action="open-logs">${icons.console}${tx('Open Logs Folder')}</button>
+            <p>Beddie · VODKA <bdi dir="ltr">${esc(state.boot.appVersion)}</bdi> · GPL-3.0</p>
+          </div>
+        </div>
         <div class="win-controls" role="group" aria-label="${tx('Window controls')}">
           <button type="button" class="win-btn" data-action="win-min" title="${tx('Minimize')}" aria-label="${tx('Minimize window')}">${icons.winMin}</button>
           <button type="button" class="win-btn" id="win-max-btn" data-action="win-max" title="${tx('Maximize')}" aria-label="${tx('Maximize window')}">${icons.winMax}</button>
           <button type="button" class="win-btn close" data-action="win-close" title="${tx('Close')}" aria-label="${tx('Close window')}">${icons.winClose}</button>
         </div>
-      </div>
+      </header>
 
-      <div class="shell">
-        <aside class="rail" aria-label="${tx('Launcher navigation')}">
-          <div class="wordmark" data-tauri-drag-region>
-            <img class="wordmark-logo" src="${logoUrl}" alt="Beddie" width="172" height="155" draggable="false" data-tauri-drag-region>
-          </div>
-          <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="${tx('Primary views')}">
-            ${Object.entries(pages).map(
-              ([id, item]) => `
-              <button type="button" class="nav-item" id="tab-${id}" role="tab"
-                data-tab="${id}" title="${tx(item.label)}" aria-controls="pane" aria-selected="${id === state.tab}">
-                ${item.icon}
-                <span class="nav-label">${tx(item.label)}</span>
-                <span class="nav-meta">
-                  ${id === 'System' ? '<span class="nav-pill" id="nav-badge-system" aria-hidden="true" hidden>0</span>' : ''}
-                  ${id === 'Logs' ? '<span class="dot live" id="nav-dot-console" hidden></span>' : ''}
-                </span>
-              </button>`,
-            ).join('')}
-          </nav>
-          <div class="rail-footer">
-            <div class="rail-links">
-              <button type="button" class="rail-credit" data-action="open-link" data-link="releases">
-                <strong>Built on VODKA</strong><small>skuza · GPL-3.0</small>
-              </button>
-            </div>
-            ${updateMenu()}
-          </div>
-        </aside>
-
-        <div class="workspace">
-          <main class="canvas" id="canvas">
-            <div class="canvas-inner">
-              <header class="page-head">
-                <h1 class="page-title" id="topbar-title">${tx('Play')}</h1>
-                <p class="page-meta" id="topbar-meta"></p>
-                ${renderLogActions()}
-                <button type="button" class="btn sm" id="setup-recheck" data-action="setup-recheck" hidden>${icons.refresh}<span>${tx('Recheck all')}</span></button>
-                <div class="facts-bar" id="play-facts" hidden></div>
-              </header>
-              <div class="notice" id="notice" role="status" hidden></div>
-              <div id="pane" role="tabpanel"></div>
-            </div>
-          </main>
+      <section class="hero">
+        <img class="hero-logo" src="${logoUrl}" alt="" width="196" height="176" draggable="false">
+        <div class="hero-copy">
+          <h1 class="page-title" id="topbar-title">${tx('Play')}</h1>
+          <p class="page-meta" id="topbar-meta"></p>
+          <div class="facts-bar" id="play-facts" hidden></div>
         </div>
-      </div>
+        ${actionbar()}
+      </section>
 
-      ${actionbar()}
+      <main class="canvas" id="canvas">
+        <div class="canvas-inner">
+          <div class="notice" id="notice" role="status" hidden></div>
+          <button type="button" class="btn sm" id="setup-recheck" data-action="setup-recheck" hidden>${icons.refresh}<span>${tx('Recheck all')}</span></button>
+          <div id="pane" role="tabpanel"></div>
+        </div>
+      </main>
       <div class="update-banner" id="update-progress" role="status" hidden></div>
     </div>
 
@@ -739,14 +737,14 @@ function mountShell(): void {
     setPlayWhenDone((event.target as HTMLInputElement).checked)
     updateChrome()
   }
-  el('update-menu')!.addEventListener('beforetoggle', drawUpdateUi)
+  el('update-menu')?.addEventListener('beforetoggle', drawUpdateUi)
   for (const menu of app.querySelectorAll<HTMLElement>('.action-menu')) {
     menu.onclick = event => {
       const button = (event.target as Element).closest('button')
       if (button && button.id !== 'menu-check') {
         menu.hidePopover()
         if (button.id === 'prepare-play' && event.detail === 0) requestPlayAfterFocus()
-        el(menu.id === 'update-menu' ? 'rail-update-btn' : 'launch-more')?.focus({ preventScroll: true })
+        el(menu.id === 'update-menu' ? 'rail-update-btn' : menu.id === 'more-menu' ? 'more-btn' : 'launch-more')?.focus({ preventScroll: true })
       }
     }
   }

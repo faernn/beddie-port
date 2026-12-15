@@ -27,7 +27,7 @@ test('launcher modules have no import cycles and pages never import the shell', 
   for (const name of graph.keys()) visit(name, [])
 })
 
-const names = ['selectTab', 'normalizeTab', 'runAction', 'renderPane', 'applySetupFix', 'selectSettingsSection', 'resetActiveSettingsTab', 'updateSystemBadge']
+const names = ['selectTab', 'normalizeTab', 'visibleTab', 'runAction', 'renderPane', 'applySetupFix', 'selectSettingsSection', 'resetActiveSettingsTab', 'updateSystemBadge']
 const handlers = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name.text))
 assert.equal(handlers.length, names.length)
 const registry = statements.find(node => ts.isVariableStatement(node) &&
@@ -36,13 +36,14 @@ const script = launcherScript([registry, ...handlers].map(node => node.getText()
 
 function fixture() {
   const calls = []
-  const canvas = { scrollTop: 120, classList: { toggle: (_, active) => { canvas.logs = active } } }
+  const canvas = { scrollTop: 120 }
   const pane = { setAttribute: (key, value) => { pane[key] = value } }
   const page = label => ({ render: () => label })
   const state = {
     tab: 'Play', icons: {}, canvas, pane, calls,
     playPage: page('play'), settingsPage: page('settings'), savesPage: page('saves'),
-    modsPage: page('mods'), systemPage: page('system'), logsPage: page('logs'),
+    modsPage: page('mods'), systemPage: page('system'),
+    everydayTabs: new Set(['graphics', 'game']), setAdvanced(on) { state.advanced = on },
     pathStates: { dataDir: { state: 'ok' } },
     el(id) {
       if (id === 'canvas') return canvas
@@ -61,7 +62,7 @@ function fixture() {
   state.badge = {}
   state.tabSystem = { ...original('tab-System'), setAttribute(k, v) { this[k] = v }, removeAttribute(k) { delete this[k] } }
   state.el = id => id === 'nav-badge-system' ? state.badge : id === 'tab-System' ? state.tabSystem : original(id)
-  assert.deepEqual([...ids], ['Play', 'Settings', 'Saves', 'Mods', 'System', 'Logs'])
+  assert.deepEqual([...ids], ['Play', 'Settings', 'Saves', 'Mods', 'System'])
   for (const id of ids) assert.equal(state.normalizeTab(id), id)
   return state
 }
@@ -77,9 +78,8 @@ test('legacy links focus the new tab and reveal the right System section', () =>
   assert.equal(s.canvas.scrollTop, 0)
   assert.deepEqual(s.calls.splice(0), ['focus tab-System'])
   s.selectTab('Console', true)
-  assert.equal(s.pane.innerHTML, 'logs')
-  assert.equal(s.canvas.logs, true)
-  assert.deepEqual(s.calls, ['focus tab-Logs'])
+  assert.equal(s.pane.innerHTML, 'play')
+  assert.deepEqual(s.calls, ['focus tab-Play'])
 })
 
 test('same-page and cross-page section selection show the panel named by Reset', async () => {

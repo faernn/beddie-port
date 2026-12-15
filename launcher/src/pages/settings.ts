@@ -12,7 +12,7 @@ import { esc } from '../ui'
 import { type Page, views } from '../views'
 import { persistBindings } from './keybinds'
 import { renderSection } from './settings/rows'
-import { settingsSections } from './settings/sections'
+import { everydayTabs, isAdvancedKey, settingsSections } from './settings/sections'
 import { filterRow, highlighted, searchTerms } from './settings/search'
 import { changedSettings } from './settings/defaults'
 import './settings/settings.css'
@@ -98,6 +98,14 @@ function handleLaunchInput(target: HTMLInputElement | HTMLSelectElement, key: ke
   setLaunchOptionValue(key, value)
 }
 
+const advancedKey = 'beddie.advancedSettings'
+try { state.advanced = localStorage.getItem(advancedKey) === '1' } catch { /* session only */ }
+
+export function setAdvanced(on: boolean): void {
+  state.advanced = on
+  try { localStorage.setItem(advancedKey, on ? '1' : '0') } catch { /* session only */ }
+}
+
 function renderSettings(): string {
   return `<div class="settings-shell">
     <div class="settings-tools">
@@ -109,6 +117,7 @@ function renderSettings(): string {
         <kbd aria-hidden="true">/</kbd>
         <button type="button" class="search-clear" id="search-clear" data-action="clear-search" aria-label="${tx('Clear search')}">${icons.close}</button>
       </div>
+      <button type="button" class="btn sm" id="advanced-toggle" data-action="toggle-advanced" aria-pressed="${state.advanced}">${tx('Advanced settings')}</button>
       <button type="button" class="btn sm" id="changed-filter" data-action="changed-filter" aria-pressed="${state.changedOnly}">
         ${tx('Changed')} <b id="changed-count"></b>
       </button>
@@ -119,7 +128,7 @@ function renderSettings(): string {
       <span class="sync-pill" id="settings-sync-pill" role="status"></span>
     </div>
     <div class="settings-layout">
-      <div class="settings-sections" role="tablist" aria-orientation="vertical" aria-label="${tx('Settings categories')}">
+      <div class="settings-sections" role="tablist" aria-label="${tx('Settings categories')}">
         ${settingsTabs.map(({ id, label }) => `<button type="button" role="tab" id="category-${id}"
           aria-controls="settings-content" data-settings-tab="${id}">
           <span>${tx(label)}${id === 'experimental' ? ' <small id="experimental-count"></small>' : ''}</span>
@@ -136,20 +145,23 @@ export function syncSettingsCounts(): void {
   const sections = settingsSections(state.definitions.values(), state.config?.linux ? pinKeys : [])
   const changed = changedSettings(sections)
   const filtering = !!state.search.trim() || state.changedOnly
+  el('advanced-toggle')!.setAttribute('aria-pressed', String(state.advanced))
+  el('changed-filter')!.hidden = !state.advanced && !state.changedOnly
   el('changed-count')!.textContent = String(changed.size)
   el('changed-filter')!.setAttribute('aria-pressed', String(state.changedOnly))
   el('search-clear')!.hidden = !state.search
   const reset = el<HTMLButtonElement>('reset-tab-btn')!
-  reset.hidden = filtering
+  reset.hidden = filtering || !state.advanced
   for (const { id, keys } of sections) {
     const btn = el('category-' + id)!
     const count = keys.filter(key => changed.has(key)).length
     const active = id === state.settingsTab
+    btn.hidden = !state.advanced && !everydayTabs.has(id)
     btn.tabIndex = active ? 0 : -1
     btn.setAttribute('aria-selected', String(active && !filtering))
     const badge = el('changed-' + id)!
     badge.textContent = String(count)
-    badge.hidden = count === 0
+    badge.hidden = count === 0 || !state.advanced
     badge.setAttribute('aria-label', t('{0} changed', count))
     if (id === 'experimental') el('experimental-count')!.textContent = String(keys.length)
     if (active) reset.disabled = id === 'keybinds'
@@ -183,6 +195,8 @@ function drawSettingsTabContent(): void {
   if (input && input.value !== state.search) input.value = state.search
   const terms = searchTerms(state.search)
   const filtering = terms.length > 0 || state.changedOnly
+  const simple = !state.advanced && !filtering
+  if (simple && !everydayTabs.has(state.settingsTab)) state.settingsTab = 'graphics'
   const sections = settingsSections(state.definitions.values(), state.config?.linux ? pinKeys : [])
   const changed = state.changedOnly ? changedSettings(sections) : undefined
   const fragment = document.createDocumentFragment()
@@ -197,7 +211,7 @@ function drawSettingsTabContent(): void {
       // A capture replaces its key pill with the prompt. Keep the row
       // mounted even if the player found it by searching for that pill.
       const capturing = state.capturingBind?.action === key
-      if (!capturing && ((changed && !changed.has(key)) ||
+      if (!capturing && ((simple && isAdvancedKey(section.id, key)) || (changed && !changed.has(key)) ||
           (terms.length && !filterRow(row, key, state.definitions.get(key), terms, section.label)))) {
         row.remove()
         continue
@@ -208,9 +222,13 @@ function drawSettingsTabContent(): void {
     if (filtering) {
       if (!block.querySelector('.setting-row')) continue
       block.querySelector('.kb-toolbar')?.remove()
+    }
+    if (filtering || simple) {
       for (const group of block.querySelectorAll('.adv-section, details, .flat-rows')) {
         if (!group.querySelector('.setting-row')) group.remove()
       }
+    }
+    if (filtering) {
       for (const details of block.querySelectorAll('details')) details.open = true
       block.insertAdjacentHTML('afterbegin', `<h2>${highlighted(t(section.label), terms)}</h2>`)
     }
@@ -246,6 +264,7 @@ export function selectSettingsSection(section: SettingsTab, selectTab: (tab: 'Se
   state.search = ''
   state.changedOnly = false
   state.settingsTab = path ? 'folders' : section
+  if (!everydayTabs.has(state.settingsTab)) setAdvanced(true)
   if (state.tab === 'Settings') drawSettingsTabContent()
   else selectTab('Settings')
   const canvas = el('canvas')

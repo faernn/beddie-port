@@ -29,3 +29,16 @@ export const startOnly = new Set([
   'resolution', 'hdr', 'depth_of_field', 'vignette', 'aim_vignette', 'dark_edges',
   'heat_haze', 'reflection_quality', 'prompts',
 ])
+
+// What an everyday player changes. Everything else waits behind "Advanced settings" and still turns up in search.
+export const everydayTabs: ReadonlySet<SettingsTab> = new Set(['graphics', 'upscaling', 'quality', 'keybinds', 'controller', 'game'])
+const everydayKeys = new Set([
+  'resolution', 'display_mode', 'hdr', 'vsync', 'frame_rate', 'perfOverlay',
+  'upscaler', 'upscaler_mode', 'upscaler_sharpening', 'frame_generation',
+  'texture_detail', 'draw_scale', 'crowd_density', 'traffic_density',
+  'language', 'uiScale', 'desktopShortcut', 'gameLanguage', 'skipIntro', 'rainFix',
+])
+
+export function isAdvancedKey(section: SettingsTab, key: string): boolean {
+  return section !== 'keybinds' && section !== 'controller' && !key.startsWith('runner-') && !everydayKeys.has(key)
+}

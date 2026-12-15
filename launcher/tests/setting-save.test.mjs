@@ -9,7 +9,7 @@ import { vendor } from '../src/runtimePlan.ts'
 // Evaluate the real launcher handlers without booting Tauri (same pattern as rollback.test.mjs).
 const names = [
   'saveTitleSetting', 'formatChoiceLabel', 'settingValue', 'frameGenerationOptions', 'isNvidiaGpu', 'isIntelGpu', 'neuralRenderingGpu',
-  'generatorSelect', 'detectHardware', 'compactGpuName', 'getFieldDimState', 'presetOverrides', 'renderQuickGraphicsInner', 'renderTitleSettingRow', 'refreshSettings',
+  'detectHardware', 'compactGpuName', 'getFieldDimState', 'presetOverrides', 'renderQuickGraphicsInner', 'renderTitleSettingRow', 'refreshSettings',
 ]
 const variables = ['TITLE_CASE']
 const launcherState = statements.find(node => ts.isClassDeclaration(node) && node.name.text === 'LauncherState')
@@ -60,7 +60,7 @@ function detecting(tab, saved) {
     },
     icons: {}, friendlyDescriptions: {}, esc: String, tx: String, isTitleModified: () => true,
     percentageKeys: new Set(), displayChoice: app.settingValue, renderResolutionSelectHtml: () => '', renderUpscalerModeSelectHtml: () => '',
-    renderPresetRow: () => ({ hint: '', control: '' }), runtimeNote: () => '',
+    renderPresetCards: () => '', runtimeNote: () => '',
   })
   if (tab === 'Play') app.updateQuickGraphics()
   else app.drawSettingsTabContent()
@@ -68,14 +68,14 @@ function detecting(tab, saved) {
   return app
 }
 
-test('Play and Settings wait for GPU detection before accepting Auto or reset, then save once', async () => {
-  for (const [tab, gpu, amount] of [['Play', amd, '3x'], ['Settings', intel, '4x']]) {
+test('Settings waits for GPU detection before accepting Auto or reset, then save once', async () => {
+  for (const [tab, gpu, amount] of [['Settings', amd, '3x'], ['Settings', intel, '4x']]) {
     const app = detecting(tab, { frame_generator: 'xess', frame_generation: amount })
-    assert.match(app.html, tab === 'Play' ? /<select [^>]*data-setting="frame_generator" disabled>/ : /generator-disabled/)
-    if (tab === 'Settings') assert.match(app.html, /data-revert-key="frame_generator"[^>]* disabled>/)
+    assert.match(app.html, /generator-disabled/)
+    assert.match(app.html, /data-revert-key="frame_generator"[^>]* disabled>/)
     app.probe.resolve(gpu)
     await app.done
-    assert.match(app.html, tab === 'Play' ? /<select [^>]*data-setting="frame_generator">/ : /generator-enabled/)
+    assert.match(app.html, /generator-enabled/)
     assert.doesNotMatch(app.html, /data-revert-key="frame_generator"[^>]* disabled>/)
     assert.equal(app.settingValue('frame_generation'), amount)
     assert.equal(app.flashes.length, 0)
@@ -87,7 +87,7 @@ test('Play and Settings wait for GPU detection before accepting Auto or reset, t
 
 test('NVIDIA, unknown and failed probes unlock Auto without rewriting high multipliers', async () => {
   for (const gpu of [nvidia, { gpu: null }, undefined]) {
-    const app = detecting('Play', { frame_generator: 'xess', frame_generation: '4x' })
+    const app = detecting('Settings', { frame_generator: 'xess', frame_generation: '4x' })
     if (gpu) {
       app.probe.resolve(gpu)
       await app.done
@@ -96,7 +96,7 @@ test('NVIDIA, unknown and failed probes unlock Auto without rewriting high multi
       await assert.rejects(app.done, /GPU unavailable/)
       assert.equal(app.compactGpuName(undefined), 'No GPU reported')
     }
-    assert.match(app.html, /<select [^>]*data-setting="frame_generator">/)
+    assert.match(app.html, /generator-enabled/)
     assert.equal(app.flashes.length, 0)
     app.saveTitleSetting('frame_generator', 'default')
     assert.deepEqual(app.batch, { frame_generator: 'default' })
@@ -113,11 +113,11 @@ test('probe completion cannot edit an Auto profile loaded during startup or undo
   assert.deepEqual(app.values, { frame_generation: '4x' })
   assert.equal(app.flashes.length, 0)
 
-  const off = detecting('Play', { frame_generation: '4x' })
+  const off = detecting('Settings', { frame_generation: '4x' })
   off.saveTitleSetting('frame_generation', 'default')
   off.probe.resolve(intel)
   await off.done
-  assert.match(off.html, /<select [^>]*data-setting="frame_generator" disabled>/)
+  assert.match(off.html, /generator-disabled/)
   assert.deepEqual(off.batch, { frame_generation: 'default' })
   assert.equal(off.flashes.length, 1)
 })

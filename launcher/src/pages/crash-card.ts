@@ -22,7 +22,7 @@ export function renderCrashCard(crash: Crash): string {
     <div class="console-actions">
       <button type="button" class="btn sm primary" data-action="copy-diagnostics">${icons.copy}<span>${tx('Copy report')}</span></button>
       <button type="button" class="btn sm" data-action="report-issue">${tx('Report issue')}</button>
-      <button type="button" class="btn sm" id="view-crash-log" data-tab="Logs">${icons.console}<span>${tx('View log')}</span></button>
+      <button type="button" class="btn sm" data-action="open-logs">${icons.folder}<span>${tx('Open Logs Folder')}</span></button>
       ${details ? `<code dir="ltr">${esc(details)}</code>` : ''}
     </div>`
 }
@@ -68,13 +68,6 @@ export function updateCrashCard(): void {
     state.process.crash = null
     views.updateChrome()
     el('topbar-launch')?.focus({ preventScroll: true })
-  }
-  // The delegated data-tab handler navigates after this local click handler.
-  el('view-crash-log')!.onclick = () => {
-    if (state.updateInstalling) return
-    state.logFilter = 'problems'
-    state.logSearch = ''
-    state.autoScroll = true
   }
   host.scrollIntoView({ block: 'nearest' })
 }

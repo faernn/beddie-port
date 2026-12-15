@@ -41,3 +41,24 @@ test('the 6 GB preset caps frames, turns frame generation off and uses only valu
     }
   }
 })
+
+test('the everyday view hides expert settings but every setting keeps a home', async () => {
+  const { registerHooks } = await import('node:module')
+  registerHooks({ resolve: (specifier, context, next) =>
+    next(/^\.\.?\//.test(specifier) && !/\.\w+$/.test(specifier) ? specifier + '.ts' : specifier, context) })
+  const { everydayTabs, isAdvancedKey, settingsSections } = await import('../src/pages/settings/sections.ts')
+  const sections = settingsSections([{ key: 'bvh_quality', advanced: true }])
+  for (const id of ['advanced', 'experimental', 'folders']) assert.ok(!everydayTabs.has(id), id)
+  const everyday = sections.filter(section => everydayTabs.has(section.id))
+  const shown = Object.fromEntries(everyday.map(({ id, keys }) => [id, keys.filter(key => !isAdvancedKey(id, key))]))
+  for (const [id, keys] of Object.entries(shown)) assert.ok(keys.length, id + ' would be an empty tab')
+  assert.ok(shown.graphics.includes('resolution') && shown.quality.includes('texture_detail'))
+  assert.ok(isAdvancedKey('graphics', 'allowTearing') && isAdvancedKey('upscaling', 'neural_rendering'))
+  assert.ok(sections.some(section => section.keys.includes('bvh_quality')))
+})
+
+test('Logs has no page: old links land on Play and the folder stays one click away', () => {
+  const shell = read('../src/shell.ts')
+  assert.doesNotMatch(shell, /page: logsPage|data-tab="Logs"/)
+  assert.match(shell, /id="more-menu"[^]*data-action="open-logs"/)
+})

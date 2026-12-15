@@ -78,9 +78,12 @@ function renderRuntimes(): string {
   const root = larpRootDir()
   const { recommended, optional, pending, verified } = selectedRuntimes()
   const ready = !!root && state.runtimesChecked && !state.runtimeLoading
-  return `<div id="runtime-section" class="runtimes-stack">
-    <div class="card-head">
+  return `<details id="runtime-section" class="runtimes-stack"${state.runtimesOpen || state.runtimeBusy || (ready && pending.length) ? ' open' : ''}>
+    <summary class="card-head">
       <h2 class="card-title">${tx('Runtimes')}</h2>
+      <span class="component-status" data-status="${!pending.length && ready ? 'Verified' : ''}">${state.runtimeLoading ? tx('Checking…') : tx('{0}/{1} Verified', verified, recommended.length)}</span>
+    </summary>
+    <div class="card-head">
       <button type="button" class="btn sm" id="verify-runtimes" data-action="refresh-runtimes"${!root || state.runtimeBusy || state.runtimeLoading ? ' disabled' : ''}>${icons.shieldCheck}${tx('Verify all runtimes')}</button>
     </div>
     ${recommended.length ? `<section aria-labelledby="recommended-heading">
@@ -102,12 +105,14 @@ function renderRuntimes(): string {
       <button type="button" class="btn sm icon-only ghost" data-action="copy-runtime-dir" title="${tx('Copy runtime folder path')}" aria-label="${tx('Copy runtime folder path')}">${icons.copy}</button>
       <button type="button" class="btn sm" data-open-runtime-folder="">${icons.folder}${tx('Open folder')}</button>
     </div>` : ''}
-  </div>`
+  </details>`
 }
 
 // Use a native popover for Escape, focus order and outside clicks. Position it
 // against the trigger without depending on CSS anchor support in the webview.
 function wireComponentMenus(): void {
+  const fold = el<HTMLDetailsElement>('runtime-section')
+  if (fold) fold.ontoggle = () => { state.runtimesOpen = fold.open }
   for (const button of document.querySelectorAll<HTMLButtonElement>('.component-more')) {
     const menu = button.popoverTargetElement as HTMLElement
     menu.addEventListener('toggle', () => {
@@ -473,7 +478,6 @@ function renderSetup(): string {
         </details>` : ''}
       </section>
       ${renderRuntimes()}
-      <div><button type="button" class="btn sm ghost" data-tab="Saves">${icons.folder}<span>${tx('Saves')}</span></button></div>
     </div>`
 }
 

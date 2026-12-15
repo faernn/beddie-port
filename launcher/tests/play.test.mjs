@@ -99,7 +99,7 @@ test('Play when done is consumed once and only a successful current run establis
   const s = fixture()
   assert.equal(s.shadersReady(), false)
   assert.equal(s.playHeading()[0], 'Play')
-  assert.match(s.renderFactsBarInner(), /Shaders · Not checked/)
+  assert.match(s.renderFactsBarInner(), /data-process="shaders"[^]*Prepare shaders/)
   s.beginPreparation()
   s.setPlayWhenDone(true)
   s.process = { kind: 'shaders', active: false }
@@ -107,7 +107,7 @@ test('Play when done is consumed once and only a successful current run establis
   assert.equal(s.finishPreparation(), true)
   assert.equal(s.shadersReady(), true)
   assert.equal(s.playHeading()[0], 'Ready to play')
-  assert.match(s.renderFactsBarInner(), /Shaders ready/)
+  assert.equal(s.renderFactsBarInner(), '')
   assert.equal(s.playWhenDone(), false)
   assert.equal(s.finishPreparation(), false)
   s.values.depth_of_field = 'off'

@@ -1957,7 +1957,6 @@ html[dir="rtl"] .quick-pair .select-wrap:has(#quick-upscaler-mode) { width: 280p
 .quick-pair .seg-btn { padding-inline: 8px; }
 .quick-item:has(#quick-upscaler-mode) { column-gap: 10px; }
 .quick-item:has(#quick-upscaler-mode) .quick-copy { flex-basis: 94px; }
-.quick-item:has(#quick-generator) .quick-copy { flex-basis: 148px; }
 .quick-runtime {
   display: flex;
   align-items: center;

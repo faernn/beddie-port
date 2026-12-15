@@ -2,7 +2,10 @@
 
 Taban: VODKA 0.7.5 (`926b76c`). Değişiklik tarihi: 16 Aralık 2026.
 
-- Launcher: logo, simge, renkler, Oyna sayfasındaki günbatımı görseli, "6 GB" ön ayarı (`launcher/src/graphics-presets.ts`).
+- Launcher: logo, simge, renkler, günbatımı görseli, "6 GB" ön ayarı (`launcher/src/graphics-presets.ts`).
+- Launcher düzeni: Tequila'dan esinlenen üst menü, kapak ve kartlar (`launcher/src/beddie.css`, `shell.ts`, `pages/play.ts`).
+- Günlükler sayfası menüden kaldırıldı. Günlük klasörü "⋯" menüsünden açılır.
+- Uzman ayarları gizli (`launcher/src/pages/settings/sections.ts` içindeki `everydayKeys`).
 - Oyun içi panel: "ember" renk sabitleri (`crates/larp-gpu/src/overlay.rs`).
 - Güncelleyici arayüzde kapalı (`launcher/src/brand.ts`). Uygulama kimliği `app.beddie.launcher`.
 
