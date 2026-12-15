@@ -1,85 +1,196 @@
 /* ============================================================================
- * Beddie: top navigation, sunset hero and cards.
- * The layout idea (pill tabs, hero with the Play button, glass cards) follows
- * Tequila's launcher (recompdev/tequila, GPL-3.0). Loaded last, over VODKA's
- * shell. Colours come from the theme tokens, so every palette still works.
+ * Beddie: slanted panels, chrome and electric blue, after the logo.
+ * Loaded last, over VODKA's shell. Colours come from the theme tokens, so every
+ * palette still works. --slant is the lean of the logo's three blue bars.
  * ============================================================================ */
 
-:root {
-  --card: color-mix(in srgb, var(--surface) 62%, var(--bg-elevated));
-  --card-line: color-mix(in srgb, var(--fg) 10%, transparent);
-  --card-r: 16px;
-  --page: var(--bg);
+@font-face {
+  font-family: "Exo 2";
+  src: url(./fonts/exo-2-latin-wght-normal.woff2) format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215;
 }
 
-/* Top navigation */
+@font-face {
+  font-family: "Exo 2";
+  src: url(./fonts/exo-2-latin-wght-italic.woff2) format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215;
+}
+
+@font-face {
+  font-family: "Exo 2";
+  src: url(./fonts/exo-2-latin-ext-wght-normal.woff2) format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+
+@font-face {
+  font-family: "Exo 2";
+  src: url(./fonts/exo-2-latin-ext-wght-italic.woff2) format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: block;
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0;
+}
+
+@font-face {
+  font-family: "Exo 2";
+  src: url(./fonts/exo-2-cyrillic-wght-normal.woff2) format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: "Exo 2";
+  src: url(./fonts/exo-2-cyrillic-wght-italic.woff2) format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: block;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+:root {
+  --font-sans: "Exo 2", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Exo 2", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --slant: -12deg;
+  --unslant: 12deg;
+  --r: 5px;
+  --r-in: 4px;
+  --radius-md: 6px;
+  --page: var(--bg);
+  --card: color-mix(in srgb, var(--surface) 72%, var(--bg-elevated));
+  --glow: color-mix(in srgb, var(--accent) 46%, transparent);
+  --logo-w: 226px;
+  --tabs-x: 404px;
+}
+
+:root:is([lang="zh-CN"], [lang="zh-TW"]) {
+  --font-sans: "Exo 2", "Segoe UI", "Microsoft YaHei UI", "Microsoft JhengHei UI", system-ui, sans-serif;
+  --font-display: var(--font-sans);
+}
+
+:root[lang="ja"] {
+  --font-sans: "Exo 2", "Segoe UI", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+}
+
+:root[lang="ko"] {
+  --font-sans: "Exo 2", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  --font-display: var(--font-sans);
+}
+
+html[dir="rtl"] {
+  --font-sans: "Segoe UI", "Noto Sans Arabic", Tahoma, Arial, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --slant: 12deg;
+  --unslant: -12deg;
+}
+
+/* Frame: the logo hangs over the title bar and the heading */
+.app-frame {
+  position: relative;
+}
+
+.app-frame::before {
+  content: "";
+  position: absolute;
+  inset-inline: 32% -12%;
+  inset-block-start: 196px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent) 22%, #d7f6ff 62%, transparent);
+  transform: rotate(-8deg);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.app-frame[data-tab="Play"]:has(.look-cards)::before {
+  opacity: 1;
+}
+
 .top-nav {
-  display: grid;
-  /* Equal sides keep the tabs centred beside the window buttons. */
-  grid-template-columns: 138px minmax(0, 1fr) auto minmax(0, 1fr) 138px;
+  position: relative;
+  z-index: 2;
+  display: flex;
   align-items: center;
-  height: 60px;
-  padding-inline-start: 18px;
+  height: 72px;
+  padding-inline-start: var(--tabs-x);
+  background: none;
   direction: inherit;
 }
 
 .brand-home {
-  justify-self: start;
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 24px;
+  width: var(--logo-w);
   padding: 0;
   border: 0;
-  border-radius: 8px;
   background: none;
   cursor: pointer;
 }
 
 .brand-home img {
   display: block;
-}
-
-.app-frame[data-tab="Play"] .brand-home {
-  visibility: hidden;
+  width: 100%;
+  height: auto;
 }
 
 .top-tabs {
-  grid-column: 3;
   display: flex;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--card-line);
-  border-radius: 999px;
-  background: var(--bg-elevated);
+  gap: 8px;
 }
 
 .top-tab {
+  position: relative;
+  z-index: 0;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
-  padding: 0 20px;
+  height: 38px;
+  padding: 0 24px;
   border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--fg-muted);
-  font-size: 14.5px;
-  font-weight: 650;
+  background: none;
+  color: var(--fg);
+  font-size: 15.5px;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 140ms var(--ease), color 140ms var(--ease);
 }
 
 .top-tab svg {
-  width: 15px;
-  height: 15px;
+  display: none;
 }
 
-.top-tab:hover {
-  color: var(--fg);
+/* The box leans, the words do not. */
+:where(.top-tab, .settings-sections button, .foot .btn-launch, .foot #launch-more, .look-tags span)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--surface);
+  transform: skewX(var(--slant));
+  transition: background 140ms var(--ease);
+}
+
+.top-tab:hover::before {
+  background: var(--surface-hover);
 }
 
 .top-tab[aria-selected="true"] {
-  background: var(--accent);
   color: var(--accent-fg);
-  font-weight: 750;
+}
+
+.top-tab[aria-selected="true"]::before {
+  background: var(--accent);
 }
 
 .top-tab[aria-selected="true"] .nav-pill {
@@ -88,18 +199,19 @@
 }
 
 .top-right {
-  justify-self: end;
   display: flex;
+  align-self: flex-start;
   align-items: center;
   gap: 8px;
-  padding-inline-end: 10px;
+  height: 46px;
+  margin-inline: auto 4px;
 }
 
 .top-more {
-  width: 40px;
+  width: 42px;
   height: 36px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r);
   background: transparent;
   color: var(--fg-muted);
   font-size: 20px;
@@ -114,66 +226,61 @@
 }
 
 #more-menu {
-  inset-block-start: 56px;
-  inset-inline-end: 146px;
-  border-radius: 12px;
+  inset-block-start: 48px;
+  inset-inline-end: 144px;
 }
 
 .top-nav .win-controls {
-  height: 100%;
+  align-self: flex-start;
+  height: 46px;
 }
 
 .top-nav .win-btn {
   height: 100%;
 }
 
-/* Hero: the Play button is always here, on every page */
+/* Heading */
 .hero {
   position: relative;
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  min-height: 84px;
-  margin: 6px 24px 0;
-  padding: 12px 20px;
-  border-radius: 18px;
-  color-scheme: dark;
-  background:
-    linear-gradient(90deg, rgb(11 9 16 / 0.94) 0%, rgb(11 9 16 / 0.74) 46%, rgb(11 9 16 / 0.18) 100%),
-    url(./assets/sunset.svg) right 62% / cover no-repeat,
-    #0b0910;
-}
-
-.hero-logo {
-  display: none;
-  flex: none;
-}
-
-.hero-copy {
-  flex: 1;
-  min-width: 0;
-}
-
-/* The picture is dark in every palette, so its text is always light. */
-.hero :is(.page-title, .page-meta, .fact-item, .foot-status, .shader-progress, #play-after-label) {
-  color: #fbeadb;
+  min-height: 66px;
+  padding-block: 2px 12px;
+  padding-inline: calc(var(--tabs-x) + 16px) 28px;
 }
 
 .hero .page-title {
-  font-size: 24px;
+  font-size: 27px;
+  font-style: italic;
+  font-weight: 850;
+  line-height: 1.12;
+  letter-spacing: 0;
 }
 
 .hero .page-meta {
   margin-top: 4px;
+  font-size: 15px;
   text-wrap: pretty;
+}
+
+.app-frame[data-tab="Play"] {
+  --logo-w: 350px;
+}
+
+.app-frame[data-tab="Play"] .hero {
+  min-height: 148px;
+  padding-block-start: 12px;
+}
+
+.app-frame[data-tab="Play"] .hero .page-title {
+  font-size: 38px;
+  line-height: 1.05;
 }
 
 .hero .facts-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 .hero .facts-bar[hidden] {
@@ -186,10 +293,11 @@
   gap: 8px;
   min-height: 32px;
   padding: 0 13px;
-  border: 1px solid rgb(251 234 219 / 0.22);
-  border-radius: 999px;
-  background: rgb(11 9 16 / 0.74);
-  font-size: 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r);
+  background: var(--bg-elevated);
+  color: var(--fg);
+  font-size: 13.5px;
   font-weight: 650;
 }
 
@@ -197,80 +305,19 @@
   border-color: var(--accent);
 }
 
-.hero .actionbar {
-  flex: none;
-  height: auto;
-  max-width: 46%;
-  padding: 0;
-  border: 0;
-  background: none;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.hero .foot-status {
-  flex: none;
-  max-width: 320px;
-  margin: 0;
-  padding-inline: 12px;
-  background: rgb(11 9 16 / 0.74);
-}
-
-.hero .launch-group .btn-launch {
-  min-width: 132px;
-}
-
-#launch-menu {
-  inset-block: 146px auto;
-  inset-inline: auto 40px;
-  border-radius: 12px;
-}
-
-.app-frame[data-tab="Play"] .hero {
-  min-height: 280px;
-  padding: 22px 30px;
-  gap: 32px;
-}
-
-.app-frame[data-tab="Play"] .hero-logo {
-  display: block;
-  width: 250px;
-  height: auto;
-}
-
-.app-frame[data-tab="Play"] .hero .page-title {
-  font-size: 34px;
-  font-stretch: 110%;
-}
-
-.app-frame[data-tab="Play"] .hero .actionbar {
-  align-self: flex-end;
-}
-
-.app-frame[data-tab="Play"] .hero .launch-group .btn-launch {
-  height: 58px;
-  min-width: 184px;
-  font-size: 20px;
-  font-weight: 850;
-}
-
-.app-frame[data-tab="Play"] .hero #launch-more {
-  height: 58px;
-}
-
-.app-frame[data-tab="Play"] #launch-menu {
-  inset-block-start: 336px;
-  inset-inline-end: 54px;
-}
-
 /* Page */
 .canvas {
-  background: var(--page);
+  background: none;
 }
 
 .canvas-inner {
   max-width: none;
-  padding: 18px 24px 26px;
+  padding: 12px 30px 24px;
+}
+
+#pane,
+#pane > * {
+  flex: none;
 }
 
 #setup-recheck {
@@ -282,95 +329,323 @@
   display: none;
 }
 
-/* Play: four looks, three quick settings */
+/* Play: four looks to pick from, the chosen one opens up */
+.app-frame[data-tab="Play"] .canvas-inner {
+  padding-block: 14px 10px;
+}
+
+.play-stack .sync-pill {
+  position: absolute;
+  inset-inline-end: 30px;
+}
+
 .look-cards {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
   gap: 12px;
-  margin-bottom: 12px;
+  height: 318px;
+  margin-inline: 34px;
 }
 
 .look-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-height: 112px;
-  padding: 16px;
-  border: 2px solid transparent;
-  border-radius: var(--card-r);
-  background: var(--card);
-  color: var(--fg);
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #0b121c;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 16%, transparent);
+  color: #eef7fc;
   text-align: start;
+  transform: skewX(var(--slant));
   cursor: pointer;
-  transition: border-color 140ms var(--ease), background 140ms var(--ease);
-}
-
-.look-card strong {
-  font-size: 18px;
-  font-weight: 800;
-}
-
-.look-card small {
-  color: var(--fg-muted);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.look-card:hover:not(:disabled) {
-  background: var(--raise-hi);
+  transition: flex-grow 260ms var(--ease);
 }
 
 .look-card[aria-checked="true"] {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 15%, var(--bg-elevated));
+  flex-grow: 2.3;
+  overflow: visible;
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  box-shadow: 0 0 44px var(--glow);
+}
+
+.look-in {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.look-art {
+  position: absolute;
+  inset: 0 -40px;
+  transform: skewX(var(--unslant));
+  background: center / cover no-repeat;
+  filter: saturate(0.75) brightness(0.72);
+  transition: filter 200ms var(--ease);
+}
+
+.look-card:is(:hover, [aria-checked="true"]) .look-art {
+  filter: none;
+}
+
+.look-card[data-profile="vram-6gb"] .look-art { background-image: url(./assets/look-1.svg); }
+.look-card[data-profile="performance"] .look-art { background-image: url(./assets/look-2.svg); }
+.look-card[data-profile="balanced"] .look-art { background-image: url(./assets/look-3.svg); }
+.look-card[data-profile="quality"] .look-art { background-image: url(./assets/look-4.svg); }
+
+/* The pictures are dark in every palette, so their text is always light. */
+.look-text {
+  position: absolute;
+  inset: 0 -40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 18px 78px 18px 46px;
+  background: linear-gradient(transparent 34%, rgb(5 8 14 / 0.94) 84%);
+  transform: skewX(var(--unslant));
+}
+
+html[dir="rtl"] .look-text {
+  padding-inline: 46px 78px;
+}
+
+.look-text strong {
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 850;
+  line-height: 1.1;
+}
+
+.look-text small {
+  color: #d3e4ee;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.look-card[aria-checked="true"] .look-text {
+  padding: 22px 66px;
+}
+
+.look-card[aria-checked="true"] strong {
+  font-size: 44px;
+  line-height: 1;
 }
 
 .look-card[aria-checked="true"] small {
-  color: var(--fg);
+  font-size: 15px;
 }
 
-.quick-grid {
+.look-tags {
+  display: none;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.look-card[aria-checked="true"] .look-tags {
+  display: flex;
+}
+
+.look-tags span {
+  position: relative;
+  z-index: 0;
+  padding: 4px 11px;
+  font-size: 13.5px;
+  font-style: italic;
+  font-weight: 750;
+}
+
+.look-tags span::before {
+  background: rgb(5 8 14 / 0.82);
+}
+
+.play-stack .quick-runtime {
+  margin-top: 14px;
+}
+
+/* Foot: three settings and the Play button, on one line */
+.foot {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  min-height: 92px;
+  padding: 6px 36px 24px 34px;
+}
+
+.foot-quick {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
-.quick-item {
+.foot-quick[hidden],
+.app-frame:not([data-tab="Play"]) .foot-quick,
+.foot:has(#shader-progress:not([hidden])) .foot-quick {
+  display: none;
+}
+
+.foot-box {
+  display: flex;
+  min-width: 0;
+  background: var(--surface);
+  transform: skewX(var(--slant));
+  transition: background 140ms var(--ease);
+}
+
+.foot-box:hover,
+.foot-box:focus-within {
+  background: var(--surface-hover);
+}
+
+.foot-in {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px;
-  border: 0;
-  border-radius: var(--card-r);
-  background: var(--card);
+  justify-content: center;
+  padding-inline: 22px 14px;
+  transform: skewX(var(--unslant));
 }
 
-.quick-item .quick-copy {
-  flex: none;
+.foot-in > span:first-child {
+  color: var(--fg-muted);
+  font-size: 13.5px;
 }
 
-.quick-item .quick-pair,
-.quick-item .segmented,
-.quick-item .select-wrap {
+.foot-in .select-wrap {
   width: 100%;
 }
 
-.quick-item .seg-btn {
-  padding-inline: 6px;
+.foot-in .select-native {
+  width: 100%;
+  height: 27px;
+  padding-inline: 0 26px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-size: 17.5px;
+  font-weight: 750;
+  text-overflow: ellipsis;
 }
 
-.section-head {
-  margin-bottom: 12px;
+.foot-in .select-native option {
+  font-size: 15px;
+}
+
+.foot-in .select-chevron {
+  inset-inline-end: 4px;
+}
+
+.foot .actionbar {
+  flex: none;
+  height: auto;
+  margin-inline-start: auto;
+  padding: 0;
   border: 0;
+  background: none;
+}
+
+.foot:has(#shader-progress:not([hidden])) .actionbar,
+.app-frame:not([data-tab="Play"]) .foot .actionbar {
+  flex: 1;
+}
+
+.foot .launch-group {
+  align-self: stretch;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.foot .btn-launch,
+.foot #launch-more {
+  position: relative;
+  z-index: 0;
+  height: 100%;
+  min-height: 52px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.foot .btn-launch {
+  min-width: 214px;
+  gap: 14px;
+  font-size: 27px;
+  font-style: italic;
+  font-weight: 900;
+}
+
+.foot .btn-launch svg {
+  width: 19px;
+  height: 19px;
+}
+
+.foot :where(.btn-launch, #launch-more).primary::before {
+  background: linear-gradient(100deg, var(--accent), color-mix(in srgb, var(--accent) 56%, #fff));
+  box-shadow: 0 0 30px var(--glow);
+}
+
+.foot #launch-more.primary::before {
+  background: color-mix(in srgb, var(--accent) 56%, #fff);
+}
+
+.foot :is(.btn-launch, #launch-more):hover:not(:disabled)::before {
+  filter: brightness(1.1);
+}
+
+.foot .btn-launch.primary:is(:disabled, .is-running)::before {
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.foot .btn-launch.is-running {
+  color: var(--fg);
+}
+
+.foot .btn-launch.primary.is-running::before {
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+#launch-menu {
+  inset-block: auto 98px;
+  inset-inline: auto 40px;
+}
+
+.app-frame:not([data-tab="Play"]) .foot {
+  min-height: 74px;
+  padding-block: 8px 16px;
+}
+
+.app-frame:not([data-tab="Play"]) .foot .btn-launch {
+  min-width: 168px;
+  min-height: 48px;
+  font-size: 21px;
+}
+
+.app-frame:not([data-tab="Play"]) .foot #launch-more {
+  min-height: 48px;
+}
+
+.app-frame:not([data-tab="Play"]) #launch-menu {
+  inset-block-end: 78px;
+}
+
+/* Settings */
+.settings-tools {
+  padding-block-start: 2px;
 }
 
 .settings-tools .input {
   background: var(--card);
 }
 
-/* Settings: sections in a row, each setting on its own card */
 .settings-layout {
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
@@ -380,22 +655,32 @@
   position: static;
   flex-direction: row;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   max-block-size: none;
-  padding: 0;
+  padding: 0 5px;
 }
 
 .settings-sections button:is(button, #category-keybinds, #category-game, #category-advanced) {
+  position: relative;
+  z-index: 0;
   margin: 0;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--card);
+  min-height: 34px;
+  padding: 0 15px;
+  border-radius: 0;
+  background: none;
+  font-size: 14px;
 }
 
 .settings-sections button[aria-selected="true"]:is(button, #category-game) {
-  background: color-mix(in srgb, var(--accent) 20%, var(--bg-elevated));
-  color: var(--fg);
+  color: var(--accent-fg);
+}
+
+.settings-sections button[aria-selected="true"]::before {
+  background: var(--accent);
+}
+
+.settings-sections button[aria-selected="true"] :is(b, small) {
+  color: inherit;
 }
 
 .settings-tools #advanced-toggle[aria-pressed="true"] {
@@ -407,7 +692,7 @@
   margin-bottom: 8px;
   padding: 14px 18px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--r);
   background: var(--card);
 }
 
@@ -431,23 +716,36 @@ details[open] > summary.card-head::after {
   transform: rotate(225deg);
 }
 
+:is(.card-title, .page-title) {
+  font-style: italic;
+}
+
+html[dir="rtl"] :is(.card-title, .page-title, .look-text strong, .btn-launch, .look-tags span),
+:root:is([lang^="zh"], [lang="ja"], [lang="ko"]) :is(.card-title, .page-title, .look-text strong, .btn-launch, .look-tags span) {
+  font-style: normal;
+}
+
 @media (max-width: 900px) {
+  :root {
+    --tabs-x: 290px;
+  }
+
+  .app-frame[data-tab="Play"] {
+    --logo-w: 250px;
+  }
+
   .look-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-inline: 30px;
+    gap: 8px;
   }
 
-  .quick-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .foot .btn-launch {
+    min-width: 150px;
   }
 }
 
-/* Content sits at the top of the page instead of spreading down it. */
-#pane,
-#pane > * {
-  flex: none;
-}
-
-#pane > .mods-page,
-#pane > div:has(> .mod-head) {
-  align-content: start;
+@media (prefers-reduced-motion: reduce) {
+  .look-card {
+    transition: none;
+  }
 }

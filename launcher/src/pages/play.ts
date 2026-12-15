@@ -139,9 +139,12 @@ function playHeading(): [string, string] {
   }
   const gpu = compactGpuName(state.hardware?.gpu)
   const vram = state.hardware?.vramBytes
-  const checked = state.runtimesChecked && state.setupChecks.length > 0 && !selectedRuntimes().pending.length &&
-    !state.setupChecks.some(check => check.status === 'bad' || check.status === 'warn')
-  return [shadersReady() || checked ? t('Ready to play') : t('Play'), vram ? t('{0} · {1} video memory', gpu, formatBytes(vram)) : gpu]
+  return [t('Choose your look'), vram ? t('Recommended for {0}: {1}', gpu, t(recommendedLook(vram / 2 ** 30))) : gpu]
+}
+
+/** Same steps as the PC check's advice for the card's memory (`pcsetup.rs`, `recommended_preset`). */
+function recommendedLook(vramGb: number): string {
+  return vramGb < 7 ? '6 GB' : vramGb < 11 ? 'Balanced' : 'Quality'
 }
 
 // Only what needs attention, each with a way to fix it.
@@ -190,35 +193,47 @@ function renderPresetCards(): string {
     <button type="button" class="look-card" role="radio" id="graphics-${item.id}" data-action="graphics-preset"
       data-profile="${item.id}" title="${esc(item.description)}" aria-checked="${item === current}"
       tabindex="${item === entry ? 0 : -1}"${state.hardwarePending ? ' disabled' : ''}>
-      <strong>${tx(item.label)}</strong><small>${tx(presetNotes[item.id])}</small>
+      <span class="look-in"><span class="look-art"></span><span class="look-text">
+        <strong>${tx(item.label)}</strong><small>${tx(presetNotes[item.id])}</small>
+        <span class="look-tags">${item.tags.map(tag => `<span>${esc(tag)}</span>`).join('')}</span>
+      </span></span>
     </button>`).join('')}</div>`
 }
 
 function renderQuickGraphicsInner(): string {
-  const pins = state.config.linux?.pins
-  const pinned = t('Pinned in Settings → Game & Launcher')
   const overrides = presetOverrides().length
     ? `<button type="button" class="link-btn" data-jump-settings="game" data-show-overrides>${tx('Launch overrides')}</button>` : ''
   const fg = settingValue('frame_generation')
-  const wantsXess = fg !== 'default' && fg !== 'off' && settingValue('frame_generator') === 'xess'
-  // Launcher writes are loaded on startup. Only the in-game F10 menu
-  // queues changes in the running process, even for When::Now settings.
-  const card = (label: string, hint: string, control: string, note = ''): string => `
-    <div class="quick-item">
-      <div class="quick-copy">
-        <span class="quick-label">${esc(label)}</span>
-        ${hint ? `<small class="quick-hint">${esc(hint)}</small>` : ''}
-      </div>
-      <div class="quick-pair">${control}</div>
-      ${note}
-    </div>`
-  return `${renderPresetCards()}${overrides}
-  <div class="quick-grid">
-    ${card(t('Resolution'), '', renderResolutionSelectHtml('quick-resolution'))}
-    ${card(t('FPS cap'), pins?.frame_rate ? pinned : '', renderSegmentedHtml('setting', 'frame_rate', settingValue('frame_rate'), segmentedTitleControls.frame_rate))}
-    ${card(t('Frame generation'), pins?.frame_generation ? pinned : '', renderSegmentedHtml('setting', 'frame_generation', fg, frameGenerationOptions()),
-      fg === 'default' || fg === 'off' ? '' : runtimeNote(wantsXess ? 'xess' : 'dlss'))}
-  </div>`
+  const wantsXess = settingValue('frame_generator') === 'xess'
+  return renderPresetCards() + overrides + (fg === 'default' || fg === 'off' ? '' : runtimeNote(wantsXess ? 'xess' : 'dlss'))
+}
+
+/** The three settings beside the Play button. Launcher writes load at startup; only the in-game F10 menu applies them live. */
+function renderFootQuick(): string {
+  const pins = state.config.linux?.pins
+  const box = (label: string, control: string): string => `<label class="foot-box"><span class="foot-in"><span>${esc(label)}</span>${control}</span></label>`
+  const select = (key: string, options: readonly { value: string; label: string }[], disabled: boolean): string => {
+    const current = settingValue(key)
+    return `<span class="select-wrap"><select id="quick-${key}" class="select-native" data-setting="${key}"${disabled ? ' disabled' : ''}>
+      ${options.map(option => `<option value="${esc(option.value)}"${current === option.value ? ' selected' : ''}>${tx(option.label)}</option>`).join('')}
+    </select><span class="select-chevron">${icons.chevron}</span></span>`
+  }
+  return box(t('Resolution'), renderResolutionSelectHtml('quick-resolution')) +
+    box(t('FPS cap'), select('frame_rate', segmentedTitleControls.frame_rate, !!pins?.frame_rate)) +
+    box(t('Frame generation'), select('frame_generation', frameGenerationOptions(), !!pins?.frame_generation))
+}
+
+let lastFoot = ''
+
+function updateFootQuick(): void {
+  const host = el('foot-quick')
+  if (!host) return
+  host.hidden = showFirstRun()
+  const html = host.hidden ? '' : renderFootQuick()
+  // Leave an open list alone while nothing changed.
+  if (html === lastFoot && host.childElementCount === (html ? 3 : 0)) return
+  lastFoot = html
+  replaceContent(host, html)
 }
 
 function updateQuickGraphics(): void {
@@ -255,13 +270,7 @@ function renderPlay(): string {
       </div>
 
       ${!setup ? `<section class="quick-card" aria-label="${tx('Quick graphics settings')}">
-        <div class="section-head">
-          <h2 class="section-title">${tx('Graphics')}</h2>
-          <span id="settings-sync-pill" class="sync-pill" role="status" hidden></span>
-          <button type="button" class="link-btn" data-jump-settings="graphics">
-            <span>${tx('All settings')}</span>${icons.arrowRight}
-          </button>
-        </div>
+        <span id="settings-sync-pill" class="sync-pill" role="status" hidden></span>
         <div id="quick-graphics-body">${renderQuickGraphicsInner()}</div>
       </section>` : ''}
     </div>`
@@ -272,6 +281,7 @@ const playPage: Page = {
   update() {
     if (showFirstRun()) updateFirstRunActions()
     updateFactsBar()
+    updateFootQuick()
     const quick = el('quick-graphics-body')
     if (quick) quick.classList.toggle('playing', isPlaying())
     if (!state.process?.active || state.process.kind !== 'shaders') updateShaderDrawer()

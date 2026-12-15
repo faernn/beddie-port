@@ -12,7 +12,7 @@ const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGr
   'matchesPreset', 'graphicsSnapshot', 'settingValue', 'formatChoiceLabel', 'beginPreparation', 'finishPreparation',
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',
-  'requestPlayAfterFocus', 'renderFactsBarInner']
+  'requestPlayAfterFocus', 'renderFactsBarInner', 'recommendedLook']
 const variables = ['TITLE_CASE', 'profiles', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart']
 const parts = statements.filter(node =>
   (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) ||
@@ -98,7 +98,7 @@ test('individual changes clear the preset and the Settings shortcut remains limi
 test('Play when done is consumed once and only a successful current run establishes readiness', () => {
   const s = fixture()
   assert.equal(s.shadersReady(), false)
-  assert.equal(s.playHeading()[0], 'Play')
+  assert.equal(s.playHeading()[0], 'Choose your look')
   assert.match(s.renderFactsBarInner(), /data-process="shaders"[^]*Prepare shaders/)
   s.beginPreparation()
   s.setPlayWhenDone(true)
@@ -106,7 +106,7 @@ test('Play when done is consumed once and only a successful current run establis
   s.shaderStats.ingest('prepared 5/5 shaders (3 cached, 2 newly translated, 3 pipelines, 0 skipped)')
   assert.equal(s.finishPreparation(), true)
   assert.equal(s.shadersReady(), true)
-  assert.equal(s.playHeading()[0], 'Ready to play')
+  assert.equal(s.playHeading()[0], 'Choose your look')
   assert.equal(s.renderFactsBarInner(), '')
   assert.equal(s.playWhenDone(), false)
   assert.equal(s.finishPreparation(), false)
@@ -134,7 +134,7 @@ test('cancelling, failure, compatibility, incomplete output and changed paths ne
 test('footer has no idle status, can cancel with missing data, and estimates remaining time off Play', () => {
   const s = fixture()
   assert.equal(s.statusText(), '')
-  assert.equal(s.playHeading()[0], 'Play')
+  assert.equal(s.playHeading()[0], 'Choose your look')
   s.firstRunPending = true
   assert.deepEqual([...s.playHeading()], ['Set up Beddie', 'Beddie finds most things on its own.'])
   assert.equal(s.statusText(), '')
@@ -161,7 +161,7 @@ test('footer has no idle status, can cancel with missing data, and estimates rem
   s.process = { kind: 'play', active: false, failed: true, crash: {} }
   assert.deepEqual([...s.playHeading()], ['The game closed unexpectedly', ''])
   s.process.crash = null
-  assert.equal(s.playHeading()[0], 'Play')
+  assert.equal(s.playHeading()[0], 'Choose your look')
 })
 
 test('first run keeps a secondary menu and keyboard preparation focuses the checkbox only once', () => {
@@ -277,5 +277,13 @@ test('N05 presets describe, write and match the effective values with pinned fra
     s.applyBestPreset()
     assert.equal(s.settingValue('frame_generation'), '2x')
     assert.match(feedback.at(-1), /2×/)
+  }
+})
+
+test('the recommended look follows the memory of the card, like the PC check', () => {
+  const s = fixture()
+  for (const [gb, look] of [[6, '6 GB'], [8, 'Balanced'], [10, 'Balanced'], [12, 'Quality'], [24, 'Quality']]) {
+    s.hardware = { vramBytes: gb * 2 ** 30 }
+    assert.equal(s.playHeading()[1], 'Recommended for GPU: ' + look)
   }
 })

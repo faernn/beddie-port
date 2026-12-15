@@ -1,4 +1,4 @@
-<p align="center"><img src=".github/assets/beddie-logo.png" width="420" alt="Beddie"></p>
+<p align="center"><img src=".github/assets/beddie-logo.png" width="520" alt="Beddie"></p>
 
 <p align="center"><a href="#türkçe">Türkçe</a> · <a href="#english">English</a></p>
 
@@ -13,7 +13,7 @@ Beddie, [VODKA](https://github.com/skuza-oss/vodka) 0.7.5 üzerine kurulu bir Wi
 ### VODKA'dan farkı
 
 - **6 GB ön ayarı:** Series S, DLSS veya FSR Performance, 30 FPS sınırı, kare oluşturma kapalı, texture detayı 1 seviye düşük, çizim mesafesi %80, kalabalık ve trafik %50.
-- **Sade launcher:** üstte üç sekme, büyük Oyna düğmesi ve dört hazır görünüm kartı. Uzman ayarları "Gelişmiş ayarlar" düğmesinin arkasında.
+- **Sade launcher:** üç sekme, dört hazır görünüm ve tek Oyna düğmesi. Krom ve elektrik mavisi Beddie teması oyun içi panelde de var. Uzman ayarları "Gelişmiş ayarlar" düğmesinin arkasında.
 - **VODKA güncelleyicisi kapalı:** Beddie kurulumunun üzerine VODKA yazmasını önler.
 
 Motorun geri kalanı VODKA ile aynıdır. `vodka.exe` adı ve `LARP_*` ayarları değişmedi.
@@ -45,6 +45,6 @@ Beddie is a Windows D3D12 compatibility layer and launcher built on [VODKA](http
 
 ## License and credits
 
-GPL-3.0, see [LICENSE](LICENSE). Beddie is a modified version of **VODKA** by skuza, itself a fork of **larp**, which builds on **VIctory** by Marvisak and contributors. The launcher layout is inspired by **[Tequila](https://github.com/recompdev/tequila)** (GPL-3.0). Full upstream credits are in [UPSTREAM-README.md](UPSTREAM-README.md#license-and-credits).
+GPL-3.0, see [LICENSE](LICENSE). Beddie is a modified version of **VODKA** by skuza, itself a fork of **larp**, which builds on **VIctory** by Marvisak and contributors. The simplified launcher also took cues from **[Tequila](https://github.com/recompdev/tequila)** (GPL-3.0). Typeface: Exo 2 (SIL OFL 1.1). Full upstream credits are in [UPSTREAM-README.md](UPSTREAM-README.md#license-and-credits).
 
 Beddie is an independent community project. It is not affiliated with or endorsed by the game's developer or publisher, Microsoft, or NVIDIA.

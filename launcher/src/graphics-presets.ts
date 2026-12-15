@@ -66,7 +66,8 @@ function graphicsPresets() {
       t('Draw distance {0}', profile.draw), t('Crowds and traffic {0}', profile.density),
       t('Motion blur and depth of field {0}', formatChoiceLabel(profile.blur)),
     ].join(' · ')
-    return { id: profile.id, label: profile.label, description, launch, settings }
+    const tags = [profile.cap ? profile.cap + ' FPS' : 'FG 2×', nvidia ? 'DLSS' : 'FSR', profile.console === 'series-s' ? 'Series S' : 'Series X']
+    return { id: profile.id, label: profile.label, description, tags, launch, settings }
   })
 }
 

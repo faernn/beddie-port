@@ -2,8 +2,8 @@
 
 Taban: VODKA 0.7.5 (`926b76c`). Değişiklik tarihi: 16 Aralık 2026.
 
-- Launcher: logo, simge, renkler, günbatımı görseli, "6 GB" ön ayarı (`launcher/src/graphics-presets.ts`).
-- Launcher düzeni: Tequila'dan esinlenen üst menü, kapak ve kartlar (`launcher/src/beddie.css`, `shell.ts`, `pages/play.ts`).
+- Launcher: logo, simge, renkler, görünüm görselleri, Exo 2 yazı tipi (OFL, `launcher/src/fonts/Exo2-OFL.txt`), "6 GB" ön ayarı (`launcher/src/graphics-presets.ts`).
+- Launcher düzeni: eğik görünüm kartları, üst sekmeler ve alt ayar satırı (`launcher/src/beddie.css`, `shell.ts`, `pages/play.ts`).
 - Günlükler sayfası menüden kaldırıldı. Günlük klasörü "⋯" menüsünden açılır.
 - Uzman ayarları gizli (`launcher/src/pages/settings/sections.ts` içindeki `everydayKeys`).
 - Oyun içi panel: "ember" renk sabitleri (`crates/larp-gpu/src/overlay.rs`).

@@ -673,7 +673,7 @@ function mountShell(): void {
     <div class="app-frame" id="app-frame">
       <header class="titlebar top-nav" data-tauri-drag-region>
         <button type="button" class="brand-home" data-tab="Play" title="${tx('Play')}">
-          <img src="${logoUrl}" alt="Beddie" width="53" height="48" draggable="false">
+          <img src="${logoUrl}" alt="Beddie" width="760" height="435" draggable="false">
         </button>
         <nav class="top-tabs" role="tablist" aria-label="${tx('Primary views')}">
           ${(['Play', 'Settings', 'System'] as const).map(id => `
@@ -701,13 +701,11 @@ function mountShell(): void {
       </header>
 
       <section class="hero">
-        <img class="hero-logo" src="${logoUrl}" alt="" width="196" height="176" draggable="false">
         <div class="hero-copy">
           <h1 class="page-title" id="topbar-title">${tx('Play')}</h1>
           <p class="page-meta" id="topbar-meta"></p>
           <div class="facts-bar" id="play-facts" hidden></div>
         </div>
-        ${actionbar()}
       </section>
 
       <main class="canvas" id="canvas">
@@ -717,6 +715,11 @@ function mountShell(): void {
           <div id="pane" role="tabpanel"></div>
         </div>
       </main>
+
+      <div class="foot">
+        <div class="foot-quick" id="foot-quick" role="group" aria-label="${tx('Quick graphics settings')}" hidden></div>
+        ${actionbar()}
+      </div>
       <div class="update-banner" id="update-progress" role="status" hidden></div>
     </div>
 
