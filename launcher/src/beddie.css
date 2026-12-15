@@ -749,3 +749,9 @@ html[dir="rtl"] :is(.card-title, .page-title, .look-text strong, .btn-launch, .l
     transition: none;
   }
 }
+
+/* The lean box is the button; keep the plain rectangle under it clear in every state. */
+.foot .btn.primary.btn-launch:is(:disabled, .is-running, :hover) {
+  background: none;
+  box-shadow: none;
+}
