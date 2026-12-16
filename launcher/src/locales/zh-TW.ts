@@ -1654,5 +1654,12 @@ export default {
   "You can change settings while shaders are prepared.": "預先編譯著色器時也可以變更設定。",
   "You're up to date": "已是最新版本",
   "Your settings, saves and shader cache are kept.": "設定、存檔和著色器快取都會保留。",
-  "{0} · {1} video memory": "{0} · {1} 顯示記憶體"
+  "{0} · {1} video memory": "{0} · {1} 顯示記憶體",
+  "VRAM in your last game": "上次遊戲的顯示記憶體",
+  "Play once and the real use shows here.": "玩一次後，這裡會顯示實際用量。",
+  "At most {0} of {1} GB": "最高 {0} / {1} GB",
+  "It fits. The graphics card had room.": "夠用，顯示卡還有餘裕。",
+  "It was nearly full for much of the time. Lower Texture detail if distant textures load late.": "大部分時間幾乎用滿。如果遠處材質載入較慢，請降低材質細節。",
+  "It went over the limit for a moment at least. Lower Texture detail if the game stutters.": "至少有一瞬間超出上限。如果遊戲卡頓，請降低材質細節。",
+  "You changed settings since. The next game measures again.": "之後你變更了設定。下次遊戲會重新測量。"
 } satisfies Record<string, string>

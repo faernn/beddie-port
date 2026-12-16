@@ -1417,5 +1417,12 @@ export default {
   "You can change settings while shaders are prepared.": "يمكنك تعديل الإعدادات أثناء تجهيز المظللات.",
   "You're up to date": "لديك أحدث إصدار",
   "Your settings, saves and shader cache are kept.": "سيُحتفظ بإعداداتك وملفات الحفظ وذاكرة التخزين المؤقت للمظللات.",
-  "{0} · {1} video memory": "{0} · ذاكرة الفيديو: {1}"
+  "{0} · {1} video memory": "{0} · ذاكرة الفيديو: {1}",
+  "VRAM in your last game": "ذاكرة الفيديو في آخر لعبة",
+  "Play once and the real use shows here.": "العب مرة واحدة ليظهر الاستخدام الفعلي هنا.",
+  "At most {0} of {1} GB": "بحد أقصى {0} من {1} غيغابايت",
+  "It fits. The graphics card had room.": "كافية، وبقيت مساحة في بطاقة الرسومات.",
+  "It was nearly full for much of the time. Lower Texture detail if distant textures load late.": "كانت شبه ممتلئة معظم الوقت. اخفض تفاصيل الخامات إذا تأخر تحميل الخامات البعيدة.",
+  "It went over the limit for a moment at least. Lower Texture detail if the game stutters.": "تجاوزت الحد ولو للحظة. اخفض تفاصيل الخامات إذا تقطعت اللعبة.",
+  "You changed settings since. The next game measures again.": "غيّرت الإعدادات منذ ذلك الحين. ستُقاس من جديد في اللعبة التالية."
 } satisfies Record<string, string>

@@ -51,7 +51,7 @@ Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 - Beddie'nin 0.7.5 üzerindeki bütün değişiklikleri kaldı.
 - `drivercache.rs`: VODKA'nın açılıştaki önbellek hazırlığı alındı. Oyun sırasındaki temizlik yine yalnızca boş RAM 2 GB'ın altına inince yapılır, açılış hazırlığı tamamlanmadıysa ise hemen yapılır.
 - `dstorage.rs`: düşük disk önceliği artık ilk okuyucuya uygulanmaz. VODKA 0.7.6 geciken dokuları onunla öne alabiliyor.
-- Uyarılar: VODKA'nın oyun içi Perf Alerts uyarısı kapalı gelir (`perf_alerts`, F10'dan açılır). "VRAM'e sığdır" önerisi gösterilmez, VRAM tahmini yalnızca Gelişmiş ayarlarda görünür. Öneriyi tek yer verir: `play-coach.ts`.
+- Uyarılar: VODKA'nın oyun içi Perf Alerts uyarısı kapalı gelir (`perf_alerts`, F10'dan açılır). "VRAM'e sığdır" önerisi gösterilmez, Ayarlardaki VRAM tahmini kaldırıldı: sabit sayılardan toplanıyor, doku ayrıntısını ve kalabalığı bilmiyordu, 6 GB kartı hep kırmızı gösteriyordu. Yerinde son oyunda ölçülen en yüksek kullanım var (`vram-measured.ts`, Gelişmiş ayarlar). Öneriyi tek yer verir: `play-coach.ts`.
 - `play-coach.ts`: yükseltme modu Otomatik ise Series S'te Quality, Series X'te Performance sayılır (0.7.6'nın yeni varsayılanı).
 - Işığı dörde bölme hâlâ kapalı. 0.7.6 çizgilenmeyi düzelttiğini söylüyor, oyunda doğrulanınca açılabilir.
 

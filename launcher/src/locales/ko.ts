@@ -1630,5 +1630,12 @@ export default {
   "You can change settings while shaders are prepared.": "셰이더를 준비하는 동안 설정을 변경할 수 있습니다.",
   "You're up to date": "최신 버전입니다",
   "Your settings, saves and shader cache are kept.": "설정, 저장 데이터, 셰이더 캐시는 유지됩니다.",
-  "{0} · {1} video memory": "{0} · 비디오 메모리 {1}"
+  "{0} · {1} video memory": "{0} · 비디오 메모리 {1}",
+  "VRAM in your last game": "지난 게임의 VRAM",
+  "Play once and the real use shows here.": "한 번 플레이하면 실제 사용량이 여기에 표시됩니다.",
+  "At most {0} of {1} GB": "최대 {0} / {1} GB",
+  "It fits. The graphics card had room.": "충분합니다. 그래픽 카드에 여유가 있었습니다.",
+  "It was nearly full for much of the time. Lower Texture detail if distant textures load late.": "대부분의 시간 동안 거의 가득 찼습니다. 먼 텍스처가 늦게 로드되면 텍스처 디테일을 낮추세요.",
+  "It went over the limit for a moment at least. Lower Texture detail if the game stutters.": "잠시라도 한도를 넘었습니다. 게임이 끊기면 텍스처 디테일을 낮추세요.",
+  "You changed settings since. The next game measures again.": "그 후 설정을 변경했습니다. 다음 게임에서 다시 측정합니다."
 } satisfies Record<string, string>

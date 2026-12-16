@@ -14,10 +14,11 @@ export type PlaySession = {
   looks: number
   overTarget: number
   leastRoomMb: number | null
+  budgetMb: number | null
 }
 
 export const newPlaySession = (): PlaySession =>
-  ({ seconds: [], windowFps: null, looks: 0, overTarget: 0, leastRoomMb: null })
+  ({ seconds: [], windowFps: null, looks: 0, overTarget: 0, leastRoomMb: null, budgetMb: null })
 
 // Menus, loading and black screens draw little. The open world draws 4,000 to 9,000 a frame.
 const WORLD_DRAWS = 2000
@@ -49,6 +50,16 @@ export function readPlayLine(session: PlaySession, text: string): void {
   session.overTarget += over
   const room = field('min_headroom_mb')
   if (Number.isFinite(room)) session.leastRoomMb = Math.min(session.leastRoomMb ?? room, room)
+  const budget = field('budget_mb')
+  if (budget > 0) session.budgetMb = budget
+}
+
+/** What the card's memory came to in the open world: the most at once, what Windows gives the game, and the share of the time above what the engine aims for. */
+export type MeasuredVram = { peakMb: number; budgetMb: number; over: number }
+
+export function measuredVram({ looks, overTarget, leastRoomMb, budgetMb }: PlaySession): MeasuredVram | null {
+  if (!looks || budgetMb == null || leastRoomMb == null) return null
+  return { peakMb: budgetMb - leastRoomMb, budgetMb, over: overTarget / looks }
 }
 
 export type PlaySettings = {

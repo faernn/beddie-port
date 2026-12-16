@@ -1669,5 +1669,12 @@ export default {
   "You can change settings while shaders are prepared.": "Во время подготовки шейдеров можно менять настройки.",
   "You're up to date": "У вас последняя версия",
   "Your settings, saves and shader cache are kept.": "Настройки, сохранения и кэш шейдеров останутся на месте.",
-  "{0} · {1} video memory": "{0} · видеопамять: {1}"
+  "{0} · {1} video memory": "{0} · видеопамять: {1}",
+  "VRAM in your last game": "Видеопамять в последней игре",
+  "Play once and the real use shows here.": "Сыграйте один раз, и здесь появится реальный расход.",
+  "At most {0} of {1} GB": "Максимум {0} из {1} ГБ",
+  "It fits. The graphics card had room.": "Хватает. На видеокарте оставалось место.",
+  "It was nearly full for much of the time. Lower Texture detail if distant textures load late.": "Большую часть времени память была почти заполнена. Снизьте детализацию текстур, если дальние загружаются поздно.",
+  "It went over the limit for a moment at least. Lower Texture detail if the game stutters.": "Лимит был превышен хотя бы на миг. Снизьте детализацию текстур, если игра подтормаживает.",
+  "You changed settings since. The next game measures again.": "С тех пор вы изменили настройки. Следующая игра измерит заново."
 } satisfies Record<string, string>

@@ -1417,5 +1417,12 @@ export default {
   "You can change settings while shaders are prepared.": "Puoi modificare le impostazioni durante la preparazione degli shader.",
   "You're up to date": "Hai già l’ultima versione",
   "Your settings, saves and shader cache are kept.": "Le impostazioni, i salvataggi e la cache degli shader verranno mantenuti.",
-  "{0} · {1} video memory": "{0} · {1} di memoria video"
+  "{0} · {1} video memory": "{0} · {1} di memoria video",
+  "VRAM in your last game": "VRAM nell’ultima partita",
+  "Play once and the real use shows here.": "Gioca una volta e qui vedrai l’uso reale.",
+  "At most {0} of {1} GB": "Al massimo {0} di {1} GB",
+  "It fits. The graphics card had room.": "Ci sta. Alla scheda grafica restava spazio.",
+  "It was nearly full for much of the time. Lower Texture detail if distant textures load late.": "Quasi piena per gran parte del tempo. Riduci il dettaglio delle texture se quelle lontane caricano tardi.",
+  "It went over the limit for a moment at least. Lower Texture detail if the game stutters.": "Ha superato il limite almeno per un momento. Riduci il dettaglio delle texture se il gioco scatta.",
+  "You changed settings since. The next game measures again.": "Da allora hai cambiato impostazioni. La prossima partita misurerà di nuovo."
 } satisfies Record<string, string>

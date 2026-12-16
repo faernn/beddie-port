@@ -1,7 +1,8 @@
 import { pinKeys } from '../runner-settings'
 import { presetAdvice } from '../budget'
 import { fitBadges, icons, launchFields, settingsTabs } from '../controls'
-import { currentFit, renderFitBar } from '../vram-fit'
+import { currentFit } from '../vram-fit'
+import { lastVram, renderMeasuredVram, vramVerdict } from '../vram-measured'
 import { setNotice, updateSyncPill } from '../feedback'
 import { t } from '../i18n'
 import { flushSettingWrites, saveConfig } from '../persistence'
@@ -202,13 +203,16 @@ function drawSettingsTabContent(): void {
   const changed = state.changedOnly ? changedSettings(sections) : undefined
   const fragment = document.createDocumentFragment()
   const fit = currentFit()
+  // Only what was measured says that the card's memory is short.
+  const last = lastVram()
+  const heavy = !!last && vramVerdict(last) !== 'fits'
   for (const section of sections) {
     if (!filtering && section.id !== state.settingsTab) continue
     if (changed && !section.keys.some(key => changed.has(key))) continue
     const block = document.createElement('section')
     block.className = 'settings-group'
     // Beddie: the estimate and its badges are for those who tune by hand.
-    const meter = !simple && !filtering && section.id === 'graphics' ? renderFitBar(fit) : ''
+    const meter = !simple && !filtering && section.id === 'graphics' ? renderMeasuredVram() : ''
     block.innerHTML = meter + renderSection(section, filtering)
     for (const row of block.querySelectorAll<HTMLElement>('.setting-row')) {
       const key = row.dataset.rowKey ?? row.dataset.pathRow!
@@ -221,12 +225,12 @@ function drawSettingsTabContent(): void {
         continue
       }
       row.dataset.rowKey = key
-      const flagged = fit.flagged_controls.includes(key)
+      const flagged = heavy && fit.flagged_controls.includes(key)
       for (const badge of simple ? [] : fitBadges(key, state.config.launch)) {
         row.querySelector('.setting-label-row')?.insertAdjacentHTML('beforeend',
           `<span class="fit-badge${flagged ? ' flagged' : ''}">${tx(badge)}</span>`)
       }
-      if (!simple && (key === 'dlssPreset' || key === 'dlssInt8') && flagged) {
+      if (!simple && (key === 'dlssPreset' || key === 'dlssInt8') && fit.flagged_controls.includes(key)) {
         const advice = fit.reasons.find(reason => reason.key === presetAdvice)
         if (advice) row.querySelector('.setting-info')?.insertAdjacentHTML('beforeend',
           `<p class="setting-desc">${tx(advice.key, ...advice.params)}</p>`)

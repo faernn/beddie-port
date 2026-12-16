@@ -3,12 +3,13 @@ import { applyGraphicsPreset, applyTuning, graphicsPresets, graphicsSnapshot, ma
 import { t } from './i18n'
 import { lookIds } from './pc-looks'
 import { refreshSettings } from './persistence'
-import { type Advice, adviseAfterPlay, goesInByItself, newPlaySession, type PlaySettings, readPlayLine } from './play-advice'
+import { type Advice, adviseAfterPlay, goesInByItself, measuredVram, newPlaySession, type PlaySettings, readPlayLine } from './play-advice'
 import { el, formatChoiceLabel, replaceContent, settingValue, tx } from './render'
 import { state } from './state'
 import type { DiagnosticStatus } from './api/diagnostics'
 import { esc } from './ui'
 import { views } from './views'
+import { keepVram } from './vram-measured'
 
 // Measures while the game runs and, once it closes, changes at most one thing.
 // With one of Beddie's looks in use, a lighter setting goes in by itself and can
@@ -88,6 +89,7 @@ function describe(found: Advice): typeof advice {
 
 async function finishPlaySession(status: DiagnosticStatus): Promise<void> {
   const played = session
+  keepVram(measuredVram(played), startedWith)
   if (status.failed || status.crash || !startedWith) { await refreshSettings(); return }
   // F10 writes settings.ini during play. Other refreshes may overtake this one.
   let loaded = false

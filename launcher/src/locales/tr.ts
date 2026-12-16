@@ -1417,5 +1417,12 @@ export default {
   "You can change settings while shaders are prepared.": "Shader'lar hazırlanırken ayarları değiştirebilirsiniz.",
   "You're up to date": "En son sürümü kullanıyorsunuz",
   "Your settings, saves and shader cache are kept.": "Ayarlarınız, oyun kayıtlarınız ve shader önbelleği korunur.",
-  "{0} · {1} video memory": "{0} · Ekran kartı belleği: {1}"
+  "{0} · {1} video memory": "{0} · Ekran kartı belleği: {1}",
+  "VRAM in your last game": "Son oyunda VRAM",
+  "Play once and the real use shows here.": "Oyunu bir kez oyna, gerçek kullanım burada görünsün.",
+  "At most {0} of {1} GB": "En çok {0} / {1} GB",
+  "It fits. The graphics card had room.": "Sığıyor, ekran kartında yer kaldı.",
+  "It was nearly full for much of the time. Lower Texture detail if distant textures load late.": "Zamanın çoğunda dolmaya yakındı. Uzak dokular geç geliyorsa doku ayrıntısını düşür.",
+  "It went over the limit for a moment at least. Lower Texture detail if the game stutters.": "En az bir kez sınırı aştı. Oyun takılıyorsa doku ayrıntısını düşür.",
+  "You changed settings since. The next game measures again.": "O oyundan sonra ayarları değiştirdin. Bir sonraki oyunda yeniden ölçülür."
 } satisfies Record<string, string>

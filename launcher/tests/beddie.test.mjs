@@ -4,7 +4,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { launcherScript } from './launcher-source.mjs'
 import { BRAND } from '../src/brand.ts'
-import { adviseAfterPlay, ENOUGH, goesInByItself, newPlaySession, readPlayLine } from '../src/play-advice.ts'
+import { adviseAfterPlay, ENOUGH, goesInByItself, measuredVram, newPlaySession, readPlayLine } from '../src/play-advice.ts'
 import { consoleSettings, valuesAfter, valuesBefore } from '../src/console-look.ts'
 import { gpuTier, outputFor, planConsole, planLooks, recommendedLook } from '../src/pc-looks.ts'
 
@@ -156,6 +156,15 @@ test('the session counts real frames of the open world and the engine still writ
   assert.equal(play(many(10), { making: 400 }).seconds.length, 0, 'compiling')
   readPlayLine(session, 'INFO larp_gpu::cardmem: card memory summary budget_samples=900 over_target_samples=9 min_headroom_mb=Some(-40)')
   assert.equal(session.leastRoomMb, -40)
+  assert.deepEqual(measuredVram(session), { peakMb: 5266, budgetMb: 5226, over: 9 / 1800 })
+  assert.equal(measuredVram(newPlaySession()), null)
+  assert.equal(measuredVram(play(many(60), { draws: 300 })), null, 'the menu says nothing')
+  assert.ok(card.includes('budget_mb ='))
+})
+
+test('the settings page shows measured memory, never the estimate', () => {
+  const page = read('../src/pages/settings.ts')
+  assert.ok(page.includes('renderMeasuredVram()') && !page.includes('renderFitBar'))
 })
 
 test('lighter settings go in by themselves, a lower cap or a heavier look is asked', () => {

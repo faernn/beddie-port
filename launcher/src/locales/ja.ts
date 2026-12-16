@@ -1579,5 +1579,12 @@ export default {
   "{0}. VODKA is tuned and tested on NVIDIA only.": "{0}。VODKA は NVIDIA でのみ調整とテストを行っています。",
   "{0}. VODKA is tuned and tested on NVIDIA only; AMD cards often crash in the shader compiler. LarpCity has a separate AMD build.": "{0}。VODKA は NVIDIA でのみ調整とテストを行っています。AMD のカードはシェーダーコンパイラーでクラッシュすることがよくあります。LarpCity には AMD 向けの別ビルドがあります。",
   "{0}/{1} runtimes verified": "{0}/{1} ランタイム検証済み",
-  "Press F9 in game for the performance overlay.": "ゲーム中に F9 を押すとパフォーマンスオーバーレイを表示します。"
+  "Press F9 in game for the performance overlay.": "ゲーム中に F9 を押すとパフォーマンスオーバーレイを表示します。",
+  "VRAM in your last game": "前回のプレイの VRAM",
+  "Play once and the real use shows here.": "一度プレイすると、実際の使用量がここに表示されます。",
+  "At most {0} of {1} GB": "最大 {0} / {1} GB",
+  "It fits. The graphics card had room.": "収まっています。グラフィックカードに余裕がありました。",
+  "It was nearly full for much of the time. Lower Texture detail if distant textures load late.": "ほとんどの時間でほぼ満杯でした。遠くのテクスチャの読み込みが遅い場合は、テクスチャの詳細度を下げてください。",
+  "It went over the limit for a moment at least. Lower Texture detail if the game stutters.": "一時的に上限を超えました。カクつく場合は、テクスチャの詳細度を下げてください。",
+  "You changed settings since. The next game measures again.": "その後、設定が変更されています。次のプレイで再測定します。"
 } satisfies Record<string, string>
