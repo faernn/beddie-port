@@ -268,6 +268,8 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             "2" if s.target == Target::TextureDetail => Some(2.0),
             t => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(t)).map(|c| c.value),
         },
+        Target::ScreenEffect(ScreenEffect::RayDetail)
+            if let Some(c) = s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(text.trim())) => Some(c.value),
         Target::RayReconstruction | Target::ScreenEffect(_) | Target::Hdr => {
             match text.trim().to_ascii_lowercase().as_str() {
                 "0" | "off" | "false" | "no" => Some(0.0),
@@ -333,7 +335,7 @@ fn ours(target: Target, value: Option<f64>) {
                 ScreenEffect::Vignette => larp_gpu::shader_cache::ask_vignette(kept),
                 ScreenEffect::DarkEdges => larp_gpu::shader_cache::ask_dark_edges(kept),
                 ScreenEffect::HeatHaze => larp_gpu::shader_cache::ask_heat_haze(kept),
-                ScreenEffect::AimVignette => {}
+                ScreenEffect::AimVignette | ScreenEffect::RayDetail => {}
             }
         }
         // Borderless fullscreen by default unless windowed is chosen.
@@ -587,6 +589,10 @@ fn install(path: PathBuf, file: file::File, opts: Vec<Opt>) {
             None => "the title's own, its saved setting".to_owned(),
         };
         println!("resolution     the title's output size this run: {given}");
+        if let Some((_, v)) = &o.env {
+            let (width, height) = size_of(*v);
+            larp_gpu::uihalf::set_output(width, height);
+        }
     }
     *state() = Some(State {
         path,

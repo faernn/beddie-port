@@ -498,7 +498,7 @@ export const postfxFields: string[] = [
 ]
 
 /** World detail & population: lower to cut CPU load in the city (applied live). */
-export const worldFields: string[] = ['texture_detail', 'draw_scale', 'crowd_density', 'traffic_density']
+export const worldFields: string[] = ['texture_detail', 'draw_scale', 'crowd_density', 'traffic_density', 'ray_detail']
 
 /** Dedicated Upscaling & Frame Gen tab fields. */
 export const upscalingTabFields: string[] = [
@@ -570,6 +570,7 @@ export const friendlyDescriptions: Record<string, string> = {
   aim_vignette: 'Darkens corners when aiming or driving fast.',
   dark_edges: 'Turn back on if you see blocky edges.',
   heat_haze: 'Adds a shimmer above hot surfaces.',
+  ray_detail: 'Light shortens the rays and skips reflections on rough surfaces. More FPS, slightly simpler lighting.',
   draw_scale: 'Lower this to show fewer distant objects and improve FPS.',
   crowd_density: 'Fewer pedestrians can improve FPS in busy areas.',
   traffic_density: 'Fewer vehicles can improve FPS in busy areas.',

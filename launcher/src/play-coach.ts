@@ -1,21 +1,35 @@
-import { applyGraphicsPreset, applyTuning, graphicsPresets, graphicsSnapshot, matchesPreset, thisPc, tuningSettings, undoTuning } from './graphics-presets'
+import { applyGraphicsPreset, applyTuning, graphicsPresets, graphicsSnapshot, matchesPreset, thisPc, tuningSettings, undoTuning, usesLook } from './graphics-presets'
 import { t } from './i18n'
 import { lookIds } from './pc-looks'
 import { refreshSettings } from './persistence'
-import { type Advice, adviseAfterPlay, newPlaySession, type PlaySettings, readPlayLine } from './play-advice'
+import { type Advice, adviseAfterPlay, goesInByItself, newPlaySession, type PlaySettings, readPlayLine } from './play-advice'
 import { el, formatChoiceLabel, replaceContent, settingValue, tx } from './render'
 import { state } from './state'
 import type { DiagnosticStatus } from './api/diagnostics'
 import { esc } from './ui'
 import { views } from './views'
 
-// Measures while the game runs and, once it closes, offers one change. It
-// stays on this PC, and nothing is applied until the player says so.
+// Measures while the game runs and, once it closes, changes at most one thing.
+// With one of Beddie's looks in use, a lighter setting goes in by itself and can
+// be taken back with one click. Anything else, and any change to settings the
+// player chose, is only offered. The measurements stay on this PC.
 
 let session = newPlaySession()
 let startedWith = ''
-let advice: { text: string; detail: string; apply: () => void; key: string } | undefined
+let advice: { text: string; detail: string; apply: () => unknown; key: string; undo?: () => void } | undefined
+
+// What the player turned down or took back is not brought up again.
 const dismissedKey = 'beddie.dismissedAdvice'
+function dismissed(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(dismissedKey) ?? '[]')
+    return Array.isArray(saved) ? saved.map(String) : []
+  } catch { return [] }
+}
+
+function dismiss(key: string): void {
+  try { localStorage.setItem(dismissedKey, JSON.stringify([...dismissed().filter(old => old !== key), key].slice(-20))) } catch { /* session only */ }
+}
 
 function beginPlaySession(): void {
   session = newPlaySession()
@@ -33,7 +47,8 @@ function currentSettings(): PlaySettings {
   return {
     mode: settingValue('upscaler_mode'), fps: Number(settingValue('frame_rate')) || 0,
     shown: parseInt(settingValue('frame_generation')) || 1, texture: texture === 'default' ? 'full' : texture,
-    draw: percent('draw_scale'), population: percent('crowd_density'), lines: thisPc().pc.lines,
+    draw: percent('draw_scale'), population: percent('crowd_density'),
+    rays: settingValue('ray_detail') === 'light' ? 'light' : 'full', lines: thisPc().pc.lines,
   }
 }
 
@@ -74,10 +89,12 @@ async function finishPlaySession(status: DiagnosticStatus): Promise<void> {
   if (!loaded || played !== session || state.process?.active || startedWith !== graphicsSnapshot()) return
   const found = adviseAfterPlay(played, currentSettings())
   const next = found && describe(found)
-  let dismissed: string | null = null
-  try { dismissed = localStorage.getItem(dismissedKey) } catch { /* session only */ }
-  if (!next || next.key === dismissed) return
+  if (!next || dismissed().includes(next.key)) return
   advice = next
+  if (found.change && goesInByItself(found) && usesLook()) {
+    advice.undo = applyTuning(found.change)
+    views.updateQuickGraphics()
+  }
   updatePlayAdvice()
 }
 
@@ -86,10 +103,11 @@ function updatePlayAdvice(): void {
   if (!host) return
   host.hidden = !advice || !!state.process?.active
   replaceContent(host, host.hidden || !advice ? '' : `
-    <div class="callout-body"><p class="callout-text" role="status"><strong>${esc(advice.text)}</strong><span>${esc(advice.detail)}</span></p></div>
+    <div class="callout-body"><p class="callout-text" role="status">${advice.undo
+      ? `<strong>${tx('Beddie tuned the game for your PC.')}</strong><span>${esc(advice.text)}</span>` : `<strong>${esc(advice.text)}</strong>`}<span>${esc(advice.detail)}</span></p></div>
     <div class="callout-actions">
-      <button type="button" class="btn sm" data-action="advice-dismiss">${tx('Not now')}</button>
-      <button type="button" class="btn sm primary" data-action="advice-apply">${tx('Apply')}</button>
+      <button type="button" class="btn sm" data-action="advice-dismiss">${tx(advice.undo ? 'Undo' : 'Not now')}</button>
+      <button type="button" class="btn sm primary" data-action="advice-apply">${tx(advice.undo ? 'OK' : 'Apply')}</button>
     </div>`)
 }
 
@@ -97,8 +115,10 @@ function answerPlayAdvice(apply: boolean): void {
   const given = advice
   advice = undefined
   if (!given) return
-  if (apply) given.apply()
-  else try { localStorage.setItem(dismissedKey, given.key) } catch { /* session only */ }
+  if (!apply) {
+    dismiss(given.key)
+    given.undo?.()
+  } else if (!given.undo) given.apply()
   updatePlayAdvice()
   views.updateQuickGraphics()
   el('topbar-launch')?.focus()

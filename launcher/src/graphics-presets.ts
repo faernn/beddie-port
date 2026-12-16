@@ -67,7 +67,7 @@ function graphicsPresets() {
     const settings: Values = {
       upscaler: look.provider, upscaler_mode: look.mode, frame_generator: look.provider, frame_generation: look.frameGeneration,
       frame_rate: look.fps, ray_reconstruction: look.rayReconstruction,
-      texture_detail: look.texture, draw_scale: look.draw, crowd_density: look.population, traffic_density: look.population,
+      texture_detail: look.texture, draw_scale: look.draw, crowd_density: look.population, traffic_density: look.population, ray_detail: look.rays,
       motion_blur: look.blur, depth_of_field: look.blur,
     }
     if (pc.nvidia) settings.reflex = 'on'
@@ -156,23 +156,37 @@ async function chooseFirstLook(): Promise<void> {
 /** The settings of one suggestion, by their names in settings.ini. */
 function tuningSettings(change: Tuning): Values {
   const names = { mode: ['upscaler_mode'], fps: ['frame_rate'], frameGeneration: ['frame_generation'], texture: ['texture_detail'],
-    draw: ['draw_scale'], population: ['crowd_density', 'traffic_density'] } as const
+    draw: ['draw_scale'], population: ['crowd_density', 'traffic_density'],
+    rays: ['ray_detail'] } as const
   const pins = presetOverrides().map(([key]) => key)
   return Object.fromEntries((Object.keys(change) as (keyof Tuning)[])
     .flatMap(key => names[key].map(name => [name, change[key]!] as const))
     .filter(([name]) => !pins.includes(name as typeof pins[number])))
 }
 
-/** Applies a suggestion to the look in use, which keeps it, or else to the player's own settings. */
-function applyTuning(change: Tuning): void {
+/** Whether one of Beddie's looks is in use, rather than settings of the player's own. */
+const usesLook = (): boolean => graphicsPresets().some(matchesPreset)
+
+/** Applies a suggestion to the look in use, which keeps it, or else to the player's own settings. Returns what takes it back. */
+function applyTuning(change: Tuning): () => void {
   const current = graphicsPresets().find(matchesPreset)
   if (!current) {
-    applyPreset({ launch: {}, settings: tuningSettings(change) }, 'Settings')
-    views.refreshSettingsViewPreservingFocus()
-    return
+    const settings = tuningSettings(change)
+    const before = Object.fromEntries(Object.keys(settings).map(key => [key, settingValue(key)]))
+    const apply = (settings: Values): void => {
+      applyPreset({ launch: {}, settings }, 'Settings')
+      views.refreshSettingsViewPreservingFocus()
+    }
+    apply(settings)
+    return () => apply(before)
   }
-  saveTuning(current.id, { ...tunings()[current.id], ...change })
+  const before = tunings()[current.id]
+  saveTuning(current.id, { ...before, ...change })
   applyGraphicsPreset(current.id)
+  return () => {
+    saveTuning(current.id, before)
+    applyGraphicsPreset(current.id)
+  }
 }
 
 function undoTuning(): void {
@@ -182,5 +196,5 @@ function undoTuning(): void {
   applyGraphicsPreset(current.id)
 }
 
-export { applyTuning, graphicsSnapshot, thisPc, tuningSettings, undoTuning }
+export { applyTuning, graphicsSnapshot, thisPc, tuningSettings, undoTuning, usesLook }
 export { applyGraphicsPreset, chooseFirstLook, graphicsPresets, matchesPreset, presetOverrides }

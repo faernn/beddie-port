@@ -114,6 +114,7 @@ impl Target {
             Target::TextureDetail => Some("full"),
             Target::FirstPerson => Some("off"),
             Target::FirstPersonFov => Some("game"),
+            Target::ScreenEffect(ScreenEffect::RayDetail) => Some("full"),
             Target::ScreenEffect(_) => Some("on"),
             Target::DisplayMode => Some("borderless"),
             Target::Hdr => Some("off"),
@@ -165,6 +166,9 @@ pub enum ScreenEffect {
     /// The screen gradient behind the dark screen edges, in the composite and the
     /// local-exposure grid (`larp_gpu::shader_cache`).
     DarkEdges,
+    /// Beddie: shorter rays and fewer rough reflections (`apps/larp` `light_rays`). On: the
+    /// title's own.
+    RayDetail,
     /// Heat-haze shimmer distortion in `PS_EarlyComposite_HeatHaze_*` and
     /// `CS_*ApplyDiffusionInScattering_HeatHaze` (`larp_gpu::shader_cache`).
     HeatHaze,
@@ -683,6 +687,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: SWITCH,
         when: When::Start("the title's shaders are translated with it once, at start"),
         env: Some("LARP_HEAT_HAZE"),
+    },
+    Setting {
+        key: "ray_detail",
+        page: Page::Picture,
+        label: "Ray tracing detail",
+        about: "Experimental, game build 1.0.2.1 only. Light: shorter rays and fewer reflections on rough surfaces, for more FPS.",
+        target: Target::ScreenEffect(ScreenEffect::RayDetail),
+        choices: &[c("light", 0.0), c("full", 1.0)],
+        when: When::Start("the title's tables are changed for it once, before it runs"),
+        env: Some("LARP_RAY_DETAIL"),
     },
     Setting {
         key: "draw_scale",

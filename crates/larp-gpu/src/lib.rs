@@ -98,6 +98,7 @@ pub mod list;
 mod loopreport;
 pub mod object;
 pub mod overlay;
+mod ownqueue;
 mod perf_flags;
 pub mod pipeline;
 mod primitive;
@@ -133,6 +134,7 @@ mod pickwatch;
 mod texlevels;
 mod texture;
 mod titleviews;
+pub mod uihalf;
 mod planes;
 mod stall;
 #[cfg(feature = "diagnostics")]
@@ -152,6 +154,11 @@ pub use host::{
     require_gameplay_device, set_frame_threads, window_input,
 };
 pub use hostmem::title_wc_heap;
+
+/// Whether we run under Wine.
+pub fn host_on_wine() -> bool {
+    host::on_wine()
+}
 pub use titleviews::title_memory_view;
 /// For the runtime's changes of mapping (`larp-hle` xmem): `f`, a call
 /// that maps (`unmap` false) or takes away (true) a view of title memory,

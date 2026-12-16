@@ -362,8 +362,48 @@ impl File {
             return None;
         }
         // SAFETY: freshly opened handle owned exclusively by this `File`.
-        Some(unsafe { std::fs::File::from_raw_handle(handle) })
+        let reader = unsafe { std::fs::File::from_raw_handle(handle) };
+        if bulk_reads_yield() && let Err(error) = yield_reads(&reader) {
+            static SAID: std::sync::Once = std::sync::Once::new();
+            SAID.call_once(|| tracing::debug!(%error, "dstorage: the disk takes no priority hint"));
+        }
+        Some(reader)
     }
+}
+
+/// Beddie: the streaming workers' reads go behind the reads the title waits
+/// for on its own threads. Native Windows only; `LARP_DSTORAGE_LOW_IO_PRIO=0`
+/// leaves every read equal. After larp-more-better v0.5.3
+/// (GPL-3.0-or-later). The shared handle keeps the normal priority.
+fn bulk_reads_yield() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        let off = std::env::var("LARP_DSTORAGE_LOW_IO_PRIO").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false"));
+        let on = !off && !larp_gpu::host_on_wine();
+        tracing::info!(on, "dstorage: streamed reads go behind the title's own (LARP_DSTORAGE_LOW_IO_PRIO)");
+        on
+    })
+}
+
+fn yield_reads(reader: &std::fs::File) -> std::io::Result<()> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_IO_PRIORITY_HINT_INFO, FileIoPriorityHintInfo, IoPriorityHintLow, SetFileInformationByHandle,
+    };
+    // The call refuses an address not aligned to eight bytes.
+    #[repr(C, align(8))]
+    struct Aligned(FILE_IO_PRIORITY_HINT_INFO);
+    let hint = Aligned(FILE_IO_PRIORITY_HINT_INFO { PriorityHint: IoPriorityHintLow });
+    // SAFETY: an open handle and a whole structure, both live through the call.
+    let set = unsafe {
+        SetFileInformationByHandle(
+            reader.as_raw_handle(),
+            FileIoPriorityHintInfo,
+            (&raw const hint.0).cast(),
+            size_of::<FILE_IO_PRIORITY_HINT_INFO>() as u32,
+        )
+    };
+    if set == 0 { Err(std::io::Error::last_os_error()) } else { Ok(()) }
 }
 
 static FILE_VTABLE: Methods<8> = Methods([

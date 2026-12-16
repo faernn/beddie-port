@@ -2434,13 +2434,15 @@ fn lighting_split_3way_enabled() -> bool {
     })
 }
 
+/// Beddie: off unless asked for. larp-more-better, whose split this is, turned
+/// it off in v0.5.3: shadows dropped out with it. It saved them 0.86 ms a frame.
 fn lighting_split_4way_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         lighting_split_3way_enabled()
-            && !matches!(
+            && matches!(
                 std::env::var("LARP_LIGHTING_SPLIT_4WAY").ok().as_deref().map(str::trim),
-                Some("0" | "false" | "off" | "no")
+                Some("1" | "true" | "on" | "yes")
             )
     })
 }

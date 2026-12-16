@@ -4,7 +4,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { launcherScript } from './launcher-source.mjs'
 import { BRAND } from '../src/brand.ts'
-import { adviseAfterPlay, ENOUGH, newPlaySession, readPlayLine } from '../src/play-advice.ts'
+import { adviseAfterPlay, ENOUGH, goesInByItself, newPlaySession, readPlayLine } from '../src/play-advice.ts'
 import { gpuTier, outputFor, planLooks, recommendedLook } from '../src/pc-looks.ts'
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
@@ -111,7 +111,7 @@ const play = (rates, options, lines = [memory(0)]) => {
   return session
 }
 const many = (fps, n = 30) => Array(n).fill(fps)
-const now = { mode: 'balanced', fps: 30, shown: 2, texture: '1 level down', draw: 80, population: 50, lines: 1080 }
+const now = { mode: 'balanced', fps: 30, shown: 2, texture: '1 level down', draw: 80, population: 50, rays: 'light', lines: 1080 }
 
 test('the session counts real frames of the open world and the engine still writes those lines', () => {
   const host = read('../../crates/larp-gpu/src/host.rs')
@@ -129,6 +129,20 @@ test('the session counts real frames of the open world and the engine still writ
   assert.equal(session.leastRoomMb, -40)
 })
 
+test('lighter settings go in by themselves, a lower cap or a heavier look is asked', () => {
+  for (const [kind, alone] of [['memory', true], ['card', true], ['processor', true], ['cap', false], ['up', false]])
+    assert.equal(goesInByItself({ kind }), alone, kind)
+})
+
+test('small cards get the lighter rays in the smooth look alone', () => {
+  const rays = (...args) => planLooks(pc(...args)).map(look => look.rays)
+  assert.deepEqual(rays('NVIDIA GeForce RTX 4050 Laptop GPU', 6), ['light', 'default', 'default'])
+  assert.deepEqual(rays('NVIDIA GeForce RTX 4060', 8), ['light', 'default', 'default'])
+  assert.deepEqual(rays('NVIDIA GeForce RTX 4080', 16), ['default', 'default', 'default'])
+  const engine = read('../../crates/larp-game/src/settings.rs')
+  assert.match(engine, /key: "ray_detail"[\s\S]{0,400}c\("light", 0\.0\), c\("full", 1\.0\)/)
+})
+
 test('one session leads to one suggestion that fits what held the game back', () => {
   const advise = (session, change) => adviseAfterPlay(session, { ...now, ...change })
   assert.equal(advise(play(many(15, ENOUGH - 1))), null)
@@ -142,6 +156,10 @@ test('one session leads to one suggestion that fits what held the game back', ()
   assert.deepEqual(advise(play(many(15), { card: 0.4 })), { kind: 'processor', fps: 15, change: { population: '25%', draw: '60%' } })
   assert.equal(advise(play(many(27.5))).kind, 'card')
   assert.equal(advise(play(many(15)), { mode: 'performance', draw: 60 }), null)
+  // The rays go first, even far from the cap: nobody asked for a lower one yet.
+  for (const fps of [15, 24, 27.5]) assert.deepEqual(advise(play(many(fps)), { rays: 'full' }).change, { rays: 'light' })
+  assert.notDeepEqual(advise(play(many(24), { card: 0.4 }), { rays: 'full' }).change, { rays: 'light' }, 'the processor holds it back')
+  assert.equal(advise(play(many(30)), { rays: 'full' }), null)
   // Video memory comes first: it is what makes textures late.
   const full = [memory(500, 20)]
   assert.deepEqual(advise(play(many(30), {}, full)), { kind: 'memory', fps: 30, change: { texture: '2 levels down' } })

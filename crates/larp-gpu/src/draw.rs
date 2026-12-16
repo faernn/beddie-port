@@ -551,6 +551,8 @@ pub(crate) struct State {
     index: IndexView,
     /// Bound render target and depth resources, for their host states.
     targets: Vec<usize>,
+    /// The bound target is a half-size interface copy (`crate::uihalf`).
+    half_target: bool,
     depth: usize,
     /// The bound targets as one number, for the zones of the card's time
     /// (`crate::cardzones::mark`): another set, another zone.
@@ -4054,6 +4056,7 @@ impl State {
             vertex,
             index,
             targets,
+            half_target,
             depth,
             targets_key,
             depth_state,
@@ -4145,6 +4148,7 @@ impl State {
         *vertex = [VertexView::default(); 32];
         *index = IndexView::default();
         targets.reuse();
+        *half_target = false;
         *depth = 0;
         *targets_key = 0;
         *depth_state = 0;
@@ -4650,6 +4654,7 @@ impl State {
         CELLS_READ.with(|c| c.set((0, 0, 0)));
         self.targets_noted = None;
         self.targets.clear();
+        let was_half = std::mem::take(&mut self.half_target);
         let mut rtvs = std::mem::take(&mut self.scratch.rtvs);
         rtvs.clear();
         let collect_rr = crate::rr::gbuffer::active(self.target_handles.len(), self.depth_view.is_some());
@@ -4678,6 +4683,10 @@ impl State {
                 let fmt = desc.as_ref().map_or(0, |d| d.Format.0 as u32);
                 gb_slots.push((record.resource as usize, fmt));
             }
+            // The first target says it, the depth only where there is none.
+            if self.targets.is_empty() {
+                self.half_target = crate::uihalf::is_halved(texture);
+            }
             self.targets.push(record.resource as usize);
             #[cfg(feature = "diagnostics")]
             crate::capture::note_target(record.resource);
@@ -4688,6 +4697,9 @@ impl State {
         let mut gb_depth_fmt = 0u32;
         let dsv = self.depth_view.and_then(|record| {
             let texture = crate::resource::host_resource(record.resource)?;
+            if self.targets.is_empty() {
+                self.half_target = crate::uihalf::is_halved(texture);
+            }
             self.depth = record.resource as usize;
             let dd = record.depth_desc();
             gb_depth_fmt = dd.as_ref().map_or(0, |d| d.Format.0 as u32);
@@ -4713,6 +4725,39 @@ impl State {
             )
         };
         self.scratch.rtvs = rtvs;
+        // A replay sets both behind the targets.
+        if was_half != self.half_target && !self.pending_replay {
+            self.viewports_on(list);
+            self.scissors_on(list);
+        }
+    }
+
+    /// The title's viewports on the host list, for the half-size interface
+    /// copy where that is bound (`crate::uihalf`).
+    fn viewports_on(&self, list: &HostList) {
+        if self.viewports.is_empty() {
+            return;
+        }
+        if self.half_target && crate::uihalf::exceeds(&self.viewports) {
+            let halved: smallvec::SmallVec<[D3D12_VIEWPORT; 8]> =
+                self.viewports.iter().map(crate::uihalf::viewport).collect();
+            crate::draw::viewports(list, &halved);
+        } else {
+            crate::draw::viewports(list, &self.viewports);
+        }
+    }
+
+    /// As [`Self::viewports_on`], the scissors.
+    fn scissors_on(&self, list: &HostList) {
+        if self.scissors.is_empty() {
+            return;
+        }
+        if self.half_target && crate::uihalf::exceeds(&self.viewports) {
+            let halved: smallvec::SmallVec<[RECT; 8]> = self.scissors.iter().map(crate::uihalf::rectangle).collect();
+            crate::draw::scissors(list, &halved);
+        } else {
+            crate::draw::scissors(list, &self.scissors);
+        }
     }
 
     /// The bound targets for a zone's name (`crate::cardzones`): the size
@@ -4743,7 +4788,11 @@ impl State {
         self.viewports.clear();
         self.viewports.extend_from_slice(viewports);
         if !self.pending_replay {
-            crate::draw::viewports(list, viewports);
+            self.viewports_on(list);
+            // Whether the scissors are halved goes by the viewports.
+            if self.half_target {
+                self.scissors_on(list);
+            }
         }
     }
 
@@ -4754,7 +4803,7 @@ impl State {
         self.scissors.clear();
         self.scissors.extend_from_slice(rects);
         if !self.pending_replay {
-            crate::draw::scissors(list, rects);
+            self.scissors_on(list);
         }
     }
 
@@ -4855,12 +4904,8 @@ impl State {
             unsafe { list.list.OMSetRenderTargets(0, None, false, None) };
         }
         self.dirty_targets = false;
-        if !self.viewports.is_empty() {
-            crate::draw::viewports(list, &self.viewports);
-        }
-        if !self.scissors.is_empty() {
-            crate::draw::scissors(list, &self.scissors);
-        }
+        self.viewports_on(list);
+        self.scissors_on(list);
         if let Some(factor) = self.blend {
             crate::draw::blend_factor(list, Some(&factor));
         }

@@ -3,7 +3,7 @@ import type { LookPlan } from './pc-looks'
 // Reads what the engine reports while the game runs, and turns one session
 // into at most one suggestion. Pure: nothing is stored, sent or changed here.
 
-export type Tuning = Partial<Pick<LookPlan, 'mode' | 'fps' | 'frameGeneration' | 'texture' | 'draw' | 'population'>>
+export type Tuning = Partial<Pick<LookPlan, 'mode' | 'fps' | 'frameGeneration' | 'texture' | 'draw' | 'population' | 'rays'>>
 
 type Second = { fps: number; ms: number; cardMs: number }
 
@@ -60,6 +60,7 @@ export type PlaySettings = {
   texture: string
   draw: number
   population: number
+  rays: 'light' | 'full'
   /** Lines of the output. */
   lines: number
 }
@@ -81,6 +82,9 @@ function smallerPicture(now: PlaySettings): Tuning | null {
   return null
 }
 
+/** The least visible of the steps that help the card. */
+const lighterRays = (now: PlaySettings): Tuning | null => now.rays === 'full' ? { rays: 'light' } : null
+
 function shorterView(now: PlaySettings): Tuning | null {
   const draw = below([125, 100, 80, 60], now.draw)
   return draw ? { draw: draw + '%' } : null
@@ -90,6 +94,9 @@ function fewerPeople(now: PlaySettings): Tuning | null {
   const population = below([100, 75, 50, 25], now.population)
   return population ? { population: population + '%' } : null
 }
+
+/** Lighter settings go in by themselves. What also takes away frames, or asks more of the PC, is the player's call. */
+export const goesInByItself = (advice: Advice): boolean => advice.kind !== 'cap' && advice.kind !== 'up'
 
 /** Two minutes of the open world at the least. */
 export const ENOUGH = 24
@@ -118,14 +125,15 @@ export function adviseAfterPlay(session: PlaySession, now: PlaySettings): Advice
   const busy = at(session.seconds.map(second => second.cardMs / second.ms).sort((a, b) => a - b), 0.5)
   const lighten = (): Advice | null => {
     if (busy >= 0.75) {
-      const change = smallerPicture(now) ?? shorterView(now)
+      const change: Tuning | null = lighterRays(now) ?? smallerPicture(now) ?? shorterView(now)
       return change && { kind: 'card', fps, change }
     }
     const change = { ...fewerPeople(now), ...shorterView(now) }
     return Object.keys(change).length ? { kind: 'processor', fps, change } : null
   }
-  // Close to the cap, one step lighter is worth more than a lower cap.
-  if (now.fps && held >= now.fps * 0.88) {
+  // Close to the cap, or with the rays still whole, one step lighter is worth
+  // more than a lower cap.
+  if (now.fps && (held >= now.fps * 0.88 || (busy >= 0.75 && lighterRays(now)))) {
     const advice = lighten()
     if (advice) return advice
   }

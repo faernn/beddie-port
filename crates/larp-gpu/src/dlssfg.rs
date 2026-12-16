@@ -281,6 +281,12 @@ pub(crate) fn asked_xess_multiplier() -> u32 {
     if (1..=3).contains(&generated) { generated + 1 } else { 0 }
 }
 
+/// FSR is to generate frames as things stand now, for the swap chain's queue
+/// (`crate::ownqueue`).
+pub(crate) fn fsr_asked() -> bool {
+    matches!(wanted(), (Generator::Fsr, 1..))
+}
+
 fn unavailable_status(why: &str) -> String {
     if let Some(reason) = why
         .strip_prefix("DLSS: ")
@@ -1310,7 +1316,7 @@ impl Presenting {
         let whole = [pictures.made_for.0, pictures.made_for.1] == size;
         // The layer's panel over the picture, if one shows: its buffer.
         let mut panel = None;
-        let ran = self.run(host, |list| {
+        let record = |list: &ID3D12GraphicsCommandList| {
             let mut state = D3D12_RESOURCE_STATE_PRESENT;
             let to = |state: &mut D3D12_RESOURCE_STATES, next: D3D12_RESOURCE_STATES| {
                 if *state != next {
@@ -1342,13 +1348,24 @@ impl Presenting {
                 }
                 to(&mut state, D3D12_RESOURCE_STATE_PRESENT);
             }
-        });
-        if let Some(panel) = panel {
+        };
+        // On the swap chain's own queue, behind the list that made the picture.
+        let own = crate::ownqueue::get();
+        let ran = match own {
+            Some(own) => own.run(&host.device, &self.fence, self.sent, record),
+            None => self.run(host, record),
+        };
+        match (own, panel) {
+            (Some(own), panel) => own.hold(Box::new((pictures.clone(), panel))),
             // Until that list has run (or at once, if it did not).
-            self.retire(Box::new(panel));
+            (None, Some(panel)) => self.retire(Box::new(panel)),
+            (None, None) => {}
         }
         if ran {
             self.present();
+            if let Some(own) = own {
+                own.presented();
+            }
         }
     }
 
@@ -1699,6 +1716,10 @@ pub(crate) fn present(
     let mut failure: Option<String> = None;
     let swap_chain = p.swap_chain.as_raw();
     let frame_ms = p.step.as_secs_f32() * 1000.0;
+    // The pictures written next may still be read for the last present.
+    if let Some(own) = crate::ownqueue::get() {
+        own.before_writes(host.graphics_queue());
+    }
     let ran = p.run(host, |list| {
         if feature.is_none() {
             made = Some(make_feature(wanted).map(Arc::new));

@@ -16214,6 +16214,9 @@ impl Host {
             invalidate_target_views();
             crate::dlssfg::before_resize();
             crate::framewarp::before_resize();
+            if let Some(own) = crate::ownqueue::get() {
+                own.idle();
+            }
             // SAFETY: no back buffer is held; every submission was waited for.
             let resized = unsafe {
                 p.swap_chain
@@ -16271,8 +16274,18 @@ impl Host {
         // SAFETY: our swap chain, list and a live source texture.
         unsafe {
             let index = p.swap_chain.GetCurrentBackBufferIndex();
-            let Ok(back) = p.swap_chain.GetBuffer::<ID3D12Resource>(index) else {
+            let Ok(buffer) = p.swap_chain.GetBuffer::<ID3D12Resource>(index) else {
                 return None;
+            };
+            // With the swap chain on a queue of its own only that one may
+            // write its buffers: the picture is drawn into one of ours.
+            let own = crate::ownqueue::get();
+            let back = match own {
+                Some(own) => {
+                    own.before_writes(self.graphics_queue());
+                    own.staging(&self.device, &buffer)?
+                }
+                None => buffer.clone(),
             };
             // Sent ahead ([`late`]) unless the frame is to be
             // read back at once (a saved or listed frame): then a list of
@@ -16421,7 +16434,13 @@ impl Host {
                 }
                 let (sync_interval, flags) = present_params();
                 let present_t0 = std::time::Instant::now();
+                if let Some(own) = own {
+                    own.copy_staged(&self.device, self.graphics_queue(), &buffer, &back);
+                }
                 presented(p.swap_chain.Present(sync_interval, flags));
+                if let Some(own) = own {
+                    own.presented();
+                }
                 note_hitch_us(HITCH_PRESENT, present_t0.elapsed().as_micros() as u64);
                 if xefg {
                     crate::xefg::after_present();
@@ -16436,6 +16455,11 @@ impl Host {
             #[cfg(not(feature = "diagnostics"))]
             Some(false)
         }
+    }
+
+    /// The title's graphics queue.
+    pub(crate) fn graphics_queue(&self) -> &windows::Win32::Graphics::Direct3D12::ID3D12CommandQueue {
+        &self.queues[crate::queues::GRAPHICS]
     }
 
     /// Graphics queue timestamp frequency in Hz for GPU timing passes (`framewarp`).
@@ -16464,9 +16488,11 @@ impl Host {
             let plain = factory.clone();
             // Intel's XeSS frame generation swap chain when requested (`LARP_XESS_FG=2..4`);
             // otherwise Streamline's factory proxy, else our plain swap chain.
-            if !crate::xefg::on() {
+            let mut proxied = crate::xefg::on();
+            if !proxied {
                 if let Some(proxy) = crate::streamline::upgrade_factory(&factory) {
                     factory = proxy;
+                    proxied = true;
                 }
             }
             // Presents that the screen's refresh does not hold, where the
@@ -16523,9 +16549,9 @@ impl Host {
             {
                 intel
             } else {
-                factory
-                    .CreateSwapChainForHwnd(&self.queues[crate::queues::GRAPHICS], hwnd, &desc, None, None)?
-                    .cast::<IDXGISwapChain3>()?
+                let own = if proxied { None } else { crate::ownqueue::make(&self.device) };
+                let queue = own.map_or(&self.queues[crate::queues::GRAPHICS], |own| own.queue());
+                factory.CreateSwapChainForHwnd(queue, hwnd, &desc, None, None)?.cast::<IDXGISwapChain3>()?
             };
             crate::hdr::apply_swap_chain(&swap_chain, format);
             // DXGI's own Alt+Enter puts the swap chain into its full-screen

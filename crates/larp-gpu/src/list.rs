@@ -1894,6 +1894,10 @@ extern "system" fn clear_rtv(
     let rtv = host.rtv(0, Some(texture), record.desc().as_ref());
     list.note_gpu_work();
     list.bump_indirect_epoch();
+    let halved: Option<Vec<windows::Win32::Foundation::RECT>> = rects
+        .filter(|_| crate::uihalf::is_halved(texture))
+        .map(|rects| rects.iter().map(crate::uihalf::rectangle).collect());
+    let rects = halved.as_deref().or(rects);
     // SAFETY: an open list, a fresh view of a live texture.
     unsafe {
         uses(list, record.resource, RENDER_TARGET);
@@ -1946,6 +1950,10 @@ extern "system" fn clear_dsv(
     if crate::resource::depth_and_unordered(record.resource) {
         crate::resource::DEPTH_UNORDERED[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
+    let halved: Option<Vec<windows::Win32::Foundation::RECT>> = rects
+        .filter(|_| crate::uihalf::is_halved(texture))
+        .map(|rects| rects.iter().map(crate::uihalf::rectangle).collect());
+    let rects = halved.as_deref().or(rects);
     let dsv = host.dsv(texture, record.depth_desc().as_ref());
     list.note_gpu_work();
     list.bump_indirect_epoch();

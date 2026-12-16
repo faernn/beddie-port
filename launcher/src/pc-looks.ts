@@ -28,6 +28,8 @@ export type LookPlan = {
   texture: 'full' | '1 level down' | '2 levels down'
   draw: string
   population: string
+  /** Shorter rays and fewer rough reflections: a lighter card gets them in the smooth look. */
+  rays: 'light' | 'default'
   blur: 'off' | 'default'
   rayReconstruction: 'off' | 'default'
 }
@@ -98,17 +100,17 @@ export function planLooks(pc: Pc): LookPlan[] {
     {
       ...shared, id: 'smooth', console: 'series-s', mode: step(middle - 1), fps: fast ? '40' : '30',
       texture: six ? '2 levels down' : large ? 'full' : '1 level down',
-      draw: six ? '70%' : '80%', population: population(50), blur: 'off',
+      draw: six ? '70%' : '80%', population: population(50), rays: six || tier <= 1 ? 'light' : 'default', blur: 'off',
     },
     {
       ...shared, id: 'balanced', console: large && tier >= 2 ? 'series-x' : 'series-s', mode: step(middle), fps: fast && vram >= 15 ? '40' : '30',
       texture: six ? '2 levels down' : eight ? '1 level down' : 'full',
-      draw: six || tier <= 1 ? '80%' : '100%', population: population(six ? 65 : eight ? 75 : 100), blur: 'default',
+      draw: six || tier <= 1 ? '80%' : '100%', population: population(six ? 65 : eight ? 75 : 100), rays: 'default', blur: 'default',
     },
     {
       ...shared, id: 'sharp', console: large ? 'series-x' : 'series-s', mode: step(middle + 1), fps: '30',
       texture: six || eight ? '1 level down' : 'full',
-      draw: large && tier >= 2 ? '125%' : '100%', population: population(six ? 75 : 100), blur: 'default',
+      draw: large && tier >= 2 ? '125%' : '100%', population: population(six ? 75 : 100), rays: 'default', blur: 'default',
     },
   ]
 }

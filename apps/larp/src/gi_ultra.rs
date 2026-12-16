@@ -3,8 +3,8 @@
 //! Each frame reset computes reciprocals of the three range lengths.
 //! The unused Ultra preset ships with three zero denominators.
 
-pub(super) const BUILD: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
-pub(super) const TABLE: u32 = 0x06b4_d760;
+pub(crate) const BUILD: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
+pub(crate) const TABLE: u32 = 0x06b4_d760;
 const ROW: usize = 0x100;
 pub(super) const SIZE: usize = ROW * 4;
 const RANGES: [usize; 3] = [0x80, 0x90, 0xa0];

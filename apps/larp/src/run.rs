@@ -5,7 +5,7 @@ use anyhow::{Context, Result};
 use crate::{Console, Unimplemented};
 
 #[path = "gi_ultra.rs"]
-mod gi_ultra;
+pub(crate) mod gi_ultra;
 
 pub fn run(
     exe: &Path,
@@ -314,6 +314,7 @@ pub fn run(
     crate::hooks::turn_limit(&hash, image.base());
     crate::hooks::population(&hash, image.base());
     crate::hooks::aim_vignette(&hash, image.base());
+    crate::light_rays::install(&hash, image.base());
     crate::hooks::rain_height_range(&hash, image.base());
     crate::weather::install(&hash, image.base());
     crate::rain::install(&hash, image.base(), image.info().size_of_image as usize, crate::weather::installed());
