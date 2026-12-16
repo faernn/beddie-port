@@ -15,10 +15,27 @@ function preparationInputs(): string {
 
 let activeInputs: { paths: string; settings: string } | undefined
 let preparedInputs: string | undefined
+// Beddie: kept across starts, or the launcher would ask for it every time.
+// Another build may need another run, so its version is part of it.
+const preparedKey = 'beddie.prepared'
+
+function remembered(): string | undefined {
+  try { return localStorage.getItem(preparedKey) ?? undefined } catch { return undefined }
+}
+
+function remember(inputs: string | undefined): void {
+  preparedInputs = inputs
+  try {
+    if (inputs) localStorage.setItem(preparedKey, state.boot.appVersion + inputs)
+    else localStorage.removeItem(preparedKey)
+  } catch { /* session only */ }
+}
+
 let launchAfter = false
 
 function shadersReady(): boolean {
-  return !!preparedInputs && preparedInputs === preparationInputs()
+  const inputs = preparationInputs()
+  return preparedInputs ? preparedInputs === inputs : remembered() === state.boot?.appVersion + inputs
 }
 
 function playWhenDone(): boolean {
@@ -31,7 +48,7 @@ function setPlayWhenDone(value: boolean): void {
 
 function beginPreparation(): void {
   activeInputs = { paths: preparationPaths(), settings: preparationInputs() }
-  preparedInputs = undefined
+  remember(undefined)
 }
 
 // Consume the one-shot request even on cancellation, failure or a path change.
@@ -47,7 +64,7 @@ function finishPreparation(): boolean {
   const { done, total } = state.shaderStats
   if (total != null && (!total || done == null || done < total)) return false
   if (inputs.paths !== preparationPaths()) return false
-  if (state.shaderStats.newlyTranslated != null) preparedInputs = inputs.settings
+  if (state.shaderStats.newlyTranslated != null) remember(inputs.settings)
   return requested && state.ready && !state.cacheWrite && (!state.cacheEdit || state.cacheEdit.value === state.config.paths.cacheDir)
 }
 

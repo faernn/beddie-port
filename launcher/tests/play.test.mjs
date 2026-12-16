@@ -11,7 +11,7 @@ import { launcherScript, statements } from './launcher-source.mjs'
 const names = ['getFieldDimState', 'runAction', 'applyGraphicsPreset', 'applyPreset', 'presetOverrides', 'graphicsPresets', 'thisPc', 'chooseFirstLook', 'tunings', 'tuningCard', 'saveTuning', 'tuningSettings', 'applyTuning', 'undoTuning',
   'showFirstRun', 'requiredSetupFailure', 'firstRunReady', 'firstRunPlayHint', 'firstRunSubtitle',
   'matchesPreset', 'graphicsSnapshot', 'settingValue', 'formatChoiceLabel', 'beginPreparation', 'finishPreparation',
-  'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
+  'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'remember', 'remembered', 'isPlaying',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',
   'requestPlayAfterFocus', 'renderFactsBarInner']
 const variables = ['TITLE_CASE', 'lookLabels', 'tuningKey', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart']
@@ -123,7 +123,7 @@ test('Play when done is consumed once and only a successful current run establis
   const s = fixture()
   assert.equal(s.shadersReady(), false)
   assert.equal(s.playHeading()[0], 'Choose your look')
-  assert.match(s.renderFactsBarInner(), /data-process="shaders"[^]*Prepare shaders/)
+  assert.match(s.renderFactsBarInner(), /data-process="shaders"[^]*Get the game ready/)
   s.beginPreparation()
   s.setPlayWhenDone(true)
   s.process = { kind: 'shaders', active: false }
@@ -173,11 +173,11 @@ test('footer has no idle status, can cancel with missing data, and estimates rem
   assert.match(s.elements['topbar-launch'].innerHTML, /Cancel/)
   assert.equal(s.elements['topbar-launch'].disabled, false)
   assert.equal(s.elements['play-after'].disabled, true)
-  assert.equal(s.elements['shader-eta'].textContent, 'Estimating…')
+  assert.equal(s.elements['shader-eta'].textContent, 'only needed once')
   s.shaderStats.ingest('PROGRESS 2/5')
   s.updateActionbar()
   assert.equal(s.elements['shader-pct'].textContent, '40%')
-  assert.equal(s.elements['shader-eta'].textContent, 'About 15000 left')
+  assert.equal(s.elements['shader-eta'].textContent, 'About a minute left · only needed once')
   s.ready = true
   s.process = { kind: 'play', active: true }
   assert.equal(s.playHeading()[1], 'Changes here apply the next time you start the game. Press F10 in game to change settings now.')

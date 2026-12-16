@@ -57,74 +57,57 @@ function updateShaderDrawer(): void {
   const summary = el('shader-result-text')
   if (result && summary) {
     result.hidden = !state.shaderResult || !!state.process?.active || (state.firstRunPending && state.shaderResult.interrupted)
-    if (state.shaderResult) summary.textContent = state.shaderStats.summary(state.shaderResult.interrupted, t, getLanguage())
+    if (state.shaderResult) {
+      const { done, total } = state.shaderStats
+      const whole = !state.shaderResult.interrupted && (total == null || (done ?? 0) >= total)
+      summary.textContent = whole ? t('The game is ready to play.') : t('Preparation stopped early. It picks up where it left off next time.')
+      // The counts, for a bug report.
+      summary.title = state.shaderStats.summary(state.shaderResult.interrupted, t, getLanguage())
+    }
   }
   const drawer = el('shader-drawer')
   const show = !!state.process?.active && state.process.kind === 'shaders'
-  if (drawer) drawer.hidden = !show
-  const limitEl = el('shader-compile-limit')
-  if (limitEl) {
-    const limit = show ? state.shaderStats.compileLimit : null
-    const notice = !limit ? '' : limit.reason === 'commit'
-      ? state.boot?.platform?.requiredChecks.includes('setup')
-        ? t('Memory is low. Worker limit reduced to {0}.', limit.workers)
-        : t('Windows is near its commit limit. Worker limit reduced to {0}.', limit.workers)
-      : t('Available RAM is low. Worker limit reduced to {0}.', limit.workers)
-    limitEl.hidden = !notice
-    if (limitEl.textContent !== notice) limitEl.textContent = notice
+  // Beddie: the bar in the foot says it all. Only a short memory is worth more.
+  const low = show && !!state.shaderStats.compileLimit
+  if (drawer) drawer.hidden = !low
+  const limit = el('shader-compile-limit')
+  if (limit) {
+    const notice = low ? t('Memory is low, so this takes a little longer.') : ''
+    limit.hidden = !low
+    if (limit.textContent !== notice) limit.textContent = notice
   }
   if (!show || !state.process) return
 
   const msgEl = el('shader-msg')
   const pctEl = el('shader-pct')
+  const eta = el('shader-eta')
   const track = el('shader-track')
   const fill = el('shader-fill')
-  const cTrans = el('shader-c-translated')
-  const cCached = el('shader-c-cached')
-  const cPipes = el('shader-c-pipelines')
-  const cElapsed = el('shader-c-elapsed')
 
-  const label = el('shader-counter-label')
-  if (label) label.textContent = t(state.shaderStats.label)
   const done = state.process.done ?? state.shaderStats.done
   const total = state.process.total ?? state.shaderStats.total
   const hasDeterminate = done != null && total != null && total > 0
   const pct = hasDeterminate ? Math.min(100, Math.round((Math.min(done, total) / total) * 100)) : null
+  const finishing = hasDeterminate && done >= total
 
   if (msgEl) {
-    if (hasDeterminate) {
-      msgEl.textContent = state.shaderStats.compatibility ? t('Translating shaders in compatibility mode')
-        : done >= total ? t('Finishing…') : t('Translating shaders')
-    } else if (!state.process.message || /^preparing shaders$/i.test(state.process.message.trim()) || /^starting/i.test(state.process.message.trim())) {
-      msgEl.textContent = state.firstRunPending ? t('Scanning game shader archives…') : t('Scanning game shader archives (~1–2 min on first pass)…')
-    } else {
-      msgEl.textContent = backendText(state.process.message)
-    }
+    msgEl.textContent = finishing ? t('Almost ready') : hasDeterminate ? t('Getting the game ready') : t("Reading the game's files")
   }
-
-  if (pctEl) pctEl.textContent = pct != null ? `${pct}%` : '…'
-  const eta = el('shader-eta')
+  if (pctEl) {
+    pctEl.textContent = pct == null ? '' : (pct / 100).toLocaleString(getLanguage(), { style: 'percent' })
+  }
   if (eta) {
     const elapsed = state.telemetry.startedAt ? Date.now() - state.telemetry.startedAt : 0
-    eta.textContent = hasDeterminate && done > 0 && done < total && elapsed > 0
-      ? t('About {0} left', formatDuration(Math.ceil(elapsed * (total - done) / done / 1000) * 1000))
-      : hasDeterminate && done >= total ? t('Finishing…') : t('Estimating…')
+    const minutes = hasDeterminate && done > 0 && elapsed > 0 ? Math.ceil(elapsed * (total - done) / done / 60_000) : null
+    const left = finishing || !hasDeterminate ? '' : minutes == null ? t('Estimating…')
+      : minutes <= 1 ? t('About a minute left') : t('About {0} minutes left', minutes.toLocaleString(getLanguage()))
+    eta.textContent = [left, t('only needed once')].filter(Boolean).join(' · ')
   }
   if (track && fill) {
     if (pct == null) track.removeAttribute('aria-valuenow')
     else track.setAttribute('aria-valuenow', String(pct))
     track.classList.toggle('indeterminate', !hasDeterminate)
     fill.style.width = pct != null ? `${pct}%` : '34%'
-  }
-
-  if (cTrans) {
-    cTrans.textContent =
-      done != null && total != null ? t('{0} / {1}', done.toLocaleString(getLanguage()), total.toLocaleString(getLanguage())) : done != null ? done.toLocaleString(getLanguage()) : '—'
-  }
-  if (cCached) cCached.textContent = state.shaderStats.cached != null ? state.shaderStats.cached.toLocaleString(getLanguage()) : '—'
-  if (cPipes) cPipes.textContent = state.shaderStats.pipelines != null ? state.shaderStats.pipelines.toLocaleString(getLanguage()) : '—'
-  if (cElapsed) {
-    cElapsed.textContent = state.telemetry.startedAt ? formatDuration(Date.now() - state.telemetry.startedAt) : '00:00'
   }
 }
 
@@ -135,11 +118,6 @@ function isPlaying(): boolean {
 function playHeading(): [string, string] {
   if (isPlaying()) return [t('Playing'), t('Changes here apply the next time you start the game. Press F10 in game to change settings now.')]
   if (showFirstRun()) return [t('Set up Beddie'), firstRunSubtitle()]
-  if (state.process?.active && state.process.kind === 'shaders') {
-    return [t('Preparing shaders'), playWhenDone()
-      ? t('The game starts when preparation finishes.')
-      : t('You can change settings while shaders are prepared.')]
-  }
   if (state.process?.crash) {
     return [t('The game closed unexpectedly'), '']
   }
@@ -163,7 +141,7 @@ function renderFactsBarInner(): string {
   if (state.runtimesChecked && pending.length) facts.push(fact('runtimes', 'warn', t('Runtimes · {0} pending', pending.length), 'data-tab="Runtimes"'))
   if (problems) facts.push(fact('pc', 'warn', t('PC recommendations · {0}', problems), 'data-tab="Setup"'))
   if (graphicsPresets().find(matchesPreset)?.tuned) facts.push(fact('tuned', 'ok', t("Undo Beddie's change"), 'data-action="advice-undo"'))
-  if (!state.process?.active && !shadersReady()) facts.push(fact('shaders', 'hollow', t('Prepare shaders'), 'data-process="shaders"'))
+  if (!state.process?.active && !shadersReady()) facts.push(fact('shaders', 'hollow', t('Get the game ready for fewer stutters'), 'data-process="shaders"'))
   return facts.join('')
 }
 
@@ -258,19 +236,8 @@ function renderPlay(): string {
         <p class="callout-text" id="shader-result-text" role="status"></p>
         <button type="button" class="btn sm ghost" data-action="dismiss-shader-result">${tx('Dismiss')}</button>
       </div>
-      <div class="shader-drawer" id="shader-drawer" aria-label="${tx('Shader preparation')}" hidden>
-        <div class="shader-drawer-top">
-          <div class="shader-drawer-title">
-            <span class="shader-drawer-msg" id="shader-msg">${tx('Starting…')}</span>
-          </div>
-        </div>
+      <div class="callout" id="shader-drawer" hidden>
         <p class="callout-text" id="shader-compile-limit" role="status" hidden></p>
-        <dl class="shader-counters">
-          <div class="shader-counter"><dt id="shader-counter-label">${tx('Processed')}</dt><dd id="shader-c-translated">—</dd></div>
-          <div class="shader-counter"><dt>${tx('Cached')}</dt><dd id="shader-c-cached">—</dd></div>
-          <div class="shader-counter"><dt>${tx('Pipelines')}</dt><dd id="shader-c-pipelines">—</dd></div>
-          <div class="shader-counter"><dt>${tx('Elapsed')}</dt><dd id="shader-c-elapsed">00:00</dd></div>
-        </dl>
       </div>
 
       <div class="callout play-advice" id="play-advice" hidden></div>

@@ -14,14 +14,17 @@ function actionbar(): string {
       <span class="rail-status-text" id="rail-status-text"></span>
     </button>
     <div class="shader-progress" id="shader-progress" hidden>
-      <div><span id="shader-pct" class="shader-pct">…</span><span id="shader-eta"></span></div>
       <div class="progress-track indeterminate" id="shader-track" role="progressbar" aria-label="${tx('Shader preparation progress')}">
         <div class="progress-fill" id="shader-fill"></div>
       </div>
+      <div class="prepare-text">
+        <span id="shader-pct" class="shader-pct" aria-hidden="true">…</span>
+        <div><strong id="shader-msg"></strong><span id="shader-eta"></span></div>
+        <label id="play-after-label" hidden>
+          <input type="checkbox" id="play-after">${tx('Start the game when done')}
+        </label>
+      </div>
     </div>
-    <label id="play-after-label" hidden>
-      <input type="checkbox" id="play-after">${tx('Play when done')}
-    </label>
     <div class="launch-group">
       <button type="button" class="btn primary btn-launch" id="topbar-launch" data-action="topbar-launch" disabled>
         ${icons.play}<span>${tx('Play')}</span>
@@ -85,6 +88,7 @@ function updateActionbar(): void {
     : state.starting ? t('Starting…') : t('Play')
   main.innerHTML = `${active ? icons.stop : icons.play}<span>${esc(label)}</span>`
   main.classList.toggle('is-running', active)
+  main.classList.toggle('is-preparing', preparing)
   main.disabled = state.stopping || state.starting || (!active && (blocked || !firstRunReady()))
   main.title = !active && !firstRunReady() ? firstRunPlayHint() : ''
 

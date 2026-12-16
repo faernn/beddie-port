@@ -341,7 +341,7 @@ test('the Prepare drawer localizes memory limits separately from progress and cl
   const names = ['resetLiveMetrics', 'ingestLogMetrics', 'updateShaderDrawer']
   const functions = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
   const notice = {}, progress = {}, percent = {}
-  const elements = { 'shader-drawer': {}, 'shader-compile-limit': notice, 'shader-msg': progress, 'shader-pct': percent, 'shader-c-translated': {} }
+  const elements = { 'shader-drawer': {}, 'shader-compile-limit': notice, 'shader-msg': progress, 'shader-pct': percent }
   const state = { process: { active: true, kind: 'shaders' }, ShaderStats, el: id => elements[id], t, getLanguage }
   runInNewContext(launcherScript(functions.map(fn => fn.getText()).join('\n')), state)
   state.resetLiveMetrics('shaders')
@@ -351,12 +351,11 @@ test('the Prepare drawer localizes memory limits separately from progress and cl
     await setLanguage(code, null)
     log('COMPILE_LIMIT commit 2')
     assert.equal(notice.hidden, false)
-    assert.equal(notice.textContent, t('Windows is near its commit limit. Worker limit reduced to {0}.', 2), code)
+    assert.equal(notice.textContent, t('Memory is low, so this takes a little longer.'), code)
     log('COMPILE_LIMIT ram 1')
-    assert.equal(notice.textContent, t('Available RAM is low. Worker limit reduced to {0}.', 1), code)
-    assert.equal(progress.textContent, t('Translating shaders'), code)
-    assert.equal(elements['shader-c-translated'].textContent, t('{0} / {1}', (2).toLocaleString(code), (5).toLocaleString(code)), code)
-    assert.equal(percent.textContent, '40%')
+    assert.equal(notice.textContent, t('Memory is low, so this takes a little longer.'), code)
+    assert.equal(progress.textContent, t('Getting the game ready'), code)
+    assert.equal(percent.textContent, (0.4).toLocaleString(code, { style: 'percent' }), code)
     log('COMPILE_LIMIT none 0')
     assert.equal(notice.hidden, true)
     assert.equal(notice.textContent, '')

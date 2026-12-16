@@ -817,3 +817,120 @@ html[dir="rtl"] :is(.card-title, .page-title, .look-text strong, .btn-launch, .l
   background: none;
   box-shadow: none;
 }
+
+/* Getting the game ready: one slanted bar in the foot that fills up */
+.foot .shader-progress {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  max-width: none;
+  min-height: 48px;
+}
+
+.foot #shader-track {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  height: auto;
+  border-radius: 0;
+  background: var(--surface);
+  transform: skewX(var(--slant));
+  overflow: hidden;
+}
+
+.foot #shader-fill {
+  height: 100%;
+  border-radius: 0;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 42%, var(--bg)), color-mix(in srgb, var(--accent) 74%, var(--bg)));
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+
+.foot .prepare-text {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 100%;
+  margin: 0;
+  padding-inline: 28px;
+}
+
+.foot .prepare-text > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.foot .prepare-text :is(strong, #shader-eta) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.foot .prepare-text strong {
+  font-size: 16.5px;
+}
+
+.foot #shader-eta {
+  margin-top: 2px;
+  color: color-mix(in srgb, var(--fg) 86%, transparent);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.foot #shader-pct {
+  min-width: 78px;
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.foot #play-after-label {
+  flex: none;
+  margin: 0;
+  font-size: 14px;
+}
+
+.foot .btn-launch.is-preparing {
+  min-width: 0;
+  padding-inline: 26px;
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.foot .btn-launch.is-preparing.primary::before {
+  box-shadow: none;
+}
+
+.foot .btn-launch.is-preparing svg {
+  width: 13px;
+  height: 13px;
+}
+
+html[dir="rtl"] .foot #shader-pct,
+:root:is([lang^="zh"], [lang="ja"], [lang="ko"]) .foot #shader-pct {
+  font-style: normal;
+}
+
+@media (max-width: 900px) {
+  .foot .prepare-text {
+    gap: 12px;
+    padding-inline: 20px;
+  }
+
+  .foot #shader-pct {
+    min-width: 62px;
+    font-size: 25px;
+  }
+}
+
+.foot #shader-pct:empty {
+  display: none;
+}
+
+.foot:has(#shader-progress:not([hidden])) .actionbar {
+  align-items: stretch;
+}
