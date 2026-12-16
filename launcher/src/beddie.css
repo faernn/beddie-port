@@ -336,7 +336,32 @@ html[dir="rtl"] {
 
 .play-stack .sync-pill {
   position: absolute;
+  z-index: 3;
   inset-inline-end: 30px;
+  inset-block-start: -30px;
+}
+
+.play-advice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 34px 14px;
+}
+
+.play-advice .callout-body {
+  flex: 1;
+}
+
+.play-advice .callout-text span {
+  display: block;
+  margin-top: 2px;
+  color: var(--fg-muted);
+}
+
+.play-advice .callout-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
 }
 
 .look-cards {
@@ -462,7 +487,26 @@ html[dir="rtl"] .look-text {
   display: flex;
 }
 
+/* Keep the page still while a note needs room beside the cards. */
+#quick-graphics-body:has(.quick-runtime) .look-cards {
+  height: 262px;
+}
+
+.play-stack:has(.play-advice:not([hidden])) #quick-graphics-body .look-cards {
+  height: 176px;
+}
+
+.play-stack:has(.play-advice:not([hidden])) .look-card[aria-checked="true"] .look-text {
+  padding-block: 10px;
+}
+
+.play-stack:has(.play-advice:not([hidden])) .look-card[aria-checked="true"] strong {
+  font-size: 30px;
+}
+
 .look-tags span {
+  direction: ltr;
+  unicode-bidi: isolate;
   position: relative;
   z-index: 0;
   padding: 4px 11px;

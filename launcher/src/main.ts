@@ -8,6 +8,7 @@ import { setLanguage, t } from './i18n'
 import { type ModChange } from './mods'
 import { firstRunProcessChanged, runFirstRunAction } from './pages/first-run'
 import { chooseFirstLook } from './graphics-presets'
+import { finishPlaySession } from './play-coach'
 import { editShortcut, setWindowPreference } from './pages/settings-launcher-rows'
 import {
   commitCapturedKey,
@@ -461,7 +462,7 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
     if (!hasSummary) showProcessResult(state.process)
     if (state.process.kind === 'play') {
       if (state.tab === 'Saves') void refreshSaveSources()
-      void refreshSettings()
+      void finishPlaySession(state.process)
       void refreshBindings()
     }
   }

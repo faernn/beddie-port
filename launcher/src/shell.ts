@@ -61,6 +61,7 @@ import { type ProcessKind, type Tab } from './types'
 import { esc } from './ui'
 import { connectViews, type Page } from './views'
 import { BRAND } from './brand'
+import { answerPlayAdvice, undoPlayTuning } from './play-coach'
 import logoUrl from './assets/beddie-logo.png'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -537,6 +538,13 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       drawSettingsTabContent()
       break
     }
+    case 'advice-apply':
+    case 'advice-dismiss':
+      answerPlayAdvice(name === 'advice-apply')
+      break
+    case 'advice-undo':
+      undoPlayTuning()
+      break
     case 'graphics-preset':
       applyGraphicsPreset(triggerBtn?.dataset.profile ?? '')
       break

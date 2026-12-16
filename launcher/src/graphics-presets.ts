@@ -2,6 +2,7 @@ import { advancedEngineFields, graphicsTabFields, postfxFields, upscalingTabFiel
 import { t } from './i18n'
 import { flushSettingWrites, refreshSettings, saveConfig } from './persistence'
 import { type LookId, outputFor, type Pc, planLooks, recommendedLook } from './pc-looks'
+import type { Tuning } from './play-advice'
 import { formatChoiceLabel, isNvidiaGpu, settingValue } from './render'
 import { state } from './state'
 import { type LaunchOptions, type Values } from './types'
@@ -37,12 +38,32 @@ function thisPc(): { pc: Pc; output: string } {
   return { pc: { gpu, nvidia: isNvidiaGpu(), vramGb, cores: state.hardware?.logicalCores ?? 0, lines }, output }
 }
 
+// What play on this PC has taught Beddie, look by look. Another card starts afresh.
+const tuningKey = 'beddie.tuning'
+function tunings(): Partial<Record<LookId, Tuning>> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(tuningKey) ?? 'null')
+    return saved?.card === tuningCard() && saved.looks ? saved.looks : {}
+  } catch { return {} }
+}
+
+function tuningCard(): string {
+  return `${state.hardware?.gpu} ${state.hardware?.vramBytes}`
+}
+
+function saveTuning(id: LookId, tuning: Tuning | undefined): void {
+  const looks = { ...tunings(), [id]: tuning }
+  try { localStorage.setItem(tuningKey, JSON.stringify({ card: tuningCard(), looks })) } catch { /* the settings still apply */ }
+}
+
 const lookLabels: Record<LookId, string> = { smooth: 'Smooth', balanced: 'Balanced', sharp: 'Sharp' }
 
 function graphicsPresets() {
   const { pc, output } = thisPc()
   const recommended = recommendedLook(pc)
-  return planLooks(pc).map(look => {
+  const learned = tunings()
+  return planLooks(pc).map(plan => {
+    const look = { ...plan, ...learned[plan.id] }
     const settings: Values = {
       upscaler: look.provider, upscaler_mode: look.mode, frame_generator: look.provider, frame_generation: look.frameGeneration,
       frame_rate: look.fps, ray_reconstruction: look.rayReconstruction,
@@ -58,24 +79,23 @@ function graphicsPresets() {
     if (look.provider === 'dlss') launch.useMfgUnlocker = true
     if (output) launch.resolution = output
     const upscaler = `${look.provider.toUpperCase()} ${look.mode === 'native' && look.provider === 'fsr' ? t('Native') : formatChoiceLabel(look.mode)}`
-    const fg = look.frameGeneration === 'off' ? '' : 'FG 2×'
     const description = [
       ...(output ? [formatChoiceLabel(output)] : []),
       look.console === 'series-s' ? 'Series S' : 'Series X',
       ...('upscaler' in settings && 'upscaler_mode' in settings ? [upscaler] : []),
       ...('frame_rate' in settings ? [`${t('FPS cap')} ${look.fps}`] : []),
-      ...('frame_generation' in settings ? [`${t('Frame generation')}: ${fg ? '2×' : t('Off')}`] : []),
+      ...('frame_generation' in settings ? [`${t('Frame generation')}: 2×`] : []),
       t('Textures {0}', formatChoiceLabel(look.texture)),
       t('Draw distance {0}', look.draw), t('Crowds and traffic {0}', look.population),
       t('Motion blur and depth of field {0}', formatChoiceLabel(look.blur)),
       ...(excluded.length ? [t('Unchanged by preset · {0}', excluded.join(', '))] : []),
     ].join(' · ')
     const tags = [
-      ...('frame_rate' in settings ? [look.fps + ' FPS'] : []),
-      ...('frame_generation' in settings && fg ? [fg] : []),
+      // The game's own frames first, then what the screen shows.
+      ...('frame_rate' in settings ? [('frame_generation' in settings ? `${look.fps} → ${Number(look.fps) * 2}` : look.fps) + ' FPS'] : []),
       ...('upscaler' in settings && 'upscaler_mode' in settings ? [upscaler] : []),
     ]
-    return { id: look.id, label: lookLabels[look.id], recommended: look.id === recommended, description, tags, launch, settings }
+    return { id: look.id, label: lookLabels[look.id], recommended: look.id === recommended, tuned: !!learned[look.id], description, tags, launch, settings }
   })
 }
 
@@ -133,4 +153,34 @@ async function chooseFirstLook(): Promise<void> {
   applyGraphicsPreset(look.id)
 }
 
+/** The settings of one suggestion, by their names in settings.ini. */
+function tuningSettings(change: Tuning): Values {
+  const names = { mode: ['upscaler_mode'], fps: ['frame_rate'], frameGeneration: ['frame_generation'], texture: ['texture_detail'],
+    draw: ['draw_scale'], population: ['crowd_density', 'traffic_density'] } as const
+  const pins = presetOverrides().map(([key]) => key)
+  return Object.fromEntries((Object.keys(change) as (keyof Tuning)[])
+    .flatMap(key => names[key].map(name => [name, change[key]!] as const))
+    .filter(([name]) => !pins.includes(name as typeof pins[number])))
+}
+
+/** Applies a suggestion to the look in use, which keeps it, or else to the player's own settings. */
+function applyTuning(change: Tuning): void {
+  const current = graphicsPresets().find(matchesPreset)
+  if (!current) {
+    applyPreset({ launch: {}, settings: tuningSettings(change) }, 'Settings')
+    views.refreshSettingsViewPreservingFocus()
+    return
+  }
+  saveTuning(current.id, { ...tunings()[current.id], ...change })
+  applyGraphicsPreset(current.id)
+}
+
+function undoTuning(): void {
+  const current = graphicsPresets().find(matchesPreset)
+  if (!current?.tuned) return
+  saveTuning(current.id, undefined)
+  applyGraphicsPreset(current.id)
+}
+
+export { applyTuning, graphicsSnapshot, thisPc, tuningSettings, undoTuning }
 export { applyGraphicsPreset, chooseFirstLook, graphicsPresets, matchesPreset, presetOverrides }

@@ -3,6 +3,7 @@ import { icons, segmentedTitleControls } from '../controls'
 import { updateFrameMetrics } from '../frameMetrics'
 import { graphicsPresets, matchesPreset, presetOverrides } from '../graphics-presets'
 import { getLanguage, t } from '../i18n'
+import { beginPlaySession, readPlaySession, updatePlayAdvice } from '../play-coach'
 import {
   compactGpuName,
   displayChoice,
@@ -31,7 +32,10 @@ import { firstRunSubtitle, renderFirstRunSetup, showFirstRun, updateFirstRunActi
 
 function resetLiveMetrics(kind: ProcessKind): void {
   state.telemetry = { startedAt: Date.now(), fps: null, frameMs: null }
-  if (kind === 'play') state.shaderResult = undefined
+  if (kind === 'play') {
+    state.shaderResult = undefined
+    beginPlaySession()
+  }
   if (kind === 'shaders') {
     state.shaderStats = new ShaderStats()
     state.shaderResult = undefined
@@ -42,6 +46,7 @@ function ingestLogMetrics(line: LogLine): void {
   const text = line.text
   if (state.process?.active && state.process.kind === 'play') {
     updateFrameMetrics(state.telemetry, text)
+    readPlaySession(text)
   }
   if (state.process?.active && state.process.kind === 'shaders' && state.shaderStats.ingest(text)) updateShaderDrawer()
 }
@@ -155,6 +160,7 @@ function renderFactsBarInner(): string {
   if (gameProblem) facts.push(fact('game', 'warn', t('Game folder'), `data-jump-settings="game" data-focus-path="gameDir" title="${esc(state.config.paths.gameDir)}"`))
   if (state.runtimesChecked && pending.length) facts.push(fact('runtimes', 'warn', t('Runtimes · {0} pending', pending.length), 'data-tab="Runtimes"'))
   if (problems) facts.push(fact('pc', 'warn', t('PC recommendations · {0}', problems), 'data-tab="Setup"'))
+  if (graphicsPresets().find(matchesPreset)?.tuned) facts.push(fact('tuned', 'ok', t("Undo Beddie's change"), 'data-action="advice-undo"'))
   if (!state.process?.active && !shadersReady()) facts.push(fact('shaders', 'hollow', t('Prepare shaders'), 'data-process="shaders"'))
   return facts.join('')
 }
@@ -265,6 +271,7 @@ function renderPlay(): string {
         </dl>
       </div>
 
+      <div class="callout play-advice" id="play-advice" hidden></div>
       ${!setup ? `<section class="quick-card" aria-label="${tx('Quick graphics settings')}">
         <span id="settings-sync-pill" class="sync-pill" role="status" hidden></span>
         <div id="quick-graphics-body">${renderQuickGraphicsInner()}</div>
@@ -278,6 +285,7 @@ const playPage: Page = {
     if (showFirstRun()) updateFirstRunActions()
     updateFactsBar()
     updateFootQuick()
+    updatePlayAdvice()
     const quick = el('quick-graphics-body')
     if (quick) quick.classList.toggle('playing', isPlaying())
     if (!state.process?.active || state.process.kind !== 'shaders') updateShaderDrawer()

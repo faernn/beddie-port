@@ -22,8 +22,9 @@ export type LookPlan = {
   console: 'series-s' | 'series-x'
   provider: 'dlss' | 'fsr'
   mode: string
-  fps: '30' | '60'
-  frameGeneration: 'off' | '2x'
+  /** Cap on the game's own frames. */
+  fps: '20' | '30' | '40' | '60'
+  frameGeneration: '2x'
   texture: 'full' | '1 level down' | '2 levels down'
   draw: string
   population: string
@@ -76,36 +77,35 @@ export function planLooks(pc: Pc): LookPlan[] {
   const vram = pc.vramGb ?? 8
   const six = vram < 7
   const eight = !six && vram < 9
-  // Generated frames keep textures of their own in video memory.
-  const roomForFrames = vram >= 9
+  // Every look shows a generated frame for each real one. Those keep textures
+  // of their own in video memory, so smaller cards give up detail for them.
+  const roomy = vram >= 9
   const large = vram >= 11
   const provider = pc.nvidia && !/GTX/i.test(pc.gpu) ? 'dlss' : 'fsr'
   const floor = pc.lines > 1600 ? 0 : 1
-  const middle = Math.min(middleStep(tier, pc.lines), six ? 2 : 3)
+  const middle = Math.min(middleStep(tier, pc.lines), large ? 3 : 2)
   const step = (n: number): string => modes[Math.max(floor, Math.min(n, large && tier === 3 && pc.lines <= 1200 ? 4 : 3))]
   // People and cars cost processor time, and their models video memory.
   const crowd = !pc.cores || pc.cores > 8 ? 100 : pc.cores > 4 ? 75 : 50
   const population = (most: number): string => Math.min(crowd, most) + '%'
-  const rayReconstruction = roomForFrames ? 'default' : 'off'
-  const fast = roomForFrames && tier === 3
+  const rayReconstruction = roomy ? 'default' : 'off'
+  const fast = roomy && tier === 3
+  const shared = { provider, rayReconstruction, frameGeneration: '2x' } as const
   return [
     {
-      id: 'smooth', provider, rayReconstruction, console: 'series-s', mode: step(middle - 1),
-      fps: fast ? '60' : '30', frameGeneration: roomForFrames ? '2x' : 'off',
+      ...shared, id: 'smooth', console: 'series-s', mode: step(middle - 1), fps: fast ? '60' : '30',
       texture: six ? '2 levels down' : large ? 'full' : '1 level down',
-      draw: '80%', population: population(50), blur: 'off',
+      draw: six ? '70%' : '80%', population: population(50), blur: 'off',
     },
     {
-      id: 'balanced', provider, rayReconstruction, console: large && tier >= 2 ? 'series-x' : 'series-s', mode: step(middle),
-      fps: fast ? '60' : '30', frameGeneration: roomForFrames && !fast ? '2x' : 'off',
+      ...shared, id: 'balanced', console: large && tier >= 2 ? 'series-x' : 'series-s', mode: step(middle), fps: fast ? '60' : '30',
+      texture: six ? '2 levels down' : eight ? '1 level down' : 'full',
+      draw: six || tier <= 1 ? '80%' : '100%', population: population(six ? 65 : eight ? 75 : 100), blur: 'default',
+    },
+    {
+      ...shared, id: 'sharp', console: large ? 'series-x' : 'series-s', mode: step(middle + 1), fps: fast ? '40' : '30',
       texture: six || eight ? '1 level down' : 'full',
-      draw: six || tier <= 1 ? '80%' : '100%', population: population(six ? 50 : eight ? 75 : 100), blur: 'default',
-    },
-    {
-      id: 'sharp', provider, rayReconstruction, console: large ? 'series-x' : 'series-s', mode: step(middle + 1),
-      fps: '30', frameGeneration: fast ? '2x' : 'off',
-      texture: six ? '1 level down' : 'full',
-      draw: large && tier === 3 ? '125%' : '100%', population: population(six ? 75 : 100), blur: 'default',
+      draw: large && tier >= 2 ? '125%' : '100%', population: population(six ? 75 : 100), blur: 'default',
     },
   ]
 }

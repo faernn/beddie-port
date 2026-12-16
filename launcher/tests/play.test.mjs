@@ -8,13 +8,13 @@ import { ShaderStats } from '../src/shaderStats.ts'
 import { launcherScript, statements } from './launcher-source.mjs'
 
 // Exercise the actual page logic, mocking only the host, storage and queues.
-const names = ['getFieldDimState', 'runAction', 'applyGraphicsPreset', 'applyPreset', 'presetOverrides', 'graphicsPresets', 'thisPc', 'chooseFirstLook',
+const names = ['getFieldDimState', 'runAction', 'applyGraphicsPreset', 'applyPreset', 'presetOverrides', 'graphicsPresets', 'thisPc', 'chooseFirstLook', 'tunings', 'tuningCard', 'saveTuning', 'tuningSettings', 'applyTuning', 'undoTuning',
   'showFirstRun', 'requiredSetupFailure', 'firstRunReady', 'firstRunPlayHint', 'firstRunSubtitle',
   'matchesPreset', 'graphicsSnapshot', 'settingValue', 'formatChoiceLabel', 'beginPreparation', 'finishPreparation',
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',
   'requestPlayAfterFocus', 'renderFactsBarInner']
-const variables = ['TITLE_CASE', 'lookLabels', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart']
+const variables = ['TITLE_CASE', 'lookLabels', 'tuningKey', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart']
 const parts = statements.filter(node =>
   (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) ||
   (ts.isVariableStatement(node) && variables.includes(node.declarationList.declarations[0].name.getText())))
@@ -54,7 +54,7 @@ test('looks use one batch, keep a chosen resolution, and describe what they writ
       const [config, batch] = s.writes.splice(0)
       assert.equal(config, 'config')
       assert.equal(s.writes.length, 0)
-      assert.equal(batch.frame_generation, 'off')
+      assert.equal(batch.frame_generation, '2x')
       assert.equal(batch.frame_rate, '30')
       assert.equal(batch.upscaler, nvidia ? 'dlss' : 'fsr')
       assert.equal(batch.frame_generator, batch.upscaler)
@@ -288,6 +288,32 @@ test('N05 looks describe, write and match the effective values with pinned setti
     assert.equal('frame_generation' in s.writes.at(-1), false)
     assert.equal(s.settingValue('frame_generation'), 'off')
   }
+})
+
+test('a suggestion stays with its look, can be undone, and never follows to another card', () => {
+  const s = fixture()
+  const saved = new Map()
+  s.localStorage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) }
+  const selected = () => s.graphicsPresets().find(s.matchesPreset)
+  s.applyGraphicsPreset('balanced')
+  s.applyTuning({ fps: '20', population: '50%' })
+  assert.deepEqual([s.values.frame_rate, s.values.crowd_density, s.values.traffic_density], ['20', '50%', '50%'])
+  assert.deepEqual([selected().id, selected().tuned, selected().tags[0]], ['balanced', true, '20 → 40 FPS'])
+  s.applyTuning({ texture: '2 levels down' })
+  assert.deepEqual([s.values.frame_rate, s.values.texture_detail], ['20', '2 levels down'])
+  s.applyGraphicsPreset('smooth')
+  assert.deepEqual([s.values.frame_rate, selected().tuned], ['30', false])
+  s.applyGraphicsPreset('balanced')
+  assert.equal(s.values.frame_rate, '20')
+  s.undoTuning()
+  assert.deepEqual([s.values.frame_rate, s.values.texture_detail, selected().tuned], ['30', '1 level down', false])
+  s.applyTuning({ fps: '20' })
+  s.hardware = { ...s.hardware, gpu: 'NVIDIA GeForce RTX 5060' }
+  assert.ok(s.graphicsPresets().every(look => !look.tuned && look.settings.frame_rate === '30'))
+  // A player's own mix gets only the suggested settings.
+  s.values = { upscaler_mode: 'quality', frame_rate: '60' }
+  s.applyTuning({ fps: '30' })
+  assert.deepEqual({ ...s.values }, { upscaler_mode: 'quality', frame_rate: '30' })
 })
 
 test('Play names the card the looks were made for', () => {

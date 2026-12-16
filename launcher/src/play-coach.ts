@@ -1,0 +1,112 @@
+import { applyGraphicsPreset, applyTuning, graphicsPresets, graphicsSnapshot, matchesPreset, thisPc, tuningSettings, undoTuning } from './graphics-presets'
+import { t } from './i18n'
+import { lookIds } from './pc-looks'
+import { refreshSettings } from './persistence'
+import { type Advice, adviseAfterPlay, newPlaySession, type PlaySettings, readPlayLine } from './play-advice'
+import { el, formatChoiceLabel, replaceContent, settingValue, tx } from './render'
+import { state } from './state'
+import type { DiagnosticStatus } from './api/diagnostics'
+import { esc } from './ui'
+import { views } from './views'
+
+// Measures while the game runs and, once it closes, offers one change. It
+// stays on this PC, and nothing is applied until the player says so.
+
+let session = newPlaySession()
+let startedWith = ''
+let advice: { text: string; detail: string; apply: () => void; key: string } | undefined
+const dismissedKey = 'beddie.dismissedAdvice'
+
+function beginPlaySession(): void {
+  session = newPlaySession()
+  startedWith = graphicsSnapshot()
+  advice = undefined
+}
+
+function readPlaySession(text: string): void {
+  readPlayLine(session, text)
+}
+
+function currentSettings(): PlaySettings {
+  const percent = (key: string): number => parseInt(settingValue(key)) || 100
+  const texture = settingValue('texture_detail')
+  return {
+    mode: settingValue('upscaler_mode'), fps: Number(settingValue('frame_rate')) || 0,
+    shown: parseInt(settingValue('frame_generation')) || 1, texture: texture === 'default' ? 'full' : texture,
+    draw: percent('draw_scale'), population: percent('crowd_density'), lines: thisPc().pc.lines,
+  }
+}
+
+function describe(found: Advice): typeof advice {
+  if (!found.change) {
+    // One look further, unless play has already shown it to be too much.
+    const looks = graphicsPresets()
+    const current = looks.find(matchesPreset)
+    const next = looks.find(look => look.id === lookIds[lookIds.indexOf(current?.id ?? 'sharp') + 1])
+    if (!current || current.tuned || !next || next.tuned) return undefined
+    return {
+      text: t('Last time the game held {0} FPS with room to spare. You can try the {1} look.', found.fps, t(next.label)),
+      detail: next.tags.join(' · '), apply: () => applyGraphicsPreset(next.id), key: 'up ' + next.id,
+    }
+  }
+  const { change } = found
+  const settings = tuningSettings(change)
+  if (!Object.keys(settings).length) return undefined
+  const text = {
+    memory: () => t('Last time your video memory was almost full. Lighter settings help distant textures load on time.'),
+    card: () => t('Last time your graphics card kept the game near {0} FPS. A lighter picture would speed it up.', found.fps),
+    processor: () => t('Last time your processor kept the game near {0} FPS. Fewer people and shorter views would speed it up.', found.fps),
+    cap: () => found.kind === 'cap' ? t('Last time the game ran near {0} FPS, unevenly. A steady {1}, shown as {2}, would feel smoother.', found.fps, found.cap, found.shown) : '',
+  }[found.kind]()
+  const value = (text: string): string => text === 'default' ? t('Auto') : formatChoiceLabel(text)
+  const detail = Object.entries(settings)
+    .map(([key, next]) => `${t(state.definitions.get(key)?.label ?? key)}: ${value(settingValue(key))} → ${value(next)}`).join(' · ')
+  return { text, detail, apply: () => applyTuning(change), key: JSON.stringify(settings) }
+}
+
+async function finishPlaySession(status: DiagnosticStatus): Promise<void> {
+  const played = session
+  if (status.failed || status.crash || !startedWith) { await refreshSettings(); return }
+  // F10 writes settings.ini during play. Other refreshes may overtake this one.
+  let loaded = false
+  for (let i = 0; i < 4 && !loaded; i++) loaded = await refreshSettings()
+  // A session played with two sets of settings describes neither.
+  if (!loaded || played !== session || state.process?.active || startedWith !== graphicsSnapshot()) return
+  const found = adviseAfterPlay(played, currentSettings())
+  const next = found && describe(found)
+  let dismissed: string | null = null
+  try { dismissed = localStorage.getItem(dismissedKey) } catch { /* session only */ }
+  if (!next || next.key === dismissed) return
+  advice = next
+  updatePlayAdvice()
+}
+
+function updatePlayAdvice(): void {
+  const host = el('play-advice')
+  if (!host) return
+  host.hidden = !advice || !!state.process?.active
+  replaceContent(host, host.hidden || !advice ? '' : `
+    <div class="callout-body"><p class="callout-text" role="status"><strong>${esc(advice.text)}</strong><span>${esc(advice.detail)}</span></p></div>
+    <div class="callout-actions">
+      <button type="button" class="btn sm" data-action="advice-dismiss">${tx('Not now')}</button>
+      <button type="button" class="btn sm primary" data-action="advice-apply">${tx('Apply')}</button>
+    </div>`)
+}
+
+function answerPlayAdvice(apply: boolean): void {
+  const given = advice
+  advice = undefined
+  if (!given) return
+  if (apply) given.apply()
+  else try { localStorage.setItem(dismissedKey, given.key) } catch { /* session only */ }
+  updatePlayAdvice()
+  views.updateQuickGraphics()
+  el('topbar-launch')?.focus()
+}
+
+function undoPlayTuning(): void {
+  undoTuning()
+  views.updateQuickGraphics()
+}
+
+export { answerPlayAdvice, beginPlaySession, finishPlaySession, readPlaySession, undoPlayTuning, updatePlayAdvice }
