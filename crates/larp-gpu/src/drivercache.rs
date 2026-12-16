@@ -27,6 +27,33 @@ fn request_check(pending: &AtomicBool, preloading: bool) -> bool {
     !preloading && !pending.swap(true, Ordering::Relaxed)
 }
 
+/// Physical memory under which the driver's cache is worth trimming while
+/// the title plays.
+const SHORT_OF_RAM: u64 = 2 << 30;
+
+/// Beddie: whether a check after a pipeline made in play goes ahead. VODKA
+/// takes the driver's cache, gigabytes of it, out of memory there however
+/// much is free, 150 ms after the first such pipeline. The driver reads
+/// those pages again at its next ones, from the disk if Windows has let them
+/// go, and the frame waits. larp-dilih found the same and moved it to quiet
+/// times. `LARP_DRIVER_CACHE_QUIET=0` trims as VODKA does.
+fn trims_in_play(quiet: bool, physical: Option<u64>) -> bool {
+    !quiet || physical.is_some_and(|free| free < SHORT_OF_RAM)
+}
+
+fn quiet() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| !std::env::var("LARP_DRIVER_CACHE_QUIET").is_ok_and(|v| v.trim() == "0"))
+}
+
+#[test]
+fn the_driver_cache_is_trimmed_in_play_only_when_memory_is_short() {
+    assert!(!trims_in_play(true, Some(6 << 30)));
+    assert!(!trims_in_play(true, None));
+    assert!(trims_in_play(true, Some(1 << 30)));
+    assert!(trims_in_play(false, Some(6 << 30)));
+}
+
 pub(crate) fn uncached_pipeline_created() {
     if let Some(worker) = WORKER.get()
         && request_check(&PENDING, crate::pipeline::recovering_preloads())
@@ -208,6 +235,9 @@ fn run(schedule: Schedule, mut adaptive: bool) {
     let trial = adaptive && schedule == Schedule::Pressure;
     let step = Duration::from_millis(if trial { 500 } else { 1000 });
     let mut inspect = |look: Option<u32>, early: bool| {
+        if look.is_none() && !trims_in_play(quiet(), crate::pipeline::avail_memory_headroom().map(|(_, ram)| ram)) {
+            return;
+        }
         let t0 = Instant::now();
         let views = find();
         done.retain(|view| views.contains(view));

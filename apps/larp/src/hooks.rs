@@ -1266,7 +1266,7 @@ static PHASE_ID: AtomicUsize = AtomicUsize::new(0);
 static PHASE_NAMES: std::sync::OnceLock<Vec<(&'static str, &'static str)>> = std::sync::OnceLock::new();
 
 /// Both serial and parallel recording go through here. Raise priority only
-/// for the call itself when requested, leaving deferred replay workers alone.
+/// for the call itself unless turned off, leaving deferred replay workers alone.
 extern "system" fn phase_invoke(phase: usize) -> u64 {
     // SAFETY: the address the detour stored, of the function's moved start.
     let original: extern "system" fn(usize) -> u64 = unsafe { std::mem::transmute(PHASE_INVOKE.load(Ordering::Acquire)) };
@@ -1284,7 +1284,7 @@ extern "system" fn phase_invoke(phase: usize) -> u64 {
     result
 }
 
-/// Install the phase hook for profiling or opt-in recording priority.
+/// Install the phase hook for profiling or recording priority.
 /// Call before the title runs.
 pub fn render_phases(blake3_hex: &str, base: usize) {
     let priority = larp_hle::modules::placement::recording_priority_enabled();

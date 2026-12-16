@@ -86,6 +86,28 @@ static CLOCK: Mutex<FrameClock> = Mutex::new(FrameClock {
     mip_sample: None,
 });
 static FRAME: AtomicU64 = AtomicU64::new(0);
+/// When the last frame began, for [`paced_start`].
+static LAST_BEGIN: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// Beddie: after a late frame the next one begins a whole interval after it.
+/// The title's clock starts it at once instead, to catch up: a 45 ms frame
+/// at a 33 ms cap is followed by one of 21 ms, and frame generation shows
+/// that as judder. `LARP_EVEN_PACING=0` catches up as before. From Zelbrad's
+/// VIda-LARP by way of vodka-rdna 1.4.0 (GPL-3.0-or-later), where it is on.
+fn even_pacing() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = !std::env::var("LARP_EVEN_PACING").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false"));
+        tracing::info!(on, "frame pacing: a late frame is followed by a whole one (LARP_EVEN_PACING)");
+        on
+    })
+}
+
+fn paced_start(previous: Option<Instant>, interval: Duration, now: Instant) -> Instant {
+    let target = previous.map_or(now, |began| began + interval);
+    // Keep small wake-up errors off the next frame, but start over after a late one.
+    if now.saturating_duration_since(target) < Duration::from_millis(2) { target } else { now }
+}
 
 /// Remember the effective setting at boot without starting the title's clock.
 pub fn configure_fps(fps: Option<u32>) {
@@ -252,7 +274,8 @@ pub(crate) extern "system" fn wait(
     let (mut tick, mut wait) = next_tick(kind);
     let limit = Duration::from_millis(u64::from(timeout_ms));
     // A poll: its time is up before the clock's next tick can come.
-    let poll = limit < clock_interval();
+    let interval = clock_interval();
+    let poll = limit < interval;
     let _timed = crate::framewaits::call(if poll {
         crate::framewaits::Call::EventPoll
     } else {
@@ -263,7 +286,12 @@ pub(crate) extern "system" fn wait(
     // tick that passed: sleeping on to the next one cost 17 ms of every
     // 730 ms frame (one run: "2.0 frame waits sleeping 16.8 ms"). Polls (a
     // time-out shorter than a tick) answer as before.
-    if limit >= wait
+    let even = origin && !poll && even_pacing();
+    if even {
+        let began = *LAST_BEGIN.lock().unwrap_or_else(|e| e.into_inner());
+        let now = Instant::now();
+        wait = paced_start(began, interval, now).saturating_duration_since(now);
+    } else if limit >= wait
         && tick > last(kind).load(Ordering::Relaxed) + 1
     {
         tick -= 1;
@@ -280,6 +308,10 @@ pub(crate) extern "system" fn wait(
     } else {
         sleep_then_spin(wait);
         last(kind).fetch_max(tick, Ordering::Relaxed);
+        if even {
+            let mut began = LAST_BEGIN.lock().unwrap_or_else(|e| e.into_inner());
+            *began = Some(paced_start(*began, interval, Instant::now()));
+        }
         S_OK
     };
     #[cfg(feature = "diagnostics")]
@@ -346,6 +378,21 @@ mod tests {
             assert_eq!(diagnostic_wait(true, false, wait), wait);
             assert_eq!(diagnostic_wait(true, true, wait), Duration::ZERO);
         }
+    }
+
+    #[test]
+    fn a_late_frame_is_followed_by_a_whole_one_and_small_errors_do_not_add_up() {
+        let ms = Duration::from_millis;
+        let start = Instant::now();
+        assert_eq!(paced_start(None, SIXTIETH, start), start);
+        // Woken 1 ms late: the next frame is still due on the old beat.
+        assert_eq!(paced_start(Some(start), ms(33), start + ms(34)), start + ms(33));
+        // Early: not before its time.
+        assert_eq!(paced_start(Some(start), ms(33), start + ms(20)), start + ms(33));
+        // 12 ms late: the beat starts over there, with no short frame after.
+        let late = start + ms(45);
+        assert_eq!(paced_start(Some(start), ms(33), late), late);
+        assert_eq!(paced_start(Some(late), ms(33), late + ms(5)), late + ms(33));
     }
 
     #[test]

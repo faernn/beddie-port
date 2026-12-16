@@ -699,19 +699,21 @@ fn title_priority_max() -> Option<i32> {
     })
 }
 
-fn recording_opt_in(value: Option<&str>) -> bool {
-    value.is_some_and(|s| {
-        let s = s.trim();
-        s == "1" || s.eq_ignore_ascii_case("on") || s.eq_ignore_ascii_case("true")
-    })
+fn recording_raised(value: Option<&str>) -> bool {
+    !value.is_some_and(|s| ["0", "off", "false"].iter().any(|off| s.trim().eq_ignore_ascii_case(off)))
 }
 
-/// Opt-in pending timing on this runtime. Adapted from ka1qux/clancy-larp
-/// 9be9ccf (GPL-3.0-or-later). Here list resets can be replayed by helpers,
-/// so the runner scopes the boost to the title's actual render phases.
+/// The title gives its job workers a higher priority than the threads that
+/// record the frame, so a busy processor holds the frame up for work that
+/// could wait. Adapted from ka1qux/clancy-larp 9be9ccf (GPL-3.0-or-later).
+/// Here list resets can be replayed by helpers, so the runner scopes the
+/// boost to the title's actual render phases. Beddie: on unless
+/// `LARP_RECORD_PRIORITY=0`. larp-dilih 1.2.3 raised both sides alike, with
+/// Windows' wake boost and flushed denormals (both on here already), and
+/// counted 0.4 and 2.6 frames over 50 ms a minute against 20.6 and 15.5.
 pub fn recording_priority_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| recording_opt_in(std::env::var("LARP_RECORD_PRIORITY").ok().as_deref()))
+    *ON.get_or_init(|| recording_raised(std::env::var("LARP_RECORD_PRIORITY").ok().as_deref()))
 }
 
 /// Preserve the title's priority cap and any priority change during a phase.
@@ -814,12 +816,12 @@ mod tests {
     use super::{CONSOLE_PROCESSORS, largest_cache_mask};
 
     #[test]
-    fn recording_priority_requires_explicit_opt_in() {
-        for value in [None, Some("0"), Some("off"), Some("false"), Some("other")] {
-            assert!(!super::recording_opt_in(value));
+    fn recording_priority_is_raised_unless_turned_off() {
+        for value in [" 0 ", "OFF", "false"] {
+            assert!(!super::recording_raised(Some(value)));
         }
-        for value in [" 1 ", "ON", "true"] {
-            assert!(super::recording_opt_in(Some(value)));
+        for value in [None, Some("1"), Some("on"), Some("")] {
+            assert!(super::recording_raised(value));
         }
     }
 

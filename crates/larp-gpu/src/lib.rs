@@ -30,6 +30,7 @@ pub mod nvprofile;
 mod pix;
 mod made;
 mod heaps;
+mod heappass;
 mod refill;
 mod sparse;
 pub mod cardmem;

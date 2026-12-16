@@ -227,6 +227,10 @@ Optional environment variables for troubleshooting are listed below. Restart the
 | `LARP_IN_WORLD_PIPELINE_WORKERS=2` | Limit pipeline workers after startup to two, capped by the startup worker count. |
 | `LARP_LAZY_PIPELINES=1` | Skip replay of the full pipeline list. Compute, bake, cull and previously used graphics pipelines still load at startup. Leave Lazy Pipeline Compilation off for the smoothest first visit to a scene. |
 | `LARP_DRAWN_CAP=6000` | Beddie: most previously drawn graphics pipelines to keep in memory, last used first. The default is 6000 with less than 24 GB of RAM or an 11 GB card, else no limit. `0` removes the limit. |
+| `LARP_EVEN_PACING=0` | Beddie: start the next frame at once after a late one, as VODKA does. |
+| `LARP_HEAP_PASS_HELPERS=0` | Beddie: make bursts of buffer views on one thread, as VODKA does. A number sets the threads. |
+| `LARP_RECORD_PRIORITY=0` | Beddie: leave the recording threads below the job workers, as VODKA does. |
+| `LARP_DRIVER_CACHE_QUIET=0` | Beddie: trim NVIDIA's shader cache from RAM during play even with memory to spare, as VODKA does. |
 | `LARP_RESIDENCY_PRIORITY=0` | Beddie: leave it to Windows which card memory moves to the PC first when the card is full. |
 | `LARP_D3D_BG_WORK=1` | Beddie: let the driver recompile shaders in the background. Windows allows turning this off in developer mode only. |
 | `LARP_PIPELINE_BANNER=startup` | Show compilation progress only during startup. The launcher's hide option still takes precedence. |
