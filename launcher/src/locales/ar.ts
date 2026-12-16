@@ -517,6 +517,8 @@ export default {
   "Clearest picture. Asks the most of your card.": "أوضح صورة. الأكثر إجهادًا لبطاقتك.",
   "Not now": "ليس الآن",
   "Undo Beddie's change": "تراجع عن تغيير Beddie",
+  "Match screen refresh": "مواءمة تحديث الشاشة",
+  "Not needed with G-SYNC or FreeSync. Sets the screen to a refresh rate that the FPS divides evenly while you play, such as 60 or 120 Hz instead of 144. It goes back when the game closes.": "لا حاجة إليه مع G-SYNC أو FreeSync. أثناء اللعب تُضبط الشاشة على معدل تحديث يقبل القسمة على FPS، مثل 60 أو 120 هرتز بدلًا من 144، ويعود عند إغلاق اللعبة.",
   "Ray tracing detail": "تفاصيل تتبع الأشعة",
   "Light": "خفيف",
   "Light shortens the rays and skips reflections on rough surfaces. More FPS, slightly simpler lighting.": "الوضع الخفيف يقصّر الأشعة ويتخطى الانعكاسات على الأسطح الخشنة. إطارات أكثر وإضاءة أبسط قليلًا.",

@@ -542,6 +542,8 @@ export default {
   "Clearest picture. Asks the most of your card.": "가장 선명한 화면. 그래픽 카드 부담이 가장 큽니다.",
   "Not now": "나중에",
   "Undo Beddie's change": "Beddie의 변경 취소",
+  "Match screen refresh": "화면 주사율 맞추기",
+  "Not needed with G-SYNC or FreeSync. Sets the screen to a refresh rate that the FPS divides evenly while you play, such as 60 or 120 Hz instead of 144. It goes back when the game closes.": "G-SYNC나 FreeSync에서는 필요 없습니다. 플레이 중 화면을 FPS로 나누어떨어지는 주사율(144Hz 대신 60 또는 120Hz)로 설정하고 게임을 닫으면 되돌립니다.",
   "Ray tracing detail": "레이 트레이싱 세부 수준",
   "Light": "가볍게",
   "Light shortens the rays and skips reflections on rough surfaces. More FPS, slightly simpler lighting.": "‘가볍게’는 광선을 짧게 하고 거친 표면의 반사를 생략합니다. FPS가 높아지고 조명이 조금 단순해집니다.",

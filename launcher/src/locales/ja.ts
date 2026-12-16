@@ -478,6 +478,8 @@ export default {
   "Clearest picture. Asks the most of your card.": "最も鮮明な映像。グラフィックカードの負担は最大。",
   "Not now": "今はしない",
   "Undo Beddie's change": "Beddieの変更を元に戻す",
+  "Match screen refresh": "画面のリフレッシュレートを合わせる",
+  "Not needed with G-SYNC or FreeSync. Sets the screen to a refresh rate that the FPS divides evenly while you play, such as 60 or 120 Hz instead of 144. It goes back when the game closes.": "G-SYNC や FreeSync では不要です。プレイ中は画面を FPS で割り切れるリフレッシュレート（144 Hz の代わりに 60 や 120 Hz など）にし、ゲーム終了時に戻します。",
   "Ray tracing detail": "レイトレーシングの詳細度",
   "Light": "軽量",
   "Light shortens the rays and skips reflections on rough surfaces. More FPS, slightly simpler lighting.": "「軽量」は光線を短くし、粗い面の反射を省きます。FPS が上がり、照明は少し簡素になります。",

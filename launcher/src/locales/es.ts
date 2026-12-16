@@ -545,6 +545,8 @@ export default {
   "Clearest picture. Asks the most of your card.": "La imagen más clara. La que más exige a tu gráfica.",
   "Not now": "Ahora no",
   "Undo Beddie's change": "Deshacer el cambio de Beddie",
+  "Match screen refresh": "Ajustar la frecuencia de la pantalla",
+  "Not needed with G-SYNC or FreeSync. Sets the screen to a refresh rate that the FPS divides evenly while you play, such as 60 or 120 Hz instead of 144. It goes back when the game closes.": "No hace falta con G-SYNC o FreeSync. Mientras juegas, pone la pantalla a una frecuencia divisible entre los FPS, como 60 o 120 Hz en vez de 144. Se restaura al cerrar el juego.",
   "Ray tracing detail": "Detalle del trazado de rayos",
   "Light": "Ligero",
   "Light shortens the rays and skips reflections on rough surfaces. More FPS, slightly simpler lighting.": "«Ligero» acorta los rayos y omite los reflejos en superficies rugosas. Más FPS y una iluminación algo más simple.",

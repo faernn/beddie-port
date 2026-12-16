@@ -2789,6 +2789,12 @@ impl HostHeap {
                 }
             }
             let later = !for_draw && (view.is_buffer() || waiting.is_some());
+            if by == By::Write
+                && view.is_buffer()
+                && let Some((at, len)) = ahead_range(&view)
+            {
+                crate::bufahead::written(at, len);
+            }
             let sampler_slot = self.sampler_made.get(index as usize);
             if let Some(slot) = sampler_slot {
                 slot.store(0, std::sync::atomic::Ordering::Relaxed);
@@ -3174,6 +3180,20 @@ fn buffer_extent_with_read_end(view: &View, read_end: Option<u64>) -> Option<(u6
             Some((base, crate::shadow::view_extent(base, width, read_end)))
         }
         _ => None,
+    }
+}
+
+/// The buffer whose copy a draw with `view` will ask for (`crate::bufahead`).
+fn ahead_range(view: &View) -> Option<(u64, u64)> {
+    match view {
+        // Constants are cut from memory that has its copy, thousands a frame.
+        View::Constant(..) => None,
+        View::Shader(r, Some(_)) | View::Unordered(r, _, Some(_))
+            if crate::resource::host_resource(*r as crate::object::This).is_some() =>
+        {
+            None
+        }
+        _ => buffer_extent(view),
     }
 }
 

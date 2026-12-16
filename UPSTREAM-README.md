@@ -228,6 +228,10 @@ Optional environment variables for troubleshooting are listed below. Restart the
 | `LARP_LAZY_PIPELINES=1` | Skip replay of the full pipeline list. Compute, bake, cull and previously used graphics pipelines still load at startup. Leave Lazy Pipeline Compilation off for the smoothest first visit to a scene. |
 | `LARP_DRAWN_CAP=6000` | Beddie: most previously drawn graphics pipelines to keep in memory, last used first. The default is 6000 with less than 24 GB of RAM or an 11 GB card, else no limit. `0` removes the limit. |
 | `LARP_EVEN_PACING=0` | Beddie: start the next frame at once after a late one, as VODKA does. |
+| `LARP_BUFFER_AHEAD=0` | Beddie: make a buffer's copy at the draw that needs it, not ahead. |
+| `LARP_CARD_HEAP_AHEAD=0` | Beddie: make the card's buffer heaps only at need. |
+| `LARP_CARD_RESERVE=0` | Beddie: do not reserve the game's VRAM share with Windows. |
+| `LARP_MATCH_REFRESH=1` | Beddie: run the screen at a refresh rate the FPS divides evenly until the game ends. |
 | `LARP_SMOOTH_PACING=0` | Beddie: do not spread frames evenly while the cap is out of reach. |
 | `LARP_UI_HALF=0` | Beddie: keep the 4K interface targets at 4K on small cards with a 1080p output. |
 | `LARP_DSTORAGE_LOW_IO_PRIO=0` | Beddie: streamed reads keep the normal disk priority. |

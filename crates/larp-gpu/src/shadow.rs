@@ -4962,6 +4962,16 @@ pub(crate) fn try_found(address: u64, len: u64) -> Result<Option<Found>, UploadU
     Ok(lookup(address, len, end)?.map(Found::Shared))
 }
 
+/// Beddie (`crate::bufahead`): the bytes of the registered title buffer that
+/// holds `[address, end)` while it has no host copy; `None` where it has one,
+/// and where no buffer is registered (a copy there is a window of 4 MiB over
+/// memory that may be gone: left to the draw).
+pub(crate) fn without_copy(address: u64, end: u64) -> Option<u64> {
+    let map = buffers();
+    let (key, entry, _) = holding_entry(&map, address, end)?;
+    entry.shadow.is_none().then(|| entry.end - key.0)
+}
+
 /// The first 64 KiB of the address space: never mapped on Windows (nor
 /// under Wine), and no title memory on the console.
 ///

@@ -109,55 +109,70 @@ fn paced_start(previous: Option<Instant>, interval: Duration, now: Instant) -> I
     if now.saturating_duration_since(target) < Duration::from_millis(2) { target } else { now }
 }
 
-/// Beddie: while the PC cannot hold the cap, frames are kept near the slower
-/// ones instead of each as fast as it comes out: 34, 45, 34, 45 ms looks worse
-/// than a steady 42. It comes on by itself once over a third of the recent
-/// frames are late and goes off once the cap is held again. It never waits
-/// past one and a half times the cap's interval.
-/// After `PacingMode::Smooth` of larp-more-better v0.5.3 (GPL-3.0-or-later),
-/// which is off there and always on once chosen.
+/// Beddie: while the PC cannot hold the cap, a frame that comes out quicker
+/// than the usual one waits for it, so 34, 45, 34, 45 ms no longer alternate.
+/// It comes on by itself once over a third of the recent frames are late, and
+/// goes off once the cap is held again.
+///
+/// A frame is held to [`Smooth::TO`] of the median of the game's own last
+/// frames, never to more. Other waits answer ours (frame generation paces its
+/// pictures by the last frame, Reflex sleeps by it), so a hold above the median
+/// would come back as a longer frame and climb. larp-dilih found its game held
+/// at 20 fps that way. Below the median each echo is shorter than the last.
+///
+/// The idea is `PacingMode::Smooth` of larp-more-better v0.5.3, the median and
+/// the bound follow `framecap.rs` of RicerBoy/DropItLikeItsHot 1.4.2 (both
+/// GPL-3.0-or-later).
 struct Smooth {
     /// The share of late frames, over some two seconds.
     late: f64,
     on: bool,
-    /// The interval held while on, in microseconds.
-    held: f64,
+    /// The game's own time of its last frames, in microseconds, as a ring.
+    recent: [u32; Smooth::FRAMES],
+    next: usize,
+    seen: usize,
 }
 
 static SMOOTH: Mutex<Smooth> = Mutex::new(Smooth::new());
 
 impl Smooth {
+    const FRAMES: usize = 31;
+    const TO: f64 = 0.97;
+
     const fn new() -> Self {
-        Smooth { late: 0.0, on: false, held: 0.0 }
+        Smooth { late: 0.0, on: false, recent: [0; Smooth::FRAMES], next: 0, seen: 0 }
+    }
+
+    fn median(&self) -> Option<f64> {
+        if self.seen < 8 {
+            return None;
+        }
+        let mut sorted = self.recent;
+        let sorted = &mut sorted[..self.seen];
+        sorted.sort_unstable();
+        Some(f64::from(sorted[sorted.len() / 2]))
     }
 
     /// The interval for the next frame, `work` after the last one began. The
     /// second value says that smoothing just went on or off.
     fn step(&mut self, work: Duration, interval: Duration) -> (Duration, bool) {
-        let cap = interval.as_micros() as f64;
-        let work = work.as_micros() as f64;
         // A load or a pause says nothing of the pace.
-        if work > 250_000.0 {
+        if work > Duration::from_millis(250) {
             return (interval, false);
         }
-        let late = work > cap + 1_000.0;
+        let median = self.median();
+        self.recent[self.next] = work.as_micros() as u32;
+        self.next = (self.next + 1) % Self::FRAMES;
+        self.seen = (self.seen + 1).min(Self::FRAMES);
+        let late = work > interval + Duration::from_millis(1);
         self.late += (f64::from(u8::from(late)) - self.late) / 60.0;
         let was = self.on;
         self.on = if was { self.late > 0.1 } else { self.late > 0.35 };
-        if !self.on {
-            self.held = cap;
-            return (interval, was);
-        }
-        let most = cap * 1.5;
-        self.held = self.held.clamp(cap, most);
-        let aim = work.clamp(cap, most);
-        // Up at once for slower frames, down slowly for faster ones.
-        self.held += if aim > self.held {
-            ((aim - self.held) * 0.25).min(2_000.0)
-        } else {
-            -((self.held - aim) * 0.08).min(500.0)
+        let held = match median {
+            Some(median) if self.on => interval.max(Duration::from_micros((median * Self::TO) as u64)),
+            _ => interval,
         };
-        (Duration::from_micros(self.held as u64), !was)
+        (held, was != self.on)
     }
 }
 
@@ -172,8 +187,7 @@ fn held_interval(began: Option<Instant>, interval: Duration, now: Instant) -> Du
     let Some(began) = began.filter(|_| smooth_pacing()) else { return interval };
     let (held, changed) = SMOOTH.lock().unwrap_or_else(|e| e.into_inner()).step(now.saturating_duration_since(began), interval);
     if changed {
-        let on = held > interval;
-        tracing::info!(on, "frame pacing: frames held near the slower ones while the cap is out of reach (LARP_SMOOTH_PACING)");
+        tracing::info!(held_us = held.as_micros() as u64, "frame pacing: quick frames wait for the usual one while the cap is out of reach; changed (LARP_SMOOTH_PACING)");
     }
     held
 }
@@ -181,6 +195,11 @@ fn held_interval(began: Option<Instant>, interval: Duration, now: Instant) -> Du
 /// Remember the effective setting at boot without starting the title's clock.
 pub fn configure_fps(fps: Option<u32>) {
     clock().configured_fps = fps;
+}
+
+/// The cap asked for, the title's own 30 where none is; 0: uncapped.
+pub(crate) fn asked_fps() -> u32 {
+    clock().configured_fps.unwrap_or(30)
 }
 
 /// Apply a live F10 cap immediately, including the title's commit window.
@@ -458,29 +477,47 @@ mod tests {
         let mut s = Smooth::new();
         // Held, with a late frame now and then: never on.
         for n in 0..600 {
-            let (held, changed) = s.step(if n % 10 == 0 { ms(40) } else { ms(28) }, cap);
-            assert_eq!((held, changed), (cap, false), "frame {n}");
+            assert_eq!(s.step(if n % 10 == 0 { ms(40) } else { ms(28) }, cap), (cap, false), "frame {n}");
         }
-        // Out of reach: on, and the pace settles near the slower frames.
+        // Out of reach: on, and held just under the usual frame.
         let mut held = cap;
         for n in 0..300 {
-            held = s.step(if n % 2 == 0 { ms(34) } else { ms(45) }, cap).0;
+            held = s.step([ms(36), ms(40), ms(45)][n % 3], cap).0;
         }
-        assert!(s.on && held > ms(40) && held <= ms(45), "{held:?}");
-        // Never past one and a half intervals, and a load changes nothing.
-        for _ in 0..300 {
-            held = s.step(ms(90), cap).0;
-        }
-        assert!(held <= cap * 3 / 2);
-        let before = (s.late, s.held);
+        assert!(s.on);
+        assert_eq!(held, Duration::from_micros(38_800));
+        // A load changes nothing.
+        let before = (s.late, s.seen, s.next);
         assert_eq!(s.step(ms(900), cap), (cap, false));
-        assert_eq!((s.late, s.held), before);
+        assert_eq!((s.late, s.seen, s.next), before);
         // The cap is held again: off.
         for _ in 0..300 {
             held = s.step(ms(25), cap).0;
         }
         assert!(!s.on);
         assert_eq!(held, cap);
+    }
+
+    /// Frame generation and Reflex answer a hold with a wait of their own, which
+    /// looks like the game's time. The pace must come back down all the same.
+    #[test]
+    fn a_hold_that_comes_back_as_frame_time_never_climbs() {
+        let cap = Duration::from_micros(33_333);
+        let own = Duration::from_millis(36);
+        let mut s = Smooth::new();
+        let mut held = cap;
+        // A heavy scene, then the game would take 36 ms but each frame lasts
+        // at least as long as the last one was held.
+        for _ in 0..120 {
+            held = s.step(Duration::from_millis(60), cap).0;
+        }
+        assert!(held > Duration::from_millis(55));
+        for _ in 0..900 {
+            let next = s.step(own.max(held), cap).0;
+            assert!(next <= held.max(own), "{next:?} after {held:?}");
+            held = next;
+        }
+        assert!(held <= own, "{held:?}");
     }
 
     #[test]

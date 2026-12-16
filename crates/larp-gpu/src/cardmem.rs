@@ -49,6 +49,7 @@ use std::time::{Duration, Instant};
 use crate::hostmem::Pool;
 
 pub(crate) mod placeline;
+mod share;
 
 /// What may be done with a pool's memory when the use nears the target
 /// (module comment), in the order it is done.
@@ -193,6 +194,9 @@ fn refresh_look(l: &mut Look) {
         return;
     }
     l.figures = fresh_figures();
+    if let Some(f) = l.figures {
+        share::looked(f.system, f.target());
+    }
     l.heaps = crate::texheap::bytes().map_or(0, |[heaps, _]| heaps);
     l.placed = 0;
     (l.frame, l.at) = (frame, Some(Instant::now()));

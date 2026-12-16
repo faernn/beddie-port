@@ -90,6 +90,8 @@ pub enum Target {
     PanelScale,
     /// Live override of the launcher rain fix. Default follows LARP_RAIN_FIX.
     RainFix,
+    /// Beddie: the screen's refresh fitted to the pictures shown (`larp_gpu::refresh`).
+    MatchRefresh,
 }
 
 impl Target {
@@ -117,7 +119,7 @@ impl Target {
             Target::ScreenEffect(ScreenEffect::RayDetail) => Some("full"),
             Target::ScreenEffect(_) => Some("on"),
             Target::DisplayMode => Some("borderless"),
-            Target::Hdr => Some("off"),
+            Target::Hdr | Target::MatchRefresh => Some("off"),
             Target::RainFix => Some("launcher"),
             Target::DrawScale | Target::CrowdDensity | Target::TrafficDensity | Target::PanelScale => Some("100%"),
         }
@@ -149,7 +151,8 @@ impl Target {
             | Target::CrowdDensity
             | Target::TrafficDensity
             | Target::PanelScale
-            | Target::RainFix => false,
+            | Target::RainFix
+            | Target::MatchRefresh => false,
         }
     }
 }
@@ -449,6 +452,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: &[c("off", 0.0), c("on", 1.0)],
         when: When::Start("the title queries HDR capability once at startup"),
         env: Some("LARP_HDR"),
+    },
+    Setting {
+        key: "match_refresh",
+        page: Page::Picture,
+        label: "Match screen refresh",
+        about: "For screens without G-SYNC or FreeSync: while you play, the screen runs at a refresh rate the FPS divides evenly, for smoother motion.",
+        target: Target::MatchRefresh,
+        choices: SWITCH,
+        when: When::Start("the screen is set before the first picture"),
+        env: Some("LARP_MATCH_REFRESH"),
     },
     Setting {
         key: "frame_rate",

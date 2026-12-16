@@ -99,11 +99,6 @@ fn allocator_flags() -> u32 {
 // below 10 GiB while streaming (#871), even with ample room at startup.
 const BLOCK: u64 = 64 << 20;
 const BLOCK_COMPACT: u64 = 32 << 20;
-/// Beddie: on a 6 GB card (a budget of some 5.1 GiB) the empty ends of the
-/// blocks weigh more than the making of them. YashasVM/victory-4050
-/// (GPL-3.0) uses this size on an RTX 4050 Laptop.
-const BLOCK_SIX: u64 = 16 << 20;
-const SIX_BUDGET: u64 = 6656 << 20;
 const BLOCK_STREAMING: u64 = 128 << 20;
 
 fn select_block_size(override_mb: Option<&str>, figures: Option<crate::cardmem::Figures>) -> u64 {
@@ -114,7 +109,6 @@ fn select_block_size(override_mb: Option<&str>, figures: Option<crate::cardmem::
         return mb << 20;
     }
     match figures {
-        Some(f) if f.budget != 0 && f.budget < SIX_BUDGET => BLOCK_SIX,
         Some(f) if f.budget < 10 << 30 || f.target().saturating_sub(f.used) < 4 << 30 => {
             BLOCK_COMPACT
         }
@@ -504,9 +498,6 @@ mod tests {
         let card = |budget, used| Some(crate::cardmem::Figures { budget, used, system: 16 * GIB });
         assert_eq!(select_block_size(None, None), BLOCK);
         assert_eq!(select_block_size(None, card(7 * GIB, GIB)), BLOCK_COMPACT);
-        assert_eq!(select_block_size(None, card(5152 << 20, 0)), BLOCK_SIX);
-        assert_eq!(select_block_size(None, card(SIX_BUDGET, 0)), BLOCK_COMPACT);
-        assert_eq!(select_block_size(None, card(0, 0)), BLOCK_COMPACT);
         assert_eq!(select_block_size(None, card(10 * GIB - 1, 0)), BLOCK_COMPACT);
         assert_eq!(select_block_size(None, card(10 * GIB, 0)), BLOCK);
         assert_eq!(select_block_size(None, card(12 * GIB, 0)), BLOCK);
@@ -542,7 +533,7 @@ mod tests {
         assert_eq!(select_block_size(Some("256"), small), 256 << 20);
         assert_eq!(select_block_size(Some("128"), None), BLOCK_STREAMING);
         assert_eq!(select_block_size(Some("auto"), None), BLOCK);
-        assert_eq!(select_block_size(Some("7"), small), BLOCK_SIX);
+        assert_eq!(select_block_size(Some("7"), small), BLOCK_COMPACT);
         assert_eq!(select_block_size(Some("257"), roomy), BLOCK_STREAMING);
     }
 }

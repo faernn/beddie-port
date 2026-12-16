@@ -517,6 +517,8 @@ export default {
   "Clearest picture. Asks the most of your card.": "En net görüntü. Ekran kartını en çok zorlar.",
   "Not now": "Şimdi değil",
   "Undo Beddie's change": "Beddie'nin değişikliğini geri al",
+  "Match screen refresh": "Ekran yenilemesini FPS’e uydur",
+  "Not needed with G-SYNC or FreeSync. Sets the screen to a refresh rate that the FPS divides evenly while you play, such as 60 or 120 Hz instead of 144. It goes back when the game closes.": "G-SYNC veya FreeSync varsa gerek yok. Oynarken ekranı FPS’in tam böldüğü bir yenileme hızına alır, örneğin 144 yerine 60 veya 120 Hz. Oyun kapanınca eski hâline döner.",
   "Ray tracing detail": "Işın izleme ayrıntısı",
   "Light": "Hafif",
   "Light shortens the rays and skips reflections on rough surfaces. More FPS, slightly simpler lighting.": "Hafif seçeneği ışınları kısaltır ve pürüzlü yüzeylerdeki yansımaları atlar. FPS artar, ışıklandırma biraz sadeleşir.",

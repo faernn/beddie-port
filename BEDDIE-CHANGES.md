@@ -11,8 +11,13 @@ Taban: VODKA 0.7.5 (`926b76c`). Değişiklik tarihi: 16 Aralık 2026.
 - Motor: silah çekince gelen görünüm yığınını yardımcı iş parçacıkları hazırlar (`heappass.rs`, `LARP_HEAP_PASS_HELPERS=0`, vodka-rdna 1.4.1-pre.4).
 - Motor: kareyi kaydeden iş parçacıkları, iş havuzlarının önceliğine çıkar (`LARP_RECORD_PRIORITY=0` kapatır). Kod VODKA'da kapalı duruyordu, larp-dilih ölçümlerine dayanarak açıldı.
 - Motor: NVIDIA shader önbelleği oyun içinde yalnızca RAM 2 GB'ın altına inince kırpılır (`drivercache.rs`, `LARP_DRIVER_CACHE_QUIET=0` VODKA gibi davranır). VODKA 0.7.2 bunu oyun içinde her yeni derlemeden sonra yapıyor.
-- Motor: 6 GB kartlarda doku blokları 32 yerine 16 MB (`texheap.rs`, `LARP_TEX_BLOCK_MB`, victory-4050).
-- Motor: kart FPS sınırına yetişemeyince kareleri eşit aralığa yayar, yetişince bırakır (`frame.rs` `Smooth`, `LARP_SMOOTH_PACING=0`, larp-more-better 0.5.3 fikri, kendiliğinden açılması bizden).
+- Motor: 6 GB kartlarda 16 MB doku bloğu denemesi geri alındı, VODKA'nın 32 MB'ı kaldı. LNX-victory küçük blokları ölçtü ve daha kötü buldu (%1 low 23'ten 13'e, en uzun kare 54'ten 143 ms'ye).
+- Motor: kart FPS sınırına yetişemeyince çabuk biten kareleri son 31 karenin ortancasının %97'sine kadar bekletir, yetişince bırakır (`frame.rs` `Smooth`, `LARP_SMOOTH_PACING=0`, larp-more-better 0.5.3 fikri, kendiliğinden açılması bizden). İlk hâli bekletmeyi kendi kendine büyütüp FPS'i 20'ye kilitleyebilirdi (larp-dilih bunu yaşadı), yeniden yazıldı. Benzetimde 4 ms'yi aşan sıçramalar %46'dan %30'a iniyor, ortalama FPS yaklaşık %2 düşüyor.
+- Motor: VRAM payı Windows'ta ayırtılır (`cardmem/share.rs`, `LARP_CARD_RESERVE=0`, funk-larp üzerinden LarpCity Neo). Orada ayırtmadan bütçe her oturumda 350-800 MB düşüyordu.
+- Motor: tampon kopyaları çizimden önce hazırlanır (`bufahead.rs`, `LARP_BUFFER_AHEAD=0`, larp-dilih). Orada 50 ms'yi aşan kareler dakikada 13,8'den 6,0'a indi. Bizde yalnızca kayıtlı ve kopyası olmayan tamponlar için çalışır, kart hedefe yaklaşınca ya da RAM azalınca durur, 10 GB altında bekleyen kopyalar 32 MB'ı geçmez.
+- Motor: kartın 64/128 MB'lık tampon blokları yer varken arka planda hazırlanır (`heaps.rs`, `LARP_CARD_HEAP_AHEAD=0`, larp-dilih). Orada uzun kareler dakikada 2,3'ten 1,1'e indi. VRAM dolmaya yakınken çalışmaz.
+- Motor: ışın izleme sayaçları kartın belleğinde, tanılama derlemesi dışında (`rt.rs`, larp-x3d). Kazancı küçük.
+- Yeni ayar `match_refresh` (`refresh.rs`, `LARP_MATCH_REFRESH=1`, AMER fikri), kendiliğinden kapalı. G-SYNC/FreeSync olmayan ekranı oyun boyunca FPS'in tam böldüğü yenilemeye alır (60 FPS için 144 yerine 120 ya da 60 Hz). Geçici bir değişikliktir, Windows oyun kapanınca geri alır.
 - Motor: 4K arayüz hedefleri 10 GB altı kartta ve 1080p'ye kadar çıkışta yarım boy (`uihalf.rs`, `LARP_UI_HALF=0`, AMER). Kazanç hesapla yaklaşık 100 MB. Çıkış boyutu başlatıcıdan verilmişse çalışır.
 - Motor: yayın okumaları düşük disk önceliğinde (`dstorage.rs`, `LARP_DSTORAGE_LOW_IO_PRIO=0`, larp-more-better 0.5.3).
 - Motor: ışık işinin dörde bölünmesi kapalı (`subrender.rs`, `LARP_LIGHTING_SPLIT_4WAY=1` açar). larp-more-better 0.5.3 gölgeler kaybolduğu için kapattı, orada kazancı karede 0,86 ms idi. Bizde hata görülüp görülmediği bilinmiyor.
@@ -28,10 +33,13 @@ Taban: VODKA 0.7.5 (`926b76c`). Değişiklik tarihi: 16 Aralık 2026.
 
 ## İlk sürümden önce
 
-- [ ] Windows'ta derle ve dene. `larp-gpu` ve launcher `x86_64-pc-windows-msvc` için tip denetiminden geçti. `apps/larp`, C++ ve shader parçaları derlenmedi, oyunda denenmedi.
+- [ ] Windows'ta derle ve dene. Bütün Rust kodu ve launcher `x86_64-pc-windows-msvc` için tip denetiminden geçti. C++ ve shader parçaları derlenmedi, oyunda denenmedi.
 - [ ] Depo adresi belli olunca değiştir: `launcher/src-tauri/src/updater.rs` (`REPO`, `Source`), `main.rs` (`releases`, `fluxer`, `kofi` bağlantıları), `diagnostics.rs` (hata bildirme adresi). Şu an hepsi VODKA'ya gider.
 - [ ] Yukarıdaki her motor değişikliğini kendi anahtarıyla tek tek aç kapa, `hitch:` satırlarını say.
 - [ ] `ownqueue.rs` gerçek bir AMD kartta denenmedi: siyah ekran, pencere boyutu değişimi, F10'dan FSR açma kapama.
+- [ ] `bufahead.rs`: yanlış ya da titreyen model var mı bak, `LARP_BUFFER_AHEAD=0` ile karşılaştır.
+- [ ] `share.rs`: günlükte `card memory: reserved` satırını ve bütçenin düşüp düşmediğini kontrol et.
+- [ ] `refresh.rs`: Alt+Tab, HDR ve ikinci ekranla dene, oyun çökünce yenilemenin geri döndüğünü gör.
 - [ ] `uihalf.rs`: menü, harita, telefon ve HUD'da kayma ya da kesilme var mı bak.
 - [ ] Bellek önceliğini `LARP_RESIDENCY_PRIORITY=0` ile karşılaştır, özellikle VRAM dolu 6 GB kartta.
 - [ ] 0.7.4'ün iş zamanlamasını ölç. (larp-more-better aynı zamanlamanın bir benzerini kullanıp takılmıyor, yani tek suçlu olmayabilir.) @h4nkick'in RTX 4070 testinde Series S trafikte 1% low 0.7.3'te 26-41, 0.7.5'te 15-36. 0.7.5 motorda neredeyse hiçbir şey değiştirmedi, yani fark 0.7.4'ten gelmeli. Karşılaştır: `LARP_SUBRENDER_LPT=0`, `LARP_LIGHTING_SPLIT=0`, `LARP_LIGHTING_BOOST=0`, `LARP_P11_SPLIT=0`, `LARP_RT_PHASE_BOOST=0`.

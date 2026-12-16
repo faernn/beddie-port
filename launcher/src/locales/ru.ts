@@ -553,6 +553,8 @@ export default {
   "Clearest picture. Asks the most of your card.": "Самая чёткая картинка. Сильнее всего нагружает видеокарту.",
   "Not now": "Не сейчас",
   "Undo Beddie's change": "Отменить изменение Beddie",
+  "Match screen refresh": "Подстроить частоту экрана",
+  "Not needed with G-SYNC or FreeSync. Sets the screen to a refresh rate that the FPS divides evenly while you play, such as 60 or 120 Hz instead of 144. It goes back when the game closes.": "Не нужно с G-SYNC или FreeSync. Во время игры включает частоту экрана, которая делится на FPS, например 60 или 120 Гц вместо 144. После выхода из игры всё возвращается.",
   "Ray tracing detail": "Детализация трассировки лучей",
   "Light": "Облегчённая",
   "Light shortens the rays and skips reflections on rough surfaces. More FPS, slightly simpler lighting.": "«Облегчённая» укорачивает лучи и пропускает отражения на шероховатых поверхностях. Больше FPS, чуть более простое освещение.",

@@ -16478,6 +16478,9 @@ impl Host {
             Some(hwnd) => hwnd,
             None => window(width, height)?,
         };
+        if startup_borderless(DISPLAY_ASKED.load(Ordering::Acquire), std::env::var("LARP_DISPLAY_MODE").ok().as_deref()) {
+            crate::refresh::fit(hwnd);
+        }
         self.log_video_memory("right before the swap chain is made");
         // SAFETY: plain object creation for our window.
         unsafe {
@@ -16964,6 +16967,13 @@ impl Host {
             [m.Budget, m.CurrentUsage, m.AvailableForReservation, m.CurrentReservation]
         };
         Some([all(&own), all(&shared)])
+    }
+
+    /// Asks the system to keep `bytes` of the card's own memory for this
+    /// process (`crate::cardmem` `share`). `None`: no adapter.
+    pub(crate) fn reserve_video_memory(&self, bytes: u64) -> Option<windows::core::Result<()>> {
+        // SAFETY: a plain call on a live adapter, which is free-threaded.
+        Some(unsafe { self.adapter.as_ref()?.SetVideoMemoryReservation(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, bytes) })
     }
 
     /// Logs [`Self::video_memory_groups`], with `when` it is said.

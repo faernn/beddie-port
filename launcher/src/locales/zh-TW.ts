@@ -548,6 +548,8 @@ export default {
   "Clearest picture. Asks the most of your card.": "畫面最清晰。對顯示卡要求最高。",
   "Not now": "暫不",
   "Undo Beddie's change": "復原 Beddie 的變更",
+  "Match screen refresh": "配合螢幕更新率",
+  "Not needed with G-SYNC or FreeSync. Sets the screen to a refresh rate that the FPS divides evenly while you play, such as 60 or 120 Hz instead of 144. It goes back when the game closes.": "使用 G-SYNC 或 FreeSync 時不需開啟。遊戲時將螢幕設為可被影格率整除的更新率，例如以 60 或 120 Hz 取代 144 Hz，關閉遊戲後恢復。",
   "Ray tracing detail": "光線追蹤細節",
   "Light": "輕量",
   "Light shortens the rays and skips reflections on rough surfaces. More FPS, slightly simpler lighting.": "「輕量」會縮短光線並省去粗糙表面的反射。影格率更高，光照略微簡化。",

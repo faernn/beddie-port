@@ -545,6 +545,8 @@ export default {
   "Clearest picture. Asks the most of your card.": "Das klarste Bild. Fordert die Grafikkarte am stärksten.",
   "Not now": "Nicht jetzt",
   "Undo Beddie's change": "Änderung von Beddie rückgängig machen",
+  "Match screen refresh": "Bildwiederholrate anpassen",
+  "Not needed with G-SYNC or FreeSync. Sets the screen to a refresh rate that the FPS divides evenly while you play, such as 60 or 120 Hz instead of 144. It goes back when the game closes.": "Mit G-SYNC oder FreeSync nicht nötig. Stellt den Bildschirm beim Spielen auf eine Rate, die sich durch die FPS teilen lässt, etwa 60 oder 120 statt 144 Hz. Beim Schließen wird sie zurückgesetzt.",
   "Ray tracing detail": "Raytracing-Detail",
   "Light": "Leicht",
   "Light shortens the rays and skips reflections on rough surfaces. More FPS, slightly simpler lighting.": "„Leicht“ verkürzt die Strahlen und lässt Spiegelungen auf rauen Flächen weg. Mehr FPS, etwas einfachere Beleuchtung.",

@@ -475,6 +475,7 @@ export const graphicsTabFields: string[] = [
   'ultrawide',
   'allowTearing',
   'vsync',
+  'match_refresh',
   'frame_rate',
   'gamma',
   'perfOverlay',
@@ -570,6 +571,7 @@ export const friendlyDescriptions: Record<string, string> = {
   aim_vignette: 'Darkens corners when aiming or driving fast.',
   dark_edges: 'Turn back on if you see blocky edges.',
   heat_haze: 'Adds a shimmer above hot surfaces.',
+  match_refresh: 'Not needed with G-SYNC or FreeSync. Sets the screen to a refresh rate that the FPS divides evenly while you play, such as 60 or 120 Hz instead of 144. It goes back when the game closes.',
   ray_detail: 'Light shortens the rays and skips reflections on rough surfaces. More FPS, slightly simpler lighting.',
   draw_scale: 'Lower this to show fewer distant objects and improve FPS.',
   crowd_density: 'Fewer pedestrians can improve FPS in busy areas.',
@@ -595,6 +597,7 @@ export interface SegmentedOption {
 // Keep their distinct write values. Other off/on definitions also expose Auto.
 export const titleSwitchOff: Partial<Record<string, string>> = {
   hdr: 'default',
+  match_refresh: 'default',
   first_person: 'off',
   ray_reconstruction: 'off',
   neural_rendering: 'off',
