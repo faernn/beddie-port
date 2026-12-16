@@ -929,7 +929,12 @@ fn sweep() {
     }
     crate::pipeline::save_lists_soon();
     crate::drivercache::start();
+    let past = crate::cardmem::figures().is_some_and(|f| f.used > f.target());
+    crate::sparse::pressed(past);
+    crate::rt::say_memory(past);
+    crate::memory::trim_idle();
     crate::shadow::let_go_idle();
+    crate::allocators::trim_idle();
     crate::heaps::trim_idle_card_spare();
     let finished = finished();
     crate::shadow::trim_uploads(finished, now);

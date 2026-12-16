@@ -1,7 +1,8 @@
+import { consoleSettings, valuesAfter, valuesBefore } from './console-look'
 import { advancedEngineFields, graphicsTabFields, postfxFields, upscalingTabFields, worldFields } from './controls'
 import { t } from './i18n'
 import { flushSettingWrites, refreshSettings, saveConfig } from './persistence'
-import { type LookId, outputFor, type Pc, planLooks, recommendedLook } from './pc-looks'
+import { type LookId, outputFor, type Pc, planConsole, planLooks, recommendedLook } from './pc-looks'
 import type { Tuning } from './play-advice'
 import { formatChoiceLabel, isNvidiaGpu, settingValue } from './render'
 import { state } from './state'
@@ -56,13 +57,14 @@ function saveTuning(id: LookId, tuning: Tuning | undefined): void {
   try { localStorage.setItem(tuningKey, JSON.stringify({ card: tuningCard(), looks })) } catch { /* the settings still apply */ }
 }
 
-const lookLabels: Record<LookId, string> = { smooth: 'Smooth', balanced: 'Balanced', sharp: 'Sharp' }
+const lookLabels: Record<LookId, string> = { smooth: 'Smooth', balanced: 'Balanced', sharp: 'Sharp', console: 'Console' }
 
 function graphicsPresets() {
   const { pc, output } = thisPc()
   const recommended = recommendedLook(pc)
   const learned = tunings()
-  return planLooks(pc).map(plan => {
+  const strongest = planConsole(pc)
+  return [...planLooks(pc), ...(strongest ? [strongest] : [])].map(plan => {
     const look = { ...plan, ...learned[plan.id] }
     const settings: Values = {
       upscaler: look.provider, upscaler_mode: look.mode, frame_generator: look.provider, frame_generation: look.frameGeneration,
@@ -70,7 +72,8 @@ function graphicsPresets() {
       texture_detail: look.texture, draw_scale: look.draw, crowd_density: look.population, traffic_density: look.population, ray_detail: look.rays,
       motion_blur: look.blur, depth_of_field: look.blur,
     }
-    if (pc.nvidia) settings.reflex = 'on'
+    if (pc.nvidia) settings.reflex = look.id === 'console' ? 'boost' : 'on'
+    if (look.id === 'console') Object.assign(settings, consoleSettings)
     const overrides = presetOverrides()
     const excluded = overrides.map(([key, value]) =>
       t('{0}: {1}', t(state.definitions.get(key)?.label ?? key), formatChoiceLabel(value)))
@@ -88,6 +91,7 @@ function graphicsPresets() {
       t('Textures {0}', formatChoiceLabel(look.texture)),
       t('Draw distance {0}', look.draw), t('Crowds and traffic {0}', look.population),
       t('Motion blur and depth of field {0}', formatChoiceLabel(look.blur)),
+      ...(look.id === 'console' ? [t('Community settings by {0}', '@h4nkick')] : []),
       ...(excluded.length ? [t('Unchanged by preset · {0}', excluded.join(', '))] : []),
     ].join(' · ')
     const tags = [
@@ -130,10 +134,36 @@ function applyPreset({ launch, settings }: GraphicsPreset, label?: string): void
   void flushSettingWrites(label)
 }
 
+// The console look alone changes the engine's untested settings. The values it
+// replaces are kept, and go back when another look is picked.
+const beforeConsoleKey = 'beddie.beforeConsole'
+let beforeConsole: Values | undefined
+
+function keptBefore(): Values | undefined {
+  if (beforeConsole) return beforeConsole
+  try { return JSON.parse(localStorage.getItem(beforeConsoleKey) ?? 'null') ?? undefined } catch { return undefined }
+}
+
+function enterConsole(preset: GraphicsPreset): GraphicsPreset {
+  if (!keptBefore()) {
+    beforeConsole = valuesBefore(settingValue)
+    try { localStorage.setItem(beforeConsoleKey, JSON.stringify(beforeConsole)) } catch { /* session only */ }
+  }
+  return preset
+}
+
+function leaveConsole(preset: GraphicsPreset): GraphicsPreset {
+  const before = keptBefore()
+  if (!before) return preset
+  beforeConsole = undefined
+  try { localStorage.removeItem(beforeConsoleKey) } catch { /* session only */ }
+  return { ...preset, settings: { ...valuesAfter(before, settingValue), ...preset.settings } }
+}
+
 function applyGraphicsPreset(id: string): void {
   const preset = graphicsPresets().find(item => item.id === id)
   if (!preset || state.hardwarePending) return
-  applyPreset(preset, preset.label)
+  applyPreset(id === 'console' ? enterConsole(preset) : leaveConsole(preset), preset.label)
   snapshot = graphicsSnapshot()
   try { localStorage.setItem(snapshotKey, snapshot) } catch { /* session only */ }
   views.refreshSettingsViewPreservingFocus()

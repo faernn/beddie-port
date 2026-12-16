@@ -78,6 +78,37 @@ const TILE: u64 = D3D12_TILED_RESOURCE_TILE_SIZE_IN_BYTES as u64;
 /// How long a mapped chunk stands with no user before it is unmapped, in microseconds.
 const IDLE_US: u64 = 2_000_000;
 
+/// Beddie: the same while the card is past its target, where what nothing uses
+/// any more is memory Windows pages something else out for. On an RTX 5060 the
+/// ray tracing pool went from 312 to 680 MB between VODKA 0.7.0 and 0.7.5 with
+/// the card over its budget throughout (skuza-oss/vodka #3157).
+/// `LARP_SPARSE_HURRY=0` keeps the two seconds.
+const IDLE_PRESSED_US: u64 = 500_000;
+
+/// The one that holds now ([`pressed`]).
+static IDLE_NOW: AtomicU64 = AtomicU64::new(IDLE_US);
+
+/// Once a second: whether the card is past its target.
+pub(crate) fn pressed(over: bool) {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let on = *ON.get_or_init(|| !std::env::var("LARP_SPARSE_HURRY").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false")));
+    let idle = if over && on { IDLE_PRESSED_US } else { IDLE_US };
+    if IDLE_NOW.swap(idle, Ordering::Relaxed) != idle {
+        let r = registry();
+        NEXT_IDLE_US.store(next_idle(&r.idle, idle), Ordering::Release);
+    }
+}
+
+/// When the oldest chunk idle may be unmapped (`u64::MAX`: none is idle).
+fn next_idle(idle: &VecDeque<(u64, u64, u32)>, after: u64) -> u64 {
+    idle.front().map_or(u64::MAX, |&(at, _, _)| at.saturating_add(after))
+}
+
+/// The bytes mapped now: the positions' pool and the title's structure memory.
+pub(crate) fn rt_held() -> [u64; 2] {
+    [Class::Positions, Class::Structures].map(|c| HELD[c as usize].load(Ordering::Relaxed))
+}
+
 /// What a buffer is for, for the counts.
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(usize)]
@@ -426,7 +457,7 @@ fn release(r: &mut Registry, id: u64, first: u32, last: u32) {
             k.idle_at = Some(now);
             idle.push_back((now, id, c));
             if let Some(&(front_at, _, _)) = idle.front() {
-                NEXT_IDLE_US.store(front_at.saturating_add(IDLE_US), Ordering::Release);
+                NEXT_IDLE_US.store(front_at.saturating_add(IDLE_NOW.load(Ordering::Relaxed)), Ordering::Release);
             }
         } else {
             entry.chunks.remove(&c);
@@ -493,8 +524,9 @@ pub(crate) fn send(host: &crate::host::Host) {
             MAPPED[e.class as usize].fetch_add(1, Ordering::Relaxed);
             MAPS[e.class as usize].fetch_add(1, Ordering::Relaxed);
         }
+        let after = IDLE_NOW.load(Ordering::Relaxed);
         while let Some(&(at, id, c)) = idle.front() {
-            if at + IDLE_US > now {
+            if at + after > now {
                 break;
             }
             idle.pop_front();
@@ -528,7 +560,7 @@ pub(crate) fn send(host: &crate::host::Host) {
         }
         URGENT.store(!to_map.is_empty() || !dead.is_empty(), Ordering::Release);
         NEXT_IDLE_US.store(
-            idle.front().map_or(u64::MAX, |&(at, _, _)| at.saturating_add(IDLE_US)),
+            next_idle(idle, after),
             Ordering::Release,
         );
     }

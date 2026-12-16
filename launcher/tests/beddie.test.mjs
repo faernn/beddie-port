@@ -5,7 +5,8 @@ import { runInNewContext } from 'node:vm'
 import { launcherScript } from './launcher-source.mjs'
 import { BRAND } from '../src/brand.ts'
 import { adviseAfterPlay, ENOUGH, goesInByItself, newPlaySession, readPlayLine } from '../src/play-advice.ts'
-import { gpuTier, outputFor, planLooks, recommendedLook } from '../src/pc-looks.ts'
+import { consoleSettings, valuesAfter, valuesBefore } from '../src/console-look.ts'
+import { gpuTier, outputFor, planConsole, planLooks, recommendedLook } from '../src/pc-looks.ts'
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 
@@ -81,6 +82,34 @@ test('every combination gives three different looks of values the engine accepts
         assert.ok(parseInt(look.draw) >= parseInt(plans[i - 1].draw) && parseInt(look.population) >= parseInt(plans[i - 1].population))
       })
     }
+})
+
+test('the console look is for RTX cards from 12 GB, of values the engine accepts', () => {
+  for (const [gpu, gb] of [['NVIDIA GeForce RTX 4050 Laptop GPU', 6], ['NVIDIA GeForce RTX 4060', 8], ['NVIDIA GeForce RTX 3080', 10],
+    ['NVIDIA GeForce GTX 1080 Ti', 11], ['AMD Radeon RX 7900 XT', 20], ['', null]]) assert.equal(planConsole(pc(gpu, gb)), null, gpu)
+  const look = planConsole(pc('NVIDIA GeForce RTX 4070', 11.99))
+  assert.deepEqual([look.console, look.fps, look.frameGeneration, look.rayReconstruction], ['series-s', '30', '2x', 'on'])
+  const strong = planConsole(pc('NVIDIA GeForce RTX 4090', 24))
+  assert.deepEqual([strong.console, strong.fps], ['series-x', '40'])
+  const engine = read('../../crates/larp-game/src/settings.rs')
+  const levels = { QUALITY: ['low', 'medium', 'high', 'ultra'], SWITCH: ['off', 'on'] }
+  for (const [key, value] of Object.entries(consoleSettings)) {
+    const [, about, kind] = engine.match(new RegExp(`untested\\("${key}", "[^"]*", "([^"]*)", 0x\\w+, Kind::\\w+, (.*?), When::`)) ?? []
+    assert.ok(kind, key)
+    assert.doesNotMatch(about, /no reader of it was found/, key)
+    assert.ok(levels[kind]?.includes(value) || kind.includes(`c("${value}"`), key)
+  }
+})
+
+test('leaving the console look puts back what it replaced, and nothing the player changed since', () => {
+  const values = { bvh_quality: 'low' }
+  const current = key => values[key] ?? 'default'
+  const before = valuesBefore(current)
+  Object.assign(values, consoleSettings, { mirror_quality: 'low' })
+  const after = valuesAfter(before, current)
+  assert.equal(after.bvh_quality, 'low')
+  assert.equal(after.water_quality, 'default')
+  assert.ok(!('mirror_quality' in after))
 })
 
 test('the output fits the screen and the memory of the card', () => {

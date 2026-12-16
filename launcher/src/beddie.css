@@ -418,6 +418,20 @@ html[dir="rtl"] {
 .look-card[data-profile="smooth"] .look-art { background-image: url(./assets/look-1.svg); }
 .look-card[data-profile="balanced"] .look-art { background-image: url(./assets/look-2.svg); }
 .look-card[data-profile="sharp"] .look-art { background-image: url(./assets/look-3.svg); }
+.look-card[data-profile="console"] .look-art { background-image: url(./assets/look-4.svg); }
+
+/* Four looks: the chosen one opens wider so that the others keep their names. */
+.look-cards.four .look-card[aria-checked="true"] {
+  flex-grow: 2;
+}
+
+.look-cards.four .look-card:not([aria-checked="true"]) .look-text {
+  padding-inline: 44px 52px;
+}
+
+.look-cards.four .look-card:not([aria-checked="true"]) strong {
+  font-size: 19px;
+}
 
 /* The pictures are dark in every palette, so their text is always light. */
 .look-text {

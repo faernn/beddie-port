@@ -360,9 +360,10 @@ fn card_ahead() -> bool {
 }
 
 /// Room for a heap nobody needs yet: the textures' reserve and three heaps
-/// under the target.
+/// under the target. A tight card's reserve is small so that textures hand
+/// space back sooner, which is no reason to make heaps nearer the target.
 fn card_room(f: crate::cardmem::Figures, heap: u64) -> bool {
-    f.budget != 0 && f.used.saturating_add(f.reserve()).saturating_add(3 * heap) <= f.target()
+    f.budget != 0 && f.used.saturating_add(f.reserve().max(256 << 20)).saturating_add(3 * heap) <= f.target()
 }
 
 fn card_short(pool: &Pool) -> bool {
@@ -1008,7 +1009,7 @@ mod tests {
     fn card_heaps_are_made_ahead_only_with_clear_room() {
         let mb = 1u64 << 20;
         let card = |budget: u64, used: u64| crate::cardmem::Figures { budget: budget * mb, system: budget * mb, used: used * mb };
-        // 6 GB: target 4,991 MB, less a reserve of 322 and three heaps of 64.
+        // 6 GB: target 4,938 MB, less 256 and three heaps of 64.
         assert!(card_room(card(5152, 4400), SMALL_CARD_HEAP));
         assert!(!card_room(card(5152, 4500), SMALL_CARD_HEAP));
         assert!(card_room(card(11_000, 9_000), HEAP));

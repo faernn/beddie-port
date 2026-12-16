@@ -3,7 +3,8 @@
 // The card tiers and the upscaler steps by tier and output are adapted from
 // `gpu_tier` and `recommendation` of ka1qux/clancy-larp 1.9.2 (GPL-3.0).
 
-export type LookId = 'smooth' | 'balanced' | 'sharp'
+/** `console` is planned apart (`console-look.ts`): only strong cards have it. */
+export type LookId = 'smooth' | 'balanced' | 'sharp' | 'console'
 export const lookIds: readonly LookId[] = ['smooth', 'balanced', 'sharp']
 
 export type Pc = {
@@ -31,7 +32,7 @@ export type LookPlan = {
   /** Shorter rays and fewer rough reflections: a lighter card gets them in the smooth look. */
   rays: 'light' | 'default'
   blur: 'off' | 'default'
-  rayReconstruction: 'off' | 'default'
+  rayReconstruction: 'off' | 'default' | 'on'
 }
 
 /** 0: built-in graphics, GTX, RX 6400/6500. 1: RTX 2060/3050/3060/4060 class. 2: RTX 3070/4060 Ti class. 3: RTX 3080/4070 and up. */
@@ -113,6 +114,20 @@ export function planLooks(pc: Pc): LookPlan[] {
       draw: large && tier >= 2 ? '125%' : '100%', population: population(six ? 75 : 100), rays: 'default', blur: 'default',
     },
   ]
+}
+
+/** The fourth look (`console-look.ts` has its settings). Null where it does not belong: under 12 GB, or no RTX card. */
+export function planConsole(pc: Pc): LookPlan | null {
+  const vram = pc.vramGb ?? 0
+  if (vram < 11 || !pc.nvidia || /GTX/i.test(pc.gpu)) return null
+  // The preset's own advice: Series S up to 12 GB.
+  const roomy = vram >= 15
+  return {
+    id: 'console', console: roomy ? 'series-x' : 'series-s', provider: 'dlss', mode: 'quality',
+    fps: roomy && gpuTier(pc.gpu) === 3 ? '40' : '30', frameGeneration: '2x',
+    texture: 'full', draw: '100%', population: !pc.cores || pc.cores > 8 ? '100%' : '75%',
+    rays: 'default', blur: 'off', rayReconstruction: 'on',
+  }
 }
 
 /** The largest listed output that fits the screen and that the card has memory for; '' when none does. */

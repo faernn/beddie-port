@@ -544,16 +544,6 @@ pub const SETTINGS: &[Setting] = &[
         env: Some("LARP_HDR_PAPER_WHITE"),
     },
     Setting {
-        key: "match_refresh",
-        page: Page::Picture,
-        label: "Match screen refresh",
-        about: "For screens without G-SYNC or FreeSync: while you play, the screen runs at a refresh rate the FPS divides evenly, for smoother motion.",
-        target: Target::MatchRefresh,
-        choices: SWITCH,
-        when: When::Start("the screen is set before the first picture"),
-        env: Some("LARP_MATCH_REFRESH"),
-    },
-    Setting {
         key: "frame_rate",
         page: Page::Picture,
         label: "Frame-rate cap",
@@ -704,6 +694,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: &[c("1.0", 1.0), c("1.5", 1.5), c("1.9", 1.9), c("2.5", 2.5), c("3.0", 3.0), c("4.0", 4.0)],
         when: When::Now,
         env: Some("LARP_FRAME_WARP_MAX_DEG"),
+    },
+    Setting {
+        key: "match_refresh",
+        page: Page::Picture,
+        label: "Match screen refresh",
+        about: "For screens without G-SYNC or FreeSync: while you play, the screen runs at a refresh rate the FPS divides evenly, for smoother motion.",
+        target: Target::MatchRefresh,
+        choices: SWITCH,
+        when: When::Start("the screen is set before the first picture"),
+        env: Some("LARP_MATCH_REFRESH"),
     },
     Setting {
         key: "texture_detail",

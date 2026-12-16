@@ -123,7 +123,7 @@ function playHeading(): [string, string] {
   }
   const gpu = compactGpuName(state.hardware?.gpu)
   const vram = state.hardware?.vramBytes
-  return [t('Choose your look'), vram ? t('Three looks set up for your PC: {0}, {1} GB', gpu, Math.round(vram / 2 ** 30)) : gpu]
+  return [t('Choose your look'), vram ? t('Looks set up for your PC: {0}, {1} GB', gpu, Math.round(vram / 2 ** 30)) : gpu]
 }
 
 // Only what needs attention, each with a way to fix it.
@@ -163,6 +163,7 @@ const presetNotes: Record<string, string> = {
   smooth: 'Lightest on your card. Pick this if the game stutters.',
   balanced: 'A good mix of speed and picture.',
   sharp: 'Clearest picture. Asks the most of your card.',
+  console: 'Close to a PS5 Pro. Needs a strong card.',
 }
 
 function renderPresetCards(): string {
@@ -170,7 +171,7 @@ function renderPresetCards(): string {
   const current = presets.find(matchesPreset)
   const entry = current ?? presets.find(item => item.recommended)
   const known = !!state.hardware?.vramBytes
-  return `<div class="look-cards" role="radiogroup" aria-label="${tx('Preset')}">${presets.map(item => `
+  return `<div class="look-cards${presets.length > 3 ? ' four' : ''}" role="radiogroup" aria-label="${tx('Preset')}">${presets.map(item => `
     <button type="button" class="look-card" role="radio" id="graphics-${item.id}" data-action="graphics-preset"
       data-profile="${item.id}" title="${esc(item.description)}" aria-checked="${item === current}"
       tabindex="${item === entry ? 0 : -1}"${state.hardwarePending ? ' disabled' : ''}>

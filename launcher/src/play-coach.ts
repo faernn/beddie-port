@@ -62,7 +62,9 @@ function describe(found: Advice): typeof advice {
     // One look further, unless play has already shown it to be too much.
     const looks = graphicsPresets()
     const current = looks.find(matchesPreset)
-    const next = looks.find(look => look.id === lookIds[lookIds.indexOf(current?.id ?? 'sharp') + 1])
+    // The console look is the player's own choice, never a suggestion.
+    const next = current?.id === 'console' ? undefined
+      : looks.find(look => look.id === lookIds[lookIds.indexOf(current?.id ?? 'sharp') + 1])
     if (!current || current.tuned || !next || next.tuned) return undefined
     return {
       text: t('Last time the game held {0} FPS with room to spare. You can try the {1} look.', found.fps, t(next.label)),

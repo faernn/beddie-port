@@ -2394,7 +2394,6 @@ struct Slabs {
     /// Leases alive and their bytes, for the report.
     #[cfg_attr(not(feature = "diagnostics"), allow(dead_code))]
     leases: u64,
-    #[cfg_attr(not(feature = "diagnostics"), allow(dead_code))]
     leased: u64,
 }
 
@@ -2486,6 +2485,31 @@ impl Drop for Lease {
             crate::host::retire(b.resource);
         }
     }
+}
+
+/// Beddie: what the ray tracing pool is made of, once a minute while the card
+/// is past its target, so that a player's log answers where #3157's doubling
+/// lies: prebuilt structures (and what of their slabs is in use), the title's
+/// own structures, the triangles' positions.
+pub(crate) fn say_memory(past: bool) {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let now = crate::host::now_ms();
+    if !past || now < NEXT.load(Ordering::Relaxed) {
+        return;
+    }
+    NEXT.store(now + 60_000, Ordering::Relaxed);
+    let (slabs, used) = {
+        let s = slabs();
+        (s.by_id.values().map(|b| b.len).sum::<u64>(), s.leased)
+    };
+    let [positions, own] = crate::sparse::rt_held();
+    tracing::info!(
+        prebuilt_mb = slabs >> 20,
+        prebuilt_used_mb = used >> 20,
+        own_mb = own >> 20,
+        positions_mb = positions >> 20,
+        "ray tracing memory"
+    );
 }
 
 /// The slabs now: (leases, their bytes, slabs, their bytes, slabs of one structure each).

@@ -3,7 +3,8 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { advancedEngineFields, graphicsTabFields, hdrSliderFields, postfxFields, upscalingTabFields, worldFields } from '../src/controls.ts'
-import { outputFor, planLooks, recommendedLook } from '../src/pc-looks.ts'
+import { consoleSettings, valuesAfter, valuesBefore } from '../src/console-look.ts'
+import { outputFor, planConsole, planLooks, recommendedLook } from '../src/pc-looks.ts'
 import { ShaderStats } from '../src/shaderStats.ts'
 import { launcherScript, statements } from './launcher-source.mjs'
 
@@ -13,8 +14,8 @@ const names = ['getFieldDimState', 'runAction', 'applyGraphicsPreset', 'applyPre
   'matchesPreset', 'graphicsSnapshot', 'settingValue', 'formatChoiceLabel', 'beginPreparation', 'finishPreparation',
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'remember', 'remembered', 'isPlaying',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',
-  'requestPlayAfterFocus', 'renderFactsBarInner']
-const variables = ['TITLE_CASE', 'lookLabels', 'tuningKey', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart']
+  'requestPlayAfterFocus', 'renderFactsBarInner', 'keptBefore', 'enterConsole', 'leaveConsole']
+const variables = ['TITLE_CASE', 'lookLabels', 'tuningKey', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart', 'beforeConsoleKey', 'beforeConsole']
 const parts = statements.filter(node =>
   (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) ||
   (ts.isVariableStatement(node) && variables.includes(node.declarationList.declarations[0].name.getText())))
@@ -32,7 +33,7 @@ function fixture(nvidia = true) {
     config: { launch: { console: 'series-s', resolution: '1920x1080' }, paths: { cacheDir: 'cache' } },
     shaderStats: new ShaderStats(), telemetry: { startedAt: 1000 }, Date: { now: () => 11000 },
     setupChecks: [], selectedRuntimes: () => ({ pending: [], recommended: [] }),
-    outputFor, planLooks, recommendedLook, definitions: new Map([['resolution', { choices: outputs }]]),
+    outputFor, planConsole, planLooks, recommendedLook, consoleSettings, valuesAfter, valuesBefore, definitions: new Map([['resolution', { choices: outputs }]]),
     hardware: { gpu: nvidia ? 'NVIDIA GeForce RTX 4060' : 'AMD Radeon RX 7600', vramBytes: 8 * 2 ** 30, logicalCores: 12 },
     localStorage: { getItem: () => null, setItem() {} }, screenSize: () => ({ width: 1920, height: 1080 }), refreshSettings: async () => true,
     isNvidiaGpu: () => nvidia, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},
@@ -69,6 +70,24 @@ test('looks use one batch, keep a chosen resolution, and describe what they writ
       if (!nvidia) assert.doesNotMatch(selected.description, /Reflex|DLAA|DLSS/)
     }
   }
+})
+
+test('the console look shows up on a strong card, stays selected, and hands its settings back', () => {
+  const s = fixture()
+  assert.equal(s.graphicsPresets().length, 3)
+  s.hardware = { gpu: 'NVIDIA GeForce RTX 4080', vramBytes: 16 * 2 ** 30, logicalCores: 16 }
+  s.values.water_quality = 'low'
+  s.applyGraphicsPreset('sharp')
+  s.applyGraphicsPreset('console')
+  const selected = () => s.graphicsPresets().filter(s.matchesPreset).map(look => look.id)
+  assert.deepEqual([...selected()], ['console'])
+  assert.deepEqual([s.values.water_quality, s.values.ray_reconstruction, s.values.frame_generation], ['high', 'on', '2x'])
+  // Picked twice: the first values are still the ones to go back to.
+  s.applyGraphicsPreset('console')
+  s.applyGraphicsPreset('balanced')
+  assert.deepEqual([...selected()], ['balanced'])
+  assert.equal(s.values.water_quality, 'low')
+  assert.equal(s.values.bvh_quality, undefined)
 })
 
 test('a look sets the output of the screen only where none was chosen, and stays selected', () => {
@@ -318,9 +337,9 @@ test('a suggestion stays with its look, can be undone, and never follows to anot
 
 test('Play names the card the looks were made for', () => {
   const s = fixture()
-  assert.equal(s.playHeading()[1], 'Three looks set up for your PC: GPU, 8 GB')
+  assert.equal(s.playHeading()[1], 'Looks set up for your PC: GPU, 8 GB')
   s.hardware.vramBytes = 6143 * 2 ** 20
-  assert.equal(s.playHeading()[1], 'Three looks set up for your PC: GPU, 6 GB')
+  assert.equal(s.playHeading()[1], 'Looks set up for your PC: GPU, 6 GB')
   s.hardware = undefined
   assert.equal(s.playHeading()[1], 'GPU')
 })
