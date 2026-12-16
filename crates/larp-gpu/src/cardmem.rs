@@ -139,11 +139,6 @@ impl Figures {
         self.budget.saturating_sub(margin)
     }
 
-    /// A 6 GB card, by its budget.
-    pub(crate) fn is_six(&self) -> bool {
-        self.budget < SIX_UNDER
-    }
-
     /// Respect a lower launch budget. A zero DXGI budget gives no usable limit.
     pub(crate) fn over_budget(&self) -> bool {
         self.budget != 0 && self.used > self.budget

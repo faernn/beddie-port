@@ -16,8 +16,6 @@ Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 - Motor: geç kalan kareden sonra tam kare aralığı (`frame.rs`, `LARP_EVEN_PACING=0` kapatır, vodka-rdna 1.4.0 üzerinden Zelbrad'ın VIda-LARP'ı).
 - Motor: silah çekince gelen görünüm yığınını yardımcı iş parçacıkları hazırlar (`heappass.rs`, `LARP_HEAP_PASS_HELPERS=0`, vodka-rdna 1.4.1-pre.4).
 - Motor: 4 hızlı + en az 4 verimli çekirdekli işlemcilerde (i5-13420H, i5-12450H, i7-1360P sınıfı) çizim listelerini 2 yerine 4 iş parçacığı çevirir (`list/thin.rs` `threads_for`, `LARP_THIN_THREADS` ile değişir). VODKA 0.7.5'e kadar 6'ydı, 0.7.6 dört çekirdekli her işlemcide 2'ye indirdi. i5-13420H + RTX 4050 günlüğünde yavaş karelerin 70 ms'sinin yaklaşık 48'i bu çeviriyi beklemekle geçiyordu. 4'ün kazancı oyunda henüz ölçülmedi.
-- Motor: 4 çekirdek 8 iş parçacıklı eski işlemcilerde (i7-7700K sınıfı) bu sayı 2 yerine 3. 0.7.6 ile 7700K kullanan bir oyuncu karede 50-80 ms çeviri beklediğini, ekran kartının hiç beklemediğini yazdı. Ölçülmedi.
-- Motor: 6 GB kartta su için ayrılan render hedefleri artık paylaşılır (`poolheap.rs` `fits`, `LARP_ALIAS_OWN=26` geri açar). VODKA 0.7.1 bunları ayırmaya başladı, yer olup olmadığına oyun açılırken bakıyordu ve kart o an boş olduğu için hep yer buluyordu. RTX 4050 günlüğünde havuz 504 MB, bunun 128 MB'ı bu kural için. VODKA 0.7.0'da havuz 394 MB'tı. Beklenen kazanç 110-128 MB, oyunda ölçülmedi. Riski: su kenarında renkli noktalar.
 - Motor: günlüğe 10 saniyede bir `processor load` satırı (`load.rs`): oyunun ve diğer programların işlemci payı, en çok çalışan iş parçacıkları, liste bekleme süresi ve bellek yetmeyince diskten geri okunan sayfalar. Diğer programların adı yazılmaz.
 - Motor: kareyi kaydeden iş parçacıkları, iş havuzlarının önceliğine çıkar (`LARP_RECORD_PRIORITY=0` kapatır). Kod VODKA'da kapalı duruyordu, larp-dilih ölçümlerine dayanarak açıldı.
 - Motor: NVIDIA shader önbelleği oyun içinde yalnızca RAM 2 GB'ın altına inince kırpılır (`drivercache.rs`, `LARP_DRIVER_CACHE_QUIET=0` VODKA gibi davranır). VODKA 0.7.2 bunu oyun içinde her yeni derlemeden sonra yapıyor.
@@ -69,7 +67,7 @@ Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 ## İlk sürümden önce
 
 - [ ] Oyunda dene. GitHub derlemesi geçiyor ve launcher açılıyor, motor oyunda henüz denenmedi.
-- [ ] Güncelleyici (`launcher/src-tauri/src/updater.rs` `REPO`, `Source`) ve `main.rs` içindeki `fluxer`, `kofi` hâlâ VODKA'ya gider. Sürümler ve hata bildirme bağlantısı değişti.
+- [ ] Depo adresi belli olunca değiştir: `launcher/src-tauri/src/updater.rs` (`REPO`, `Source`), `main.rs` (`releases`, `fluxer`, `kofi` bağlantıları), `diagnostics.rs` (hata bildirme adresi). Şu an hepsi VODKA'ya gider.
 - [ ] Yukarıdaki her motor değişikliğini kendi anahtarıyla tek tek aç kapa, `hitch:` satırlarını say.
 - [ ] `ownqueue.rs` gerçek bir AMD kartta denenmedi: siyah ekran, pencere boyutu değişimi, F10'dan FSR açma kapama.
 - [ ] `bufahead.rs`: yanlış ya da titreyen model var mı bak, `LARP_BUFFER_AHEAD=0` ile karşılaştır.

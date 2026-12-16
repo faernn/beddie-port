@@ -1642,13 +1642,11 @@ pub fn set_stream_topology(physical: usize, background: usize) {
 /// one that has nothing else. 0.7.0 to 0.7.5 gave a 4P+4E processor 6. On an
 /// i5-13420H with 2, the submitting thread waited for translation about
 /// 48 ms of the 70 ms of a slow frame (medians of 2415 frames over 65 ms).
-/// A player's i7-7700K (4 cores, 8 threads) waits 50 to 80 ms with 2 and no
-/// time at all for the card: it had 4 before 0.7.6 and gets 3 here.
 fn threads_for(logical: usize, physical: usize, spare: usize, explicit: Option<usize>) -> usize {
     if let Some(n) = explicit.filter(|&n| n != 0) {
         n.min(MOST_THREADS)
-    } else if (1..=4).contains(&physical) && logical >= 8 {
-        if spare >= 4 { 4 } else { 3 }
+    } else if (1..=4).contains(&physical) && logical >= 8 && spare >= 4 {
+        4
     } else if logical <= 6 || (1..=4).contains(&physical) {
         2
     } else if logical <= 8 {
@@ -3148,7 +3146,7 @@ mod scheduler_tests {
     #[test]
     fn frame_pool_sizing_honours_physical_cores_and_overrides() {
         // The last four are hybrids: 4P+4E, 4P+8E, 6P+4E and 2P+8E.
-        for (logical, physical, spare, expected) in [(6, 6, 0, 2), (8, 4, 0, 3), (8, 8, 0, 3), (12, 6, 0, 6),
+        for (logical, physical, spare, expected) in [(6, 6, 0, 2), (8, 4, 0, 2), (8, 8, 0, 3), (12, 6, 0, 6),
             (16, 8, 0, 8), (24, 12, 0, 8), (8, 4, 4, 4), (8, 4, 8, 4), (12, 6, 4, 6), (4, 2, 8, 2)]
         {
             assert_eq!(threads_for(logical, physical, spare, None), expected);

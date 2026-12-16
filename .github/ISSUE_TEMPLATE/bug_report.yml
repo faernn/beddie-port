@@ -12,9 +12,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: Beddie version
-      description: Include the release number or build ID.
-      placeholder: "1.0"
+      label: VODKA version
+      description: Include the release tag or build ID. On Windows, check the bottom of the launcher sidebar.
+      placeholder: v0.6.3
     validations:
       required: true
 
