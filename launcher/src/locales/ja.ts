@@ -1331,7 +1331,6 @@ export default {
   "Start the game when done": "完了したらゲームを開始",
   "The game is ready to play.": "ゲームの準備ができました。",
   "Preparation stopped early. It picks up where it left off next time.": "準備が途中で止まりました。次回は続きから再開します。",
-  "Memory is low, so this takes a little longer.": "メモリが少ないため、少し時間がかかります。",
   "Almost ready": "まもなく完了",
   "Getting the game ready": "ゲームを準備しています",
   "Reading the game's files": "ゲームのファイルを読み込んでいます",

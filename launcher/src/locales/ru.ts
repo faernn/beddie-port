@@ -1644,7 +1644,6 @@ export default {
   "Start the game when done": "Запустить игру по завершении",
   "The game is ready to play.": "Игра готова.",
   "Preparation stopped early. It picks up where it left off next time.": "Подготовка прервана. В следующий раз она продолжится с этого места.",
-  "Memory is low, so this takes a little longer.": "Памяти мало, поэтому это займёт чуть больше времени.",
   "Almost ready": "Почти готово",
   "Getting the game ready": "Подготовка игры",
   "Reading the game's files": "Чтение файлов игры",

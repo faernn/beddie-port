@@ -1631,7 +1631,6 @@ export default {
   "Start the game when done": "Lancer le jeu à la fin",
   "The game is ready to play.": "Le jeu est prêt.",
   "Preparation stopped early. It picks up where it left off next time.": "La préparation s’est arrêtée. Elle reprendra où elle en était.",
-  "Memory is low, so this takes a little longer.": "La mémoire est faible, cela prend un peu plus de temps.",
   "Almost ready": "Presque prêt",
   "Getting the game ready": "Préparation du jeu",
   "Reading the game's files": "Lecture des fichiers du jeu",

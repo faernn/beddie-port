@@ -1392,7 +1392,6 @@ export default {
   "Start the game when done": "بدء اللعبة عند الانتهاء",
   "The game is ready to play.": "اللعبة جاهزة.",
   "Preparation stopped early. It picks up where it left off next time.": "توقّف التحضير. سيُستكمل من حيث توقّف في المرة القادمة.",
-  "Memory is low, so this takes a little longer.": "الذاكرة منخفضة، لذا يستغرق الأمر وقتًا أطول قليلًا.",
   "Almost ready": "أوشك على الانتهاء",
   "Getting the game ready": "جارٍ تحضير اللعبة",
   "Reading the game's files": "جارٍ قراءة ملفات اللعبة",

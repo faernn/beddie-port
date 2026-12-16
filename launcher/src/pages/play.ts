@@ -65,17 +65,9 @@ function updateShaderDrawer(): void {
       summary.title = state.shaderStats.summary(state.shaderResult.interrupted, t, getLanguage())
     }
   }
-  const drawer = el('shader-drawer')
+  // The bar in the foot says it all. A short memory, which comes and goes, is in
+  // its minutes left: a line of its own moved the whole page each time.
   const show = !!state.process?.active && state.process.kind === 'shaders'
-  // Beddie: the bar in the foot says it all. Only a short memory is worth more.
-  const low = show && !!state.shaderStats.compileLimit
-  if (drawer) drawer.hidden = !low
-  const limit = el('shader-compile-limit')
-  if (limit) {
-    const notice = low ? t('Memory is low, so this takes a little longer.') : ''
-    limit.hidden = !low
-    if (limit.textContent !== notice) limit.textContent = notice
-  }
   if (!show || !state.process) return
 
   const msgEl = el('shader-msg')
@@ -236,9 +228,6 @@ function renderPlay(): string {
       <div class="callout" id="shader-result" hidden>
         <p class="callout-text" id="shader-result-text" role="status"></p>
         <button type="button" class="btn sm ghost" data-action="dismiss-shader-result">${tx('Dismiss')}</button>
-      </div>
-      <div class="callout" id="shader-drawer" hidden>
-        <p class="callout-text" id="shader-compile-limit" role="status" hidden></p>
       </div>
 
       <div class="callout play-advice" id="play-advice" hidden></div>

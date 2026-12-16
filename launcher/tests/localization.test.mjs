@@ -328,7 +328,7 @@ test('the Play page keeps preparation results and cancellation available while t
     for (const id of ['shader-progress', 'shader-pct', 'shader-track', 'shader-eta', 'play-after']) {
       assert.equal(footer.split(`id="${id}"`).length, 2, id)
     }
-    for (const id of ['shader-result', 'shader-drawer', 'shader-compile-limit']) {
+    for (const id of ['shader-result']) {
       assert.equal(html.split(`id="${id}"`).length, 2, id)
     }
   }
@@ -337,37 +337,26 @@ test('the Play page keeps preparation results and cancellation available while t
   assert.doesNotMatch(state.renderPlay(), /QUICK|play-facts/)
 })
 
-test('the Prepare drawer localizes memory limits separately from progress and clears them between runs', async () => {
+test('the preparation bar is localized and a short memory adds nothing that comes and goes', async () => {
   const names = ['resetLiveMetrics', 'ingestLogMetrics', 'updateShaderDrawer']
   const functions = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
-  const notice = {}, progress = {}, percent = {}
-  const elements = { 'shader-drawer': {}, 'shader-compile-limit': notice, 'shader-msg': progress, 'shader-pct': percent }
-  const state = { process: { active: true, kind: 'shaders' }, ShaderStats, el: id => elements[id], t, getLanguage }
+  const progress = {}, percent = {}
+  const elements = { 'shader-msg': progress, 'shader-pct': percent }
+  const asked = new Set()
+  const state = { process: { active: true, kind: 'shaders' }, ShaderStats, el: id => { asked.add(id); return elements[id] }, t, getLanguage }
   runInNewContext(launcherScript(functions.map(fn => fn.getText()).join('\n')), state)
   state.resetLiveMetrics('shaders')
   const log = text => state.ingestLogMetrics({ source: 'stdout', text })
   log('PROGRESS 2/5')
   for (const code of languages) {
     await setLanguage(code, null)
-    log('COMPILE_LIMIT commit 2')
-    assert.equal(notice.hidden, false)
-    assert.equal(notice.textContent, t('Memory is low, so this takes a little longer.'), code)
-    log('COMPILE_LIMIT ram 1')
-    assert.equal(notice.textContent, t('Memory is low, so this takes a little longer.'), code)
-    assert.equal(progress.textContent, t('Getting the game ready'), code)
-    assert.equal(percent.textContent, (0.4).toLocaleString(code, { style: 'percent' }), code)
-    log('COMPILE_LIMIT none 0')
-    assert.equal(notice.hidden, true)
-    assert.equal(notice.textContent, '')
+    for (const limit of ['commit 2', 'ram 1', 'none 0']) {
+      log(`COMPILE_LIMIT ${limit}`)
+      assert.equal(progress.textContent, t('Getting the game ready'), code)
+      assert.equal(percent.textContent, (0.4).toLocaleString(code, { style: 'percent' }), code)
+    }
   }
-  log('COMPILE_LIMIT ram 2')
-  state.process.active = false
-  state.updateShaderDrawer()
-  assert.equal(notice.textContent, '')
-  state.resetLiveMetrics('shaders')
-  state.process.active = true
-  state.updateShaderDrawer()
-  assert.equal(notice.hidden, true)
+  assert.ok(!asked.has('shader-drawer') && !asked.has('shader-compile-limit'))
   await setLanguage('en', null)
 })
 

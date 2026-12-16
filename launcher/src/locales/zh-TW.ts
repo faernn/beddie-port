@@ -1629,7 +1629,6 @@ export default {
   "Start the game when done": "完成後啟動遊戲",
   "The game is ready to play.": "遊戲已準備就緒。",
   "Preparation stopped early. It picks up where it left off next time.": "準備中途停止，下次會從這裡繼續。",
-  "Memory is low, so this takes a little longer.": "記憶體不足，需要的時間會稍長一些。",
   "Almost ready": "即將完成",
   "Getting the game ready": "正在準備遊戲",
   "Reading the game's files": "正在讀取遊戲檔案",

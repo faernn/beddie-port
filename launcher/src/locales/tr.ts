@@ -1392,7 +1392,6 @@ export default {
   "Start the game when done": "Bitince oyunu başlat",
   "The game is ready to play.": "Oyun oynamaya hazır.",
   "Preparation stopped early. It picks up where it left off next time.": "Hazırlık yarıda kaldı. Bir dahaki sefere kaldığı yerden devam eder.",
-  "Memory is low, so this takes a little longer.": "Bellek azaldığı için bu biraz daha uzun sürüyor.",
   "Almost ready": "Neredeyse hazır",
   "Getting the game ready": "Oyun ilk açılışa hazırlanıyor",
   "Reading the game's files": "Oyun dosyaları okunuyor",

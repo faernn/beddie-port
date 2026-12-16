@@ -1605,7 +1605,6 @@ export default {
   "Start the game when done": "완료되면 게임 시작",
   "The game is ready to play.": "게임을 시작할 준비가 되었습니다.",
   "Preparation stopped early. It picks up where it left off next time.": "준비가 중단되었습니다. 다음에 이어서 진행합니다.",
-  "Memory is low, so this takes a little longer.": "메모리가 부족해 조금 더 걸립니다.",
   "Almost ready": "거의 다 됐습니다",
   "Getting the game ready": "게임을 준비하는 중",
   "Reading the game's files": "게임 파일을 읽는 중",
