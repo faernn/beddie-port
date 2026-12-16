@@ -1634,9 +1634,19 @@ pub fn set_stream_topology(physical: usize, background: usize) {
     let _ = TOPOLOGY.set((physical, background));
 }
 
-fn threads_for(logical: usize, physical: usize, explicit: Option<usize>) -> usize {
+/// How many threads translate. `physical` counts the cores the title's threads
+/// are bound to, `spare` the hybrid processor's other cores.
+///
+/// Beddie: a processor with four fast cores and at least four others (4P+4E,
+/// 4P+8E) gets 4. VODKA 0.7.6 gives every four-core processor 2, which fits
+/// one that has nothing else. 0.7.0 to 0.7.5 gave a 4P+4E processor 6. On an
+/// i5-13420H with 2, the submitting thread waited for translation about
+/// 48 ms of the 70 ms of a slow frame (medians of 2415 frames over 65 ms).
+fn threads_for(logical: usize, physical: usize, spare: usize, explicit: Option<usize>) -> usize {
     if let Some(n) = explicit.filter(|&n| n != 0) {
         n.min(MOST_THREADS)
+    } else if (1..=4).contains(&physical) && logical >= 8 && spare >= 4 {
+        4
     } else if logical <= 6 || (1..=4).contains(&physical) {
         2
     } else if logical <= 8 {
@@ -1650,7 +1660,8 @@ fn threads() -> usize {
     static COUNT: OnceLock<usize> = OnceLock::new();
     *COUNT.get_or_init(|| {
         let explicit = std::env::var("LARP_THIN_THREADS").ok().and_then(|s| s.trim().parse().ok());
-        threads_for(crate::host::effective_frame_threads(), TOPOLOGY.get().map_or(0, |t| t.0), explicit)
+        let (physical, spare) = TOPOLOGY.get().copied().unwrap_or_default();
+        threads_for(crate::host::effective_frame_threads(), physical, spare, explicit)
     })
 }
 
@@ -2000,6 +2011,7 @@ pub(crate) fn submitted(lists: &[This]) -> Vec<This> {
     out.truncate(written);
     let total_us = thin_t0.elapsed().as_micros() as u64;
     crate::host::note_hitch_us(crate::host::HITCH_THIN_WAIT, total_us);
+    crate::load::waited_for_lists(total_us);
     if threshold != 0 && total_us >= threshold {
         tracing::info!(
             total_us, closed_us, inline_us, sleep_us, inline_lists, waits, incomplete,
@@ -3133,11 +3145,12 @@ mod scheduler_tests {
 
     #[test]
     fn frame_pool_sizing_honours_physical_cores_and_overrides() {
-        for (logical, physical, expected) in [(6, 6, 2), (8, 4, 2), (8, 8, 3), (12, 6, 6),
-            (16, 8, 8), (24, 12, 8)]
+        // The last four are hybrids: 4P+4E, 4P+8E, 6P+4E and 2P+8E.
+        for (logical, physical, spare, expected) in [(6, 6, 0, 2), (8, 4, 0, 2), (8, 8, 0, 3), (12, 6, 0, 6),
+            (16, 8, 0, 8), (24, 12, 0, 8), (8, 4, 4, 4), (8, 4, 8, 4), (12, 6, 4, 6), (4, 2, 8, 2)]
         {
-            assert_eq!(threads_for(logical, physical, None), expected);
-            assert_eq!(threads_for(logical, physical, Some(7)), 7);
+            assert_eq!(threads_for(logical, physical, spare, None), expected);
+            assert_eq!(threads_for(logical, physical, spare, Some(7)), 7);
         }
         assert!(can_shed(12, 6, 0));
         assert!(!can_shed(16, 8, 0));

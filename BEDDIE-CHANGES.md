@@ -14,6 +14,8 @@ Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 - Motor: kart belleğinde kalma önceliği (`crates/larp-gpu/src/residency.rs`, `hostmem.rs` içindeki `priority_of`, `LARP_RESIDENCY_PRIORITY=0` kapatır, larp-more-better v0.5.1'den uyarlandı).
 - Motor: geç kalan kareden sonra tam kare aralığı (`frame.rs`, `LARP_EVEN_PACING=0` kapatır, vodka-rdna 1.4.0 üzerinden Zelbrad'ın VIda-LARP'ı).
 - Motor: silah çekince gelen görünüm yığınını yardımcı iş parçacıkları hazırlar (`heappass.rs`, `LARP_HEAP_PASS_HELPERS=0`, vodka-rdna 1.4.1-pre.4).
+- Motor: 4 hızlı + en az 4 verimli çekirdekli işlemcilerde (i5-13420H, i5-12450H, i7-1360P sınıfı) çizim listelerini 2 yerine 4 iş parçacığı çevirir (`list/thin.rs` `threads_for`, `LARP_THIN_THREADS` ile değişir). VODKA 0.7.5'e kadar 6'ydı, 0.7.6 dört çekirdekli her işlemcide 2'ye indirdi. i5-13420H + RTX 4050 günlüğünde yavaş karelerin 70 ms'sinin yaklaşık 48'i bu çeviriyi beklemekle geçiyordu. 4'ün kazancı oyunda henüz ölçülmedi.
+- Motor: günlüğe 10 saniyede bir `processor load` satırı (`load.rs`): oyunun ve diğer programların işlemci payı, en çok çalışan iş parçacıkları, liste bekleme süresi ve bellek yetmeyince diskten geri okunan sayfalar. Diğer programların adı yazılmaz.
 - Motor: kareyi kaydeden iş parçacıkları, iş havuzlarının önceliğine çıkar (`LARP_RECORD_PRIORITY=0` kapatır). Kod VODKA'da kapalı duruyordu, larp-dilih ölçümlerine dayanarak açıldı.
 - Motor: NVIDIA shader önbelleği oyun içinde yalnızca RAM 2 GB'ın altına inince kırpılır (`drivercache.rs`, `LARP_DRIVER_CACHE_QUIET=0` VODKA gibi davranır). VODKA 0.7.2 bunu oyun içinde her yeni derlemeden sonra yapıyor.
 - Motor: 6 GB kartlarda 16 MB doku bloğu denemesi geri alındı, VODKA'nın 32 MB'ı kaldı. LNX-victory küçük blokları ölçtü ve daha kötü buldu (%1 low 23'ten 13'e, en uzun kare 54'ten 143 ms'ye).
@@ -44,6 +46,7 @@ Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
   - Türkçe: `overlay/words.rs` ve `overlay/tr.txt` (422 satırın üstünde). Launcher dili Türkçeyse `LARP_OVERLAY_LANG=tr` gönderir. Diğer dillerde İngilizce kalır. Menüye yeni bir yazı eklenip çevrilmezse test uyarır.
 - Launcher: "Alternatif shader dosyaları, düzeltme gerekiyor" uyarısı Beddie derlemelerinde hep yanlış çıkıyordu. Launcher paketi VODKA'nın kendi parmak iziyle karşılaştırıyordu. Artık her derleme kendi paketinin parmak izini taşır (`launcher/src-tauri/build.rs`, `BEDDIE_SHADER_PACK`).
 - Launcher: yeni bir klasöre çıkarılan sürüm artık kendi `vodka.exe` dosyasını çalıştırır (`config.rs` `adopt_core`). Eskiden kayıtlı yol önceki klasörü gösterdiği için yeni launcher eski motoru açıyordu. İlk açılışta eski klasördeki bileşenler (DLSS, Streamline, FSR...) ve `mods` klasörü de kopyalanır. `vodka.exe` yanına konan yamalar kopyalanmaz.
+- Launcher: Oyna'ya basınca eksik bileşenler (D3D12, DLSS, kare oluşturma) önce kendiliğinden indirilir (`shell.ts` `fetchMissingComponents`). D3D12 eksikken oyun açılır açılmaz kapanıyordu.
 - Launcher dosyasının adı `beddie-launcher.exe`. Motorun adı `vodka.exe` olarak kaldı: NVIDIA sürücü profili ve komut dosyaları o adı kullanır.
 - Güncelleyici arayüzde kapalı (`launcher/src/brand.ts`). Uygulama kimliği `app.beddie.launcher`.
 

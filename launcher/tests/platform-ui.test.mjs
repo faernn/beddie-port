@@ -9,7 +9,7 @@ import { runtimePlan } from '../src/runtimePlan.ts'
 const names = [
   'tx', 'esc', 'larpRootDir', 'openRuntimeFolder', 'updateMenu', 'checkForUpdates', 'showPreviousVersions',
   'installUpdate', 'runRunnerAction', 'runnerBlocked', 'editRunner', 'commitRunner', 'restoreRunnerField',
-  'requiredSetupFailure', 'syncRunnerControls', 'firstRunReady', 'launchProcess', 'changedSettings', 'resetOverrides',
+  'requiredSetupFailure', 'syncRunnerControls', 'firstRunReady', 'fetchMissingComponents', 'launchProcess', 'changedSettings', 'resetOverrides',
   'resetSetting', 'resetActiveSettingsTab', 'refreshPcChecks', 'saveConfig', 'settingValue', 'reviewLauncherImport',
   'resolvePendingImport', 'updateActionbar', 'firstRunPlayHint',
 ]

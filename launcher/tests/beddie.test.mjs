@@ -240,6 +240,25 @@ test('the everyday view hides expert settings but every setting keeps a home', a
   assert.ok(sections.some(section => section.keys.includes('bvh_quality')))
 })
 
+test('Play fetches missing components first and stops only without D3D12', async () => {
+  const source = read('../src/shell.ts')
+  const body = source.slice(source.indexOf('async function fetchMissingComponents'), source.indexOf('async function launchProcess')).replace(': Promise<boolean>', '')
+  const run = async (packages, works) => {
+    const asked = []
+    const state = { runtimesChecked: true }
+    const fetchMissing = new Function('state', 'selectedRuntimes', 'installRuntimeIds', body + 'return fetchMissingComponents')(
+      state, () => ({ pending: packages.filter(pkg => pkg.status !== 'Verified') }),
+      async ids => { asked.push(ids); if (works) for (const pkg of packages) pkg.status = 'Verified' })
+    return [await fetchMissing(), asked]
+  }
+  const missing = (...ids) => ids.map(id => ({ id, status: 'Missing' }))
+  assert.deepEqual(await run(missing('agility', 'dlss'), true), [true, [['agility', 'dlss']]])
+  assert.deepEqual(await run(missing('agility', 'dlss'), false), [false, [['agility', 'dlss']]])
+  assert.deepEqual(await run(missing('dlss'), false), [true, [['dlss']]], 'offline without DLSS still plays')
+  assert.deepEqual(await run([{ id: 'dlss', status: 'Installed' }], true), [true, []], "a file of the player's own stays")
+  assert.match(source, /kind === 'play' && pathsReady\(kind, state\.pathStates\) && !await fetchMissingComponents\(\)/)
+})
+
 test('Logs has no page: old links land on Play and the folder stays one click away', () => {
   const shell = read('../src/shell.ts')
   assert.doesNotMatch(shell, /page: logsPage|data-tab="Logs"/)

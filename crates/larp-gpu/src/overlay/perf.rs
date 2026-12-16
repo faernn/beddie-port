@@ -114,6 +114,7 @@ pub(crate) fn second(busy_percent: f64, copied_mb: f64) {
     BUSY.store((busy_percent as f32).to_bits(), Ordering::Relaxed);
     COPIED.store((copied_mb as f32).to_bits(), Ordering::Relaxed);
     super::advisor::start();
+    crate::load::start();
 }
 
 /// The card's busy share of the last second, percent; `None` before the
@@ -122,9 +123,10 @@ pub(super) fn gpu_busy() -> Option<f32> {
     Some(f32::from_bits(BUSY.load(Ordering::Relaxed))).filter(|b| !b.is_nan())
 }
 
-/// Thread IDs and kernel + user times from a Windows x64 SystemProcessInformation snapshot.
+/// Thread IDs and kernel + user times from a Windows x64 SystemProcessInformation
+/// snapshot, and the process's hard faults (HardFaultCount, +0x10).
 #[cfg(any(test, all(windows, target_arch = "x86_64")))]
-fn process_threads(mut buf: &[u8], me: u32) -> Vec<(u32, u64)> {
+fn process_threads(mut buf: &[u8], me: u32) -> (Vec<(u32, u64)>, u32) {
     const HEADER: usize = 0x100;
     const THREAD: usize = 0x50;
     while buf.len() >= HEADER {
@@ -146,11 +148,11 @@ fn process_threads(mut buf: &[u8], me: u32) -> Vec<(u32, u64)> {
                     out.push((tid, kernel + user));
                 }
             }
-            return out;
+            return (out, u32::from_le_bytes(buf[0x10..0x14].try_into().unwrap()));
         }
         buf = &buf[end..];
     }
-    Vec::new()
+    (Vec::new(), 0)
 }
 
 #[cfg(test)]
@@ -167,8 +169,68 @@ fn thread_sample_matches_the_process_id_and_stays_within_its_record() {
     process[0x108..0x110].copy_from_slice(&11i64.to_le_bytes());
     process[0x130..0x138].copy_from_slice(&17u64.to_le_bytes());
     process[0x180..0x188].copy_from_slice(&99u64.to_le_bytes()); // In the next process.
-    assert_eq!(process_threads(&buf, 42), [(17, 18)]);
-    assert!(process_threads(&buf, 43).is_empty());
+    process[0x10..0x14].copy_from_slice(&5u32.to_le_bytes());
+    assert_eq!(process_threads(&buf, 42), (vec![(17, 18)], 5));
+    assert_eq!(process_threads(&buf, 43), (Vec::new(), 0));
+}
+
+/// Each thread of this process: its id and kernel + user time (100 ns units),
+/// and how many pages the process has had to read back from the disk.
+/// Uses `NtQuerySystemInformation(SystemProcessInformation)` directly instead
+/// of `CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD)` so it avoids mapping and
+/// unmapping a kernel section (`ZwUnmapViewOfSection`) and ~100 OpenThread
+/// syscalls every second while the F9 overlay is open.
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) fn own_threads() -> (Vec<(u32, u64)>, u32) {
+    use std::ffi::c_void;
+    use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+
+    #[link(name = "ntdll", kind = "raw-dylib")]
+    unsafe extern "system" {
+        fn NtQuerySystemInformation(
+            class: u32,
+            info: *mut c_void,
+            len: u32,
+            ret_len: *mut u32,
+        ) -> i32;
+    }
+
+    const SYSTEM_PROCESS_INFORMATION: u32 = 5;
+    const STATUS_INFO_LENGTH_MISMATCH: i32 = -1073741820; // 0xC0000004
+    static BUF: std::sync::Mutex<Vec<u8>> = std::sync::Mutex::new(Vec::new());
+    let mut buf = BUF.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if buf.len() < 256 * 1024 {
+        buf.resize(256 * 1024, 0);
+    }
+    let mut ret_len = 0u32;
+    for _ in 0..4 {
+        // SAFETY: querying SystemProcessInformation into a reusable buffer.
+        let st = unsafe {
+            NtQuerySystemInformation(
+                SYSTEM_PROCESS_INFORMATION,
+                buf.as_mut_ptr().cast(),
+                buf.len() as u32,
+                &mut ret_len,
+            )
+        };
+        if st >= 0 {
+            // SAFETY: plain process ID query.
+            let me = unsafe { GetCurrentProcessId() };
+            return process_threads(&buf[..ret_len as usize], me);
+        }
+        if st == STATUS_INFO_LENGTH_MISMATCH {
+            let next_len = (ret_len as usize).max(buf.len() * 2).min(32 * 1024 * 1024);
+            buf.resize(next_len, 0);
+        } else {
+            break;
+        }
+    }
+    (Vec::new(), 0)
+}
+
+#[cfg(not(all(windows, target_arch = "x86_64")))]
+pub(crate) fn own_threads() -> (Vec<(u32, u64)>, u32) {
+    (Vec::new(), 0)
 }
 
 type CpuPercentages = (f32, f32, Option<f32>);
@@ -194,63 +256,6 @@ fn cpu_percent() -> Option<CpuPercentages> {
     /// The last reading, the figures of the last full second, and each
     /// thread's kernel + user time at the last reading.
     static LAST: Mutex<(Option<Reading>, Option<CpuPercentages>, Vec<(u32, u64)>)> = Mutex::new((None, None, Vec::new()));
-
-    /// Each thread of this process: its id and kernel + user time (100 ns units).
-    /// Uses `NtQuerySystemInformation(SystemProcessInformation)` directly instead
-    /// of `CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD)` so it avoids mapping and
-    /// unmapping a kernel section (`ZwUnmapViewOfSection`) and ~100 OpenThread
-    /// syscalls every second while the F9 overlay is open.
-    #[cfg(all(windows, target_arch = "x86_64"))]
-    fn threads() -> Vec<(u32, u64)> {
-        use std::ffi::c_void;
-        use windows_sys::Win32::System::Threading::GetCurrentProcessId;
-
-        #[link(name = "ntdll", kind = "raw-dylib")]
-        unsafe extern "system" {
-            fn NtQuerySystemInformation(
-                class: u32,
-                info: *mut c_void,
-                len: u32,
-                ret_len: *mut u32,
-            ) -> i32;
-        }
-
-        const SYSTEM_PROCESS_INFORMATION: u32 = 5;
-        const STATUS_INFO_LENGTH_MISMATCH: i32 = -1073741820; // 0xC0000004
-        static BUF: Mutex<Vec<u8>> = Mutex::new(Vec::new());
-        let mut buf = BUF.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if buf.len() < 256 * 1024 {
-            buf.resize(256 * 1024, 0);
-        }
-        let mut ret_len = 0u32;
-        for _ in 0..4 {
-            // SAFETY: querying SystemProcessInformation into a reusable buffer.
-            let st = unsafe {
-                NtQuerySystemInformation(
-                    SYSTEM_PROCESS_INFORMATION,
-                    buf.as_mut_ptr().cast(),
-                    buf.len() as u32,
-                    &mut ret_len,
-                )
-            };
-            if st >= 0 {
-                // SAFETY: plain process ID query.
-                let me = unsafe { GetCurrentProcessId() };
-                return process_threads(&buf[..ret_len as usize], me);
-            }
-            if st == STATUS_INFO_LENGTH_MISMATCH {
-                let next_len = (ret_len as usize).max(buf.len() * 2).min(32 * 1024 * 1024);
-                buf.resize(next_len, 0);
-            } else {
-                break;
-            }
-        }
-        Vec::new()
-    }
-    #[cfg(not(all(windows, target_arch = "x86_64")))]
-    fn threads() -> Vec<(u32, u64)> {
-        Vec::new()
-    }
 
     #[cfg(windows)]
     fn read() -> Option<Reading> {
@@ -284,7 +289,7 @@ fn cpu_percent() -> Option<CpuPercentages> {
         Some(before) if now.at.duration_since(before.at).as_secs_f32() >= 1.0 => {
             let total = now.total.saturating_sub(before.total);
             let wall = now.at.duration_since(before.at).as_secs_f64() * 1e7;
-            let threads = threads();
+            let threads = own_threads().0;
             if total > 0 {
                 let busy = total.saturating_sub(now.idle.saturating_sub(before.idle));
                 let process = now.process.saturating_sub(before.process);
@@ -302,7 +307,7 @@ fn cpu_percent() -> Option<CpuPercentages> {
         Some(_) => {}
         None => {
             last.0 = Some(now);
-            last.2 = threads();
+            last.2 = own_threads().0;
         }
     }
     last.1

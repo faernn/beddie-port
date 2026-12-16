@@ -340,8 +340,20 @@ function renderPane(): void {
   updateChrome()
 }
 
+/** Beddie: Play fetches what it needs first. A folder without D3D12 closes the
+ * game at once, one without DLSS draws at full size. The bar in the foot says
+ * what is being fetched. False where the game cannot start without it. */
+async function fetchMissingComponents(): Promise<boolean> {
+  if (!state.runtimesChecked) return true
+  // One that is there but differs is the player's own, or for Repair.
+  const missing = () => selectedRuntimes().pending.filter(pkg => pkg.status !== 'Installed')
+  if (missing().length) await installRuntimeIds(missing().map(pkg => pkg.id))
+  return !missing().some(pkg => pkg.id === 'agility')
+}
+
 async function launchProcess(kind: ProcessKind, playAfter = false): Promise<void> {
   if (isBusyProcess() || state.setupBusy || state.runtimeBusy || state.modsBusy || state.updateInstalling) return
+  if (kind === 'play' && pathsReady(kind, state.pathStates) && !await fetchMissingComponents()) return
   if (state.boot?.platform?.importPath || (kind !== 'profile' && requiredSetupFailure())) return
   if (kind === 'profile' && state.boot?.platform?.profile === false) return
   if (!pathsReady(kind, state.pathStates)) return
