@@ -226,7 +226,9 @@ Optional environment variables for troubleshooting are listed below. Restart the
 | `LARP_ADAPTIVE_MIP_LIMITS=1` | Experimental. Allow up to four times as many texture requests per frame after two slow frames. Keeps the game's page budget and returns to normal under RAM or VRAM pressure. Off by default. |
 | `LARP_IN_WORLD_PIPELINE_WORKERS=2` | Limit pipeline workers after startup to two, capped by the startup worker count. |
 | `LARP_LAZY_PIPELINES=1` | Skip replay of the full pipeline list. Compute, bake, cull and previously used graphics pipelines still load at startup. Leave Lazy Pipeline Compilation off for the smoothest first visit to a scene. |
-| `LARP_DRAWN_CAP=6000` | Beddie: most previously drawn graphics pipelines to keep in memory, newest first. The default is 6000 with less than 24 GB of RAM or an 11 GB card, else no limit. `0` removes the limit. |
+| `LARP_DRAWN_CAP=6000` | Beddie: most previously drawn graphics pipelines to keep in memory, last used first. The default is 6000 with less than 24 GB of RAM or an 11 GB card, else no limit. `0` removes the limit. |
+| `LARP_RESIDENCY_PRIORITY=0` | Beddie: leave it to Windows which card memory moves to the PC first when the card is full. |
+| `LARP_D3D_BG_WORK=1` | Beddie: let the driver recompile shaders in the background. Windows allows turning this off in developer mode only. |
 | `LARP_PIPELINE_BANNER=startup` | Show compilation progress only during startup. The launcher's hide option still takes precedence. |
 | `LARP_KEEP_GRAPHICS_PIPELINES=base` | Keep extra base pipelines in RAM. `all` adds quad variants. Both can increase startup time and memory use. Extra retention stops below 4 GiB of physical or commit headroom. Leave unset for selective preloading. |
 | `LARP_RR_PREWARM_SR=0` | Skip early creation of the fallback upscaler on high-memory GPUs. |

@@ -48,6 +48,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use crate::residency::{Priority, of_texture, prioritize};
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::core::{GUID, HRESULT, IUnknown, Interface};
 
@@ -142,6 +143,18 @@ impl Pool {
     }
 }
 
+/// How long Windows should keep `pool`'s memory on a full card. `flags`: of
+/// a committed texture. The alias pool sets its own (`crate::poolheap`), and
+/// streamed textures are what should go first.
+fn priority_of(pool: Pool, flags: Option<D3D12_RESOURCE_FLAGS>) -> Option<Priority> {
+    match pool {
+        Pool::FrameGen | Pool::Sharpen | Pool::RayReconstruction => Some(Priority::High),
+        Pool::Textures => flags.map_or(Some(Priority::Raised), of_texture),
+        Pool::Copies | Pool::FedHeap | Pool::Geometry | Pool::RayTracing | Pool::Bind => Some(Priority::Raised),
+        Pool::Streamed | Pool::AliasPool | Pool::Upload | Pool::ReadBack | Pool::Diagnostics => None,
+    }
+}
+
 /// Where memory lies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(usize)]
@@ -184,7 +197,13 @@ fn sub(pool: usize, place: usize, bytes: u64) {
 pub(crate) fn committed(pool: Pool, heap: &D3D12_HEAP_PROPERTIES, resource: &ID3D12Resource) {
     // SAFETY: a plain query of a live resource.
     let desc = unsafe { resource.GetDesc() };
-    let bytes = if desc.Dimension == D3D12_RESOURCE_DIMENSION_BUFFER {
+    let buffer = desc.Dimension == D3D12_RESOURCE_DIMENSION_BUFFER;
+    if place_of(heap) == Place::Card
+        && let Some(priority) = priority_of(pool, (!buffer).then_some(desc.Flags))
+    {
+        prioritize(resource, priority);
+    }
+    let bytes = if buffer {
         desc.Width.next_multiple_of(64 << 10)
     } else {
         let Some(host) = crate::host::host() else { return };
@@ -199,6 +218,11 @@ pub(crate) fn committed(pool: Pool, heap: &D3D12_HEAP_PROPERTIES, resource: &ID3
 pub(crate) fn heap(pool: Pool, heap: &ID3D12Heap) {
     // SAFETY: a plain query of a live heap.
     let desc = unsafe { heap.GetDesc() };
+    if place_of(&desc.Properties) == Place::Card
+        && let Some(priority) = priority_of(pool, None)
+    {
+        prioritize(heap, priority);
+    }
     tag(heap, pool, place_of(&desc.Properties), desc.SizeInBytes);
 }
 

@@ -1,11 +1,106 @@
 //! Asynchronous paging for committed, read-only textures.
 //! Adapted from iPixzl/larp, a0267cf.
 
+//!
+//! And what Windows may move to the PC's memory first when the card is full
+//! ([`prioritize`]). Adapted from larp-more-better v0.5.1 (GPL-3.0).
+
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::core::Interface;
+
+/// How long Windows should keep a resource or heap in the card's memory.
+/// Everything starts at `NORMAL`, so on a full card render targets leave as
+/// readily as a texture far away, and each frame then waits for them to come
+/// back over the bus. Streamed textures stay at `NORMAL`: they go first, and
+/// only look softer for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Priority {
+    /// Written every frame: render targets, depth, frame generation's and
+    /// the upscaler passes' textures, the card's buffer heaps.
+    High,
+    /// Halfway from `NORMAL` to `HIGH`: textures and buffers shaders write,
+    /// ray tracing structures, copies of title memory.
+    Raised,
+}
+
+impl Priority {
+    const fn raw(self) -> D3D12_RESIDENCY_PRIORITY {
+        match self {
+            Self::High => D3D12_RESIDENCY_PRIORITY_HIGH,
+            Self::Raised => D3D12_RESIDENCY_PRIORITY(0x9000_0000_u32 as i32),
+        }
+    }
+}
+
+/// The priority of a texture the title made as an object, from its flags.
+/// `None`: read only, left as it is.
+pub(crate) fn of_texture(flags: D3D12_RESOURCE_FLAGS) -> Option<Priority> {
+    let has = |flag: D3D12_RESOURCE_FLAGS| flags.0 & flag.0 != 0;
+    if has(D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET) || has(D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL) {
+        Some(Priority::High)
+    } else if has(D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS) {
+        Some(Priority::Raised)
+    } else {
+        None
+    }
+}
+
+/// `LARP_RESIDENCY_PRIORITY=0` leaves every priority to Windows.
+fn priorities_on() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var("LARP_RESIDENCY_PRIORITY").map_or(true, |v| v.trim() != "0");
+        tracing::info!(on, "residency: what each frame writes is kept in card memory longest (LARP_RESIDENCY_PRIORITY)");
+        on
+    })
+}
+
+/// Sets the priority of a committed resource or a heap in the card's memory,
+/// never of a placed resource (its heap has one). A refusal changes nothing.
+pub(crate) fn prioritize(object: &ID3D12Pageable, priority: Priority) {
+    static REFUSED: AtomicBool = AtomicBool::new(false);
+    if !priorities_on() {
+        return;
+    }
+    let mut device: Option<ID3D12Device1> = None;
+    // SAFETY: a live object's device. The arrays hold one live object and its priority.
+    let set = unsafe {
+        object.GetDevice(&mut device).and_then(|()| {
+            let device = device.as_ref().ok_or_else(windows::core::Error::empty)?;
+            device.SetResidencyPriority(1, [Some(object.clone())].as_ptr(), [priority.raw()].as_ptr())
+        })
+    };
+    if let Err(error) = set
+        && !REFUSED.swap(true, Ordering::Relaxed)
+    {
+        tracing::info!(%error, "residency: Windows refused a priority, left as it is (said once)");
+    }
+}
+
+#[cfg(test)]
+mod priority_tests {
+    use super::*;
+
+    #[test]
+    fn what_a_frame_writes_outranks_what_it_only_reads() {
+        let [target, depth, written] = [
+            D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET,
+            D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL,
+            D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+        ];
+        assert_eq!(of_texture(D3D12_RESOURCE_FLAG_NONE), None);
+        assert_eq!(of_texture(D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE), None);
+        for flags in [target, depth, target | written, depth | written] {
+            assert_eq!(of_texture(flags), Some(Priority::High));
+        }
+        assert_eq!(of_texture(written), Some(Priority::Raised));
+        let order = [D3D12_RESIDENCY_PRIORITY_NORMAL, Priority::Raised.raw(), Priority::High.raw(), D3D12_RESIDENCY_PRIORITY_MAXIMUM];
+        assert!(order.map(|p| p.0 as u32).is_sorted_by(|a, b| a < b));
+    }
+}
 
 // Committed read-only textures can be created before paging completes.
 // Submitted lists wait on the GPU. A descriptor rewritten in place may

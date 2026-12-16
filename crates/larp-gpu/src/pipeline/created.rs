@@ -232,7 +232,6 @@ struct Disk {
     shaders: HashSet<String>,
     shaders_whole: u64,
     quads: HashSet<String>,
-    drawn: HashSet<String>,
 }
 
 static DISK: Mutex<Option<Disk>> = Mutex::new(None);
@@ -326,7 +325,6 @@ fn load_disk(dir: &Path) -> io::Result<Disk> {
         shaders,
         shaders_whole,
         quads: read_keys(&dir.join(QUADS_FILE)),
-        drawn: read_keys(&dir.join(DRAWN_FILE)),
     })
 }
 
@@ -430,7 +428,12 @@ pub(crate) fn save() -> Option<std::io::Result<(usize, usize)>> {
         // A metadata checkpoint can beat the first blob writer, and some
         // drivers never return a blob. The history needs its own directory.
         None => match std::fs::create_dir_all(dir).and_then(|()| load_disk(dir)) {
-            Ok(index) => disk.insert(index),
+            Ok(index) => {
+                if let Err(error) = tidy_drawn(&dir.join(DRAWN_FILE)) {
+                    tracing::debug!(%error, "pipelines: the drawn list keeps its repeats");
+                }
+                disk.insert(index)
+            }
             Err(e) => return Some(Err(e)),
         },
     };
@@ -450,7 +453,8 @@ pub(crate) fn save() -> Option<std::io::Result<(usize, usize)>> {
     let new_shaders: Vec<_> = fresh_shaders.into_iter().filter(|s| !disk.shaders.contains(&s.hash)).collect();
     let new: Vec<_> = fresh.into_iter().filter(|(key, _)| !disk.keys.contains(key)).collect();
     let new_quads: Vec<_> = fresh_quads.into_iter().filter(|key| !disk.quads.contains(key)).collect();
-    let new_drawn: Vec<_> = fresh_drawn.into_iter().filter(|key| !disk.drawn.contains(key)).collect();
+    // Those listed already too, once a run: the list is ordered by last use.
+    let new_drawn = fresh_drawn;
     let put_back = |new_shaders, new, new_quads: Vec<String>, new_drawn: Vec<String>| {
         if let Some(noted) = NOTED.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
             noted.fresh_shaders.extend::<Vec<_>>(new_shaders);
@@ -494,7 +498,7 @@ pub(crate) fn save() -> Option<std::io::Result<(usize, usize)>> {
     }
     if !new_drawn.is_empty() {
         match append_keys(&dir.join(DRAWN_FILE), &new_drawn) {
-            Ok(()) => disk.drawn.extend(new_drawn),
+            Ok(()) => {}
             Err(e) => {
                 put_back(Vec::new(), Vec::new(), Vec::new(), new_drawn);
                 return Some(Err(e));
@@ -825,6 +829,11 @@ pub(crate) fn drawn() -> HashSet<String> {
 // their measurement on an RX 7800 XT, or 400 MB and 1 GB for 6,000. A
 // pipeline past the cap is made at its first draw from its blob, so the
 // picture does not change. Offline preparation still covers the whole list.
+//
+// Theirs keeps the pipelines *first* drawn last, which drops those of the
+// first session (the player, the interface, the weather) before any other.
+// Here each run writes every pipeline it draws again, once, so the end of
+// the file is what was *used* last ([`tidy_drawn`] takes the repeats out).
 const DRAWN_CAP: usize = 6000;
 
 /// Installed RAM in whole GiB (a 24 GB PC reports 23) and card memory from
@@ -861,16 +870,39 @@ fn drawn_cap(asked: Option<&str>, ram_gib: Option<u64>, card_bytes: Option<u64>)
     }
 }
 
-/// The last `cap` distinct keys and how many others the list has.
+/// The `cap` distinct keys named last and how many others the list has.
 fn latest_keys(reader: impl BufRead, cap: usize) -> (HashSet<String>, usize) {
-    let (mut order, mut seen) = (Vec::new(), HashSet::new());
-    scan_key_lines(reader, |key| {
-        if seen.insert(key.to_owned()) {
-            order.push(key.to_owned());
-        }
-    });
+    let (mut order, _) = by_last_use(reader);
     let left_out = order.len().saturating_sub(cap);
     (order.split_off(left_out).into_iter().collect(), left_out)
+}
+
+/// The distinct keys, the one named last at the end, and the lines read.
+fn by_last_use(reader: impl BufRead) -> (Vec<String>, usize) {
+    let mut lines = Vec::new();
+    scan_key_lines(reader, |key| lines.push(key.to_owned()));
+    let count = lines.len();
+    let mut seen = HashSet::with_capacity(count);
+    let mut order: Vec<_> = lines.into_iter().rev().filter(|key| seen.insert(key.clone())).collect();
+    order.reverse();
+    (order, count)
+}
+
+/// Writes the drawn list anew without its repeats once they outnumber its
+/// keys. A run that ends in the middle leaves the list as it was.
+fn tidy_drawn(path: &Path) -> io::Result<()> {
+    let Ok(file) = std::fs::File::open(path) else { return Ok(()) };
+    let (order, lines) = by_last_use(BufReader::new(file));
+    if lines <= order.len() * 2 {
+        return Ok(());
+    }
+    let part = path.with_extension("part");
+    let mut out = BufWriter::new(std::fs::File::create(&part)?);
+    for key in &order {
+        writeln!(out, "{key}")?;
+    }
+    out.into_inner()?.sync_data()?;
+    std::fs::rename(part, path)
 }
 
 type Shaders = Vec<(&'static str, String)>;
@@ -1324,9 +1356,28 @@ mod tests {
         let text = format!("{}\n{}\ntorn\n{}\n{}\n{}", key(1), key(2), key(1), key(3), key(4));
         let read = |cap| latest_keys(text.as_bytes(), cap);
         assert_eq!(read(2), (HashSet::from([key(3), key(4)]), 2));
+        // 1 was drawn again after 2, so 2 goes first though 1 is older.
+        assert_eq!(read(3), (HashSet::from([key(1), key(3), key(4)]), 1));
         assert_eq!(read(4).1, 0);
         assert_eq!(read(usize::MAX).0, read_key_lines(text.as_bytes()));
         assert_eq!(latest_keys(&b""[..], 2), (HashSet::new(), 0));
+    }
+
+    #[test]
+    fn the_drawn_list_is_tidied_only_when_repeats_outnumber_keys_and_keeps_its_order() -> io::Result<()> {
+        let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
+        let path = std::env::temp_dir().join(format!("larp-drawn-{}-{nonce}.txt", std::process::id()));
+        let lines = |keys: &[u32]| keys.iter().map(|n| format!("{n:032x}\n")).collect::<String>();
+        tidy_drawn(&path)?;
+        assert!(!path.exists());
+        std::fs::write(&path, lines(&[1, 2, 3, 1, 2, 3]))?;
+        tidy_drawn(&path)?;
+        assert_eq!(std::fs::read_to_string(&path)?, lines(&[1, 2, 3, 1, 2, 3]));
+        append_keys(&path, &[format!("{:032x}", 1)])?;
+        tidy_drawn(&path)?;
+        assert_eq!(std::fs::read_to_string(&path)?, lines(&[2, 3, 1]));
+        assert!(!path.with_extension("part").exists());
+        std::fs::remove_file(path)
     }
 
     #[test]

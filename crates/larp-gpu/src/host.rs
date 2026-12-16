@@ -2271,6 +2271,31 @@ fn adapter_filter_rejects_software_and_accepts_both_hardware_vendors() {
     assert!(!hardware_adapter(&desc));
 }
 
+/// Drivers compile shaders again in the background for minutes after their
+/// pipelines are made, on processor threads a slower PC has no room for. An
+/// earlier run measured 1,000-1,200 ms a frame with those threads and
+/// 830-950 ms from the moment they stopped. Windows takes this only in
+/// developer mode and refuses it elsewhere, which changes nothing.
+/// `LARP_D3D_BG_WORK=1` leaves the threads alone. (larp-more-better v0.5.1.)
+fn stop_background_compiles(device: &ID3D12Device) {
+    if on_wine() || std::env::var_os("LARP_D3D_BG_WORK").is_some_and(|v| v == "1") {
+        return;
+    }
+    // SAFETY: a plain call on a live device; no event and no answer asked for.
+    let stopped = device.cast::<ID3D12Device6>().and_then(|device| unsafe {
+        device.SetBackgroundProcessingMode(
+            D3D12_BACKGROUND_PROCESSING_MODE_DISABLE_BACKGROUND_WORK,
+            D3D12_MEASUREMENTS_ACTION_KEEP_ALL,
+            None,
+            None,
+        )
+    });
+    match stopped {
+        Ok(()) => tracing::info!("host device: the driver's background shader compiles are off (LARP_D3D_BG_WORK)"),
+        Err(error) => tracing::info!(%error, "host device: the driver keeps compiling in the background (Windows allows a change in developer mode only)"),
+    }
+}
+
 fn create(usage: HostUse) -> Result<Host, DeviceFailure> {
     // Before the device: vkd3d-proton reads its options when it is made.
     crate::pipeline::prepare_host();
@@ -2365,12 +2390,7 @@ fn create(usage: HostUse) -> Result<Host, DeviceFailure> {
             #[cfg(feature = "aftermath")]
             crate::aftermath::initialize(&device);
         }
-        // The runtime's background work (the driver compiling shaders again
-        // on the "D3D Background Thread"s, for minutes after pipelines were
-        // made or loaded) is left as it is: while those threads ran, the
-        // same shot took 1,000-1,200 ms a frame, and 830-950 ms from the
-        // moment they stopped (one run), but whether
-        // the card is slower with the shaders it then keeps is not known.
+        stop_background_compiles(&device);
         // the widest wave the GPU runs: 32 (NVIDIA) gets console wave64 compute programs whose
         // cross-lane code stays in 32-lane halves translated for waves of 32
         let mut o1 = D3D12_FEATURE_DATA_D3D12_OPTIONS1::default();
