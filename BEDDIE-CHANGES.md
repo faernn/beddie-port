@@ -60,6 +60,10 @@ Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 - `play-coach.ts`: yükseltme modu Otomatik ise Series S'te Quality, Series X'te Performance sayılır (0.7.6'nın yeni varsayılanı).
 - Işığı dörde bölme hâlâ kapalı. 0.7.6 çizgilenmeyi düzelttiğini söylüyor, oyunda doğrulanınca açılabilir.
 
+## Sürüm çıkarma
+
+`main` dalında "Build Beddie" bitince `.github/release-notes.md` içindeki sürüm numarasını güncelle ve etiketi gönder: `git tag v1.0.1 && git push beddie v1.0.1`. `release.yml` aynı kaynaktan derlenmiş paketi bulup Releases sayfasına koyar.
+
 ## İlk sürümden önce
 
 - [ ] Oyunda dene. GitHub derlemesi geçiyor ve launcher açılıyor, motor oyunda henüz denenmedi.

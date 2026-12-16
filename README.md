@@ -1,20 +1,30 @@
 <p align="center"><img src=".github/assets/beddie-logo.png" width="520" alt="Beddie"></p>
 
+<p align="center"><a href="https://github.com/faernn/beddie-port/releases/latest"><b>⬇ İndir / Download</b></a></p>
+
 <p align="center"><a href="#türkçe">Türkçe</a> · <a href="#english">English</a></p>
 
 ![Beddie launcher](.github/assets/beddie-launcher.png)
 
 ## Türkçe
 
-Beddie, [VODKA](https://github.com/skuza-oss/vodka) 0.7.6 üzerine kurulu bir Windows D3D12 uyumluluk katmanı ve launcher'dır. Amacı 6 ve 8 GB ekran kartlarında dengeli VRAM kullanımı ve düzenli kare akışıdır. Bilgisayarını tanır ve ona uygun üç seçenek sunar.
+Beddie, [VODKA](https://github.com/skuza-oss/vodka) 0.7.6 üzerine kurulu bir Windows D3D12 uyumluluk katmanı ve launcher'dır. Amacı 6 ve 8 GB ekran kartlarında dengeli VRAM kullanımı ve düzenli kare akışıdır. Bilgisayarını tanır ve ona uygun seçenekler sunar.
 
-> **Durum: geliştirme aşamasında.** Henüz derlenmiş sürüm yok. Kod Windows hedefi için tip denetiminden geçti, ama tam derleme yapılmadı ve oyunda ölçülmedi.
+### İndirme ve kurulum
+
+**[Son sürümü indir](https://github.com/faernn/beddie-port/releases/latest)** (`Beddie-win64.zip`). VODKA'nın kurulu olması gerekmez.
+
+1. ZIP'i SSD'de yeni bir klasöre çıkar.
+2. `beddie-launcher.exe` dosyasını aç ve oyun klasörünü seç.
+3. Görünümünü seç ve **Oyna**'ya bas. Eksik bileşenler (D3D12, DLSS) kendiliğinden iner.
+
+> **Durum: erken sürüm.** RTX 4050 6 GB, i5-13420H ve 16 GB RAM'de şehir içinde 1080p çıkışta 15-18 gerçek FPS, 2× kare oluşturmayla ekranda 31-37 FPS ölçüldü. İşlemci kullanımı yüksek, üzerinde çalışılıyor. AMD kartlarda henüz ölçülmedi.
 
 ### VODKA'dan farkı
 
 - **Bilgisayarına göre üç seçenek:** Akıcı, Dengeli ve Net. Ekran kartının modeline ve belleğine, işlemci çekirdeklerine ve ekran çözünürlüğüne göre ayarlanır. Önerilen seçenek işaretlidir ve yeni kurulumda kendiliğinden seçilir. Senin yaptığın ayarların üzerine yazmaz.
-- **Güçlü karta dördüncü seçenek, Konsol:** 12 GB ve üstü RTX kartlarda görünür. PS5 Pro'ya yakın görüntü için gölge, ışık, su ve saç gibi 46 ayarı birlikte açar. Başka seçeneğe geçince hepsi eski hâline döner. Ayarlar: @h4nkick ve [larp-more-better](https://github.com/larp-more-better/larp-more-better).
-- **Her seçenekte 2× kare oluşturma:** kart "30 → 60 FPS" gibi hem gerçek hem ekrandaki hızı yazar. Küçük kartlar buna yer açmak için doku ayrıntısından verir.
+- **Dördüncü seçenek, Konsol:** 16 GB ve üstü kartlar için. Daha az VRAM'de üzerinde "Bu PC için önerilmez" yazar. PS5 Pro'ya yakın görüntü için gölge, ışık, su ve saç gibi 46 ayarı birlikte açar. Başka seçeneğe geçince hepsi eski hâline döner. Ayarlar: @h4nkick ve [larp-more-better](https://github.com/larp-more-better/larp-more-better).
+- **Her seçenekte 2× kare oluşturma:** kartın üzerinde DLSS modu, doku ayrıntısı, trafik ve görüş mesafesi yazar. Küçük kartlar buna yer açmak için doku ayrıntısından verir.
 - **Oynadıkça kendini ayarlar:** Beddie oyun sırasında gerçek FPS'i, ekran kartı süresini ve VRAM'i ölçer. Oyun kapanınca gerekiyorsa tek bir ayarı kendisi hafifletir (ışın izleme, texture, görüntü boyutu veya kalabalık), ne yaptığını yazar ve tek tıkla geri alınır. FPS sınırını düşürmeyi ya da bir üst seçeneğe çıkmayı yalnızca önerir. Ayarları kendin seçtiysen hiçbir şeye dokunmaz, yalnızca önerir. Ölçümler bilgisayarından çıkmaz.
 - **Uzun oynayışta daha az VRAM:** VODKA'nın bellekte tuttuğu "daha önce çizilmiş" pipeline listesi her oturumda büyür. Beddie, 24 GB'tan az RAM'i veya 11 GB'tan az VRAM'i olan bilgisayarlarda **en son kullanılan** 6000 tanesini tutar. Görüntü değişmez. Uzun süredir kullanılmayan bir pipeline yeniden gerektiğinde kısa bir takılma olabilir. Fikir: [clancy-larp](https://github.com/ka1qux/clancy-larp).
 - **VRAM dolunca daha az takılma:** Windows'a hangi belleğin kartta kalması gerektiği söylenir. Her karede yazılan hedefler ve kare oluşturma belleği en son, uzaktaki dokular ilk çıkarılır. Kaynak: [larp-more-better](https://github.com/larp-more-better/larp-more-better).
@@ -53,15 +63,23 @@ Motorda bu değişiklikler dışında kalan her şey VODKA ile aynıdır. Her bi
 
 ### Derleme
 
-GitHub'da: **Actions → Build Beddie → Run workflow**. Bitince `beddie-win64` paketini aynı sayfadan indir. Kendi bilgisayarında: Rust (MSVC), LLVM, Windows SDK, Node ve pnpm gerekir. Adımlar için [VODKA README](UPSTREAM-README.md#build-from-source).
+Hazır sürüm [Releases](https://github.com/faernn/beddie-port/releases/latest) sayfasında. Kendi bilgisayarında: Rust (MSVC), LLVM, Windows SDK, Node ve pnpm gerekir. Adımlar için [VODKA README](UPSTREAM-README.md#build-from-source).
 
 ## English
 
 Beddie is a Windows D3D12 compatibility layer and launcher built on [VODKA](https://github.com/skuza-oss/vodka) 0.7.6. It aims for balanced VRAM use and even frame delivery on 6 and 8 GB graphics cards, and offers three looks worked out for your PC.
 
-> **Status: in development.** There is no public release yet. It builds for Windows, but nothing has been measured in game.
+### Download
 
-**What differs from VODKA:** three looks (Smooth, Balanced, Sharp) tuned for the model and memory of your card, your processor and your screen, with the recommended one picked on a new installation and 2× frame generation in all of them; a fourth look, Console, on RTX cards with 12 GB or more, close to the PS5 Pro's picture with community settings by @h4nkick; a tighter hold on the VRAM budget that keeps nearby textures sharper on small cards, from VODKA's [PR #3040](https://github.com/skuza-oss/vodka/pull/3040) by pitxyqq, retuned for 6 GB; after play, at most one lighter setting put in by itself from the real FPS, card time and VRAM measured on your own PC, with one click to undo it (a lower cap, a heavier look and any change to settings of your own are only suggested); engine features that come on when they help: frames spread evenly while the cap is out of reach, the interface drawn at 1080p on small cards, streamed disk reads behind the game's own, FSR's pictures shown from a queue of their own; a cap of 6,000 on the previously drawn pipelines kept in memory on PCs with under 24 GB of RAM or an 11 GB card, the last used first, after an idea in [clancy-larp](https://github.com/ka1qux/clancy-larp); card memory priorities that keep what each frame writes on the card and let distant textures go first, adapted from [larp-more-better](https://github.com/larp-more-better/larp-more-better); even frame starts after a late frame, the frame's recording threads ahead of background jobs, bursts of buffer views spread over cores, and no trimming of the driver's shader cache during play, from [vodka-rdna](https://github.com/VGLALALA/vodka-rdna) and [larp-dilih](https://github.com/RicerBoy/DropItLikeItsHot); buffer copies and memory blocks made before the draw that needs them while the card has room, after larp-dilih, and the game's share of VRAM reserved with Windows, after [funk-larp](https://github.com/funkyraptorzz/funk-larp); an optional screen refresh rate that the FPS divides evenly, for screens without G-SYNC or FreeSync, after an idea in [AMER](https://github.com/MorizBrasco/amer); a simpler launcher (five tabs, one Play button, expert settings behind a toggle) with matching in-game panel colours, and VODKA's updater switched off so it cannot overwrite Beddie. The rest of the engine is VODKA's.
+**[Get the latest release](https://github.com/faernn/beddie-port/releases/latest)** (`Beddie-win64.zip`). You don't need VODKA installed.
+
+1. Extract the ZIP to a new folder on an SSD.
+2. Open `beddie-launcher.exe` and choose your game folder.
+3. Pick a look and press **Play**. Missing components (D3D12, DLSS) are downloaded for you.
+
+> **Status: early release.** On an RTX 4050 6 GB, i5-13420H and 16 GB of RAM, driving in the city at 1080p output held 15-18 real FPS, 31-37 on screen with 2× frame generation. Processor use is high and being worked on. Not yet measured on AMD cards.
+
+**What differs from VODKA:** three looks (Smooth, Balanced, Sharp) tuned for the model and memory of your card, your processor and your screen, with the recommended one picked on a new installation and 2× frame generation in all of them; a fourth look, Console, made for cards with 16 GB or more, close to the PS5 Pro's picture with community settings by @h4nkick; a tighter hold on the VRAM budget that keeps nearby textures sharper on small cards, from VODKA's [PR #3040](https://github.com/skuza-oss/vodka/pull/3040) by pitxyqq, retuned for 6 GB; after play, at most one lighter setting put in by itself from the real FPS, card time and VRAM measured on your own PC, with one click to undo it (a lower cap, a heavier look and any change to settings of your own are only suggested); engine features that come on when they help: frames spread evenly while the cap is out of reach, the interface drawn at 1080p on small cards, streamed disk reads behind the game's own, FSR's pictures shown from a queue of their own; a cap of 6,000 on the previously drawn pipelines kept in memory on PCs with under 24 GB of RAM or an 11 GB card, the last used first, after an idea in [clancy-larp](https://github.com/ka1qux/clancy-larp); card memory priorities that keep what each frame writes on the card and let distant textures go first, adapted from [larp-more-better](https://github.com/larp-more-better/larp-more-better); even frame starts after a late frame, the frame's recording threads ahead of background jobs, bursts of buffer views spread over cores, and no trimming of the driver's shader cache during play, from [vodka-rdna](https://github.com/VGLALALA/vodka-rdna) and [larp-dilih](https://github.com/RicerBoy/DropItLikeItsHot); buffer copies and memory blocks made before the draw that needs them while the card has room, after larp-dilih, and the game's share of VRAM reserved with Windows, after [funk-larp](https://github.com/funkyraptorzz/funk-larp); an optional screen refresh rate that the FPS divides evenly, for screens without G-SYNC or FreeSync, after an idea in [AMER](https://github.com/MorizBrasco/amer); a simpler launcher (five tabs, one Play button, expert settings behind a toggle) with matching in-game panel colours, and VODKA's updater switched off so it cannot overwrite Beddie. The rest of the engine is VODKA's.
 
 **Requirements:** Windows 10/11 x64, an AVX2 CPU, an NVIDIA GeForce RTX card (AMD RDNA 2 and newer is experimental), and your own copy of the game. 16 GB of RAM and an SSD are recommended.
 

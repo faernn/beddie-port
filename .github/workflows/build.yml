@@ -6,8 +6,8 @@ on:
     branches: [beddie, main]
     paths-ignore:
       - '**/*.md'
-      - '.github/assets/**'
-      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/**'
+      - '!.github/workflows/build.yml'
   workflow_dispatch:
 
 permissions:
