@@ -43,6 +43,7 @@ Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
   - Üstteki shader yükleme çubuğu (`pipeline/make.rs` `progress_panel`), VRAM ve bellek uyarıları, "FPS'i sınırlayan" çubuğu (`overlay/advisor.rs`) aynı tasarımda.
   - Türkçe: `overlay/words.rs` ve `overlay/tr.txt` (422 satırın üstünde). Launcher dili Türkçeyse `LARP_OVERLAY_LANG=tr` gönderir. Diğer dillerde İngilizce kalır. Menüye yeni bir yazı eklenip çevrilmezse test uyarır.
 - Launcher: "Alternatif shader dosyaları, düzeltme gerekiyor" uyarısı Beddie derlemelerinde hep yanlış çıkıyordu. Launcher paketi VODKA'nın kendi parmak iziyle karşılaştırıyordu. Artık her derleme kendi paketinin parmak izini taşır (`launcher/src-tauri/build.rs`, `BEDDIE_SHADER_PACK`).
+- Launcher: yeni bir klasöre çıkarılan sürüm artık kendi `vodka.exe` dosyasını çalıştırır (`config.rs` `adopt_core`). Eskiden kayıtlı yol önceki klasörü gösterdiği için yeni launcher eski motoru açıyordu. İlk açılışta eski klasördeki bileşenler (DLSS, Streamline, FSR...) ve `mods` klasörü de kopyalanır. `vodka.exe` yanına konan yamalar kopyalanmaz.
 - Launcher dosyasının adı `beddie-launcher.exe`. Motorun adı `vodka.exe` olarak kaldı: NVIDIA sürücü profili ve komut dosyaları o adı kullanır.
 - Güncelleyici arayüzde kapalı (`launcher/src/brand.ts`). Uygulama kimliği `app.beddie.launcher`.
 

@@ -249,6 +249,10 @@ impl Config {
                     .ok()
                     .and_then(|exe| exe.parent().map(Path::to_owned));
                 let mut dirty = crate::platform::migrate_core(&mut config.paths, beside.as_deref());
+                #[cfg(windows)]
+                if let Some(beside) = &beside {
+                    dirty |= adopt_core(base, &mut config.paths, beside);
+                }
                 let workers = config.launch.subrender_workers;
                 if workers != 0 && !(5..=8).contains(&workers) {
                     config.launch.subrender_workers = workers.clamp(5, 8);
@@ -506,6 +510,75 @@ pub fn validate_path(key: &str, path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Beddie: a release unpacked into a folder of its own starts its own core.
+/// The saved path names the folder before it, and as long as that one is kept
+/// the new launcher went on starting the old core. Done once for each folder
+/// the launcher is started from, so that a core chosen by hand afterwards
+/// stays. The components and mods of the old folder come along where the new
+/// one has none: they are downloads of several hundred megabytes.
+#[cfg(any(windows, test))]
+pub fn adopt_core(base: &Path, paths: &mut Paths, beside: &Path) -> bool {
+    const PARTS: [&str; 9] = [
+        "D3D12", "dlss", "dlss-nr-compat", "dlss-int8", "fsr", "xess", "streamline", "mfg", "mods",
+    ];
+    const FILES: [&str; 2] = ["SDL3.dll", "sdl3-license.txt"];
+    let own = beside.join("vodka.exe");
+    let marker = base.join("core-folder.txt");
+    let here = beside.to_string_lossy().into_owned();
+    if !own.is_file() || std::fs::read_to_string(&marker).is_ok_and(|seen| seen == here) {
+        return false;
+    }
+    // Where this cannot be noted it would be done at every start, over the
+    // player's own choice.
+    if std::fs::write(&marker, &here).is_err() {
+        return false;
+    }
+    let same = |a: &Path, b: &Path| matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b);
+    if same(&paths.larp_exe, &own) {
+        return false;
+    }
+    if let Some(old) = paths.larp_exe.parent().filter(|old| old.is_absolute() && old.is_dir()) {
+        for part in PARTS {
+            copy_missing(&old.join(part), &beside.join(part));
+        }
+        for file in FILES {
+            let (from, to) = (old.join(file), beside.join(file));
+            if from.is_file() && !to.exists() {
+                let _ = std::fs::copy(from, to);
+            }
+        }
+        // The old folder's own pack does not belong to the new core.
+        if same(&paths.shader_replace, &old.join("shader-replace")) {
+            paths.shader_replace = PathBuf::new();
+        }
+    }
+    paths.larp_exe = own;
+    true
+}
+
+/// Copies folder `from` to `to` unless there is one. What fails is left out:
+/// the System page shows a component that is not whole, and repairs it.
+#[cfg(any(windows, test))]
+fn copy_missing(from: &Path, to: &Path) {
+    if to.exists() || !from.is_dir() {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(from) else { return };
+    if std::fs::create_dir(to).is_err() {
+        return;
+    }
+    for entry in entries.flatten() {
+        // (A link is neither, and is not followed.)
+        match entry.file_type() {
+            Ok(kind) if kind.is_dir() => copy_missing(&entry.path(), &to.join(entry.file_name())),
+            Ok(kind) if kind.is_file() => {
+                let _ = std::fs::copy(entry.path(), to.join(entry.file_name()));
+            }
+            _ => {}
+        }
+    }
+}
+
 #[cfg(any(windows,test))]
 pub fn migrate_core_exe(paths: &mut Paths, beside: Option<&Path>) -> bool {
     let is_legacy_name = paths
@@ -537,6 +610,50 @@ pub fn migrate_core_exe(paths: &mut Paths, beside: Option<&Path>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_folder_starts_its_own_core_once_and_brings_the_components() {
+        let temp = tempfile::tempdir().unwrap();
+        let [base, old, new] = ["base", "old", "new"].map(|name| {
+            let dir = temp.path().join(name);
+            std::fs::create_dir(&dir).unwrap();
+            dir
+        });
+        let write = |file: PathBuf, text: &str| {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        };
+        let read = |file: PathBuf| std::fs::read_to_string(file).unwrap();
+        for (file, text) in [
+            ("vodka.exe", "old"), ("shader-replace/a.dxil", "old"), ("dlss/nvngx_dlss.dll", "dlss"),
+            ("mfg/dlssg_sm86/backend/b.dll", "mfg"), ("fsr/f.dll", "old"), ("mods/m.asi", "mod"), ("SDL3.dll", "sdl"),
+        ] {
+            write(old.join(file), text);
+        }
+        write(new.join("shader-replace/a.dxil"), "new");
+        write(new.join("fsr/f.dll"), "new");
+        let mut paths = Paths {
+            larp_exe: old.join("vodka.exe"),
+            shader_replace: old.join("shader-replace"),
+            ..Paths::default()
+        };
+        assert!(!adopt_core(&base, &mut paths, &new), "no core beside the launcher");
+        write(new.join("vodka.exe"), "new");
+        assert!(adopt_core(&base, &mut paths, &new));
+        assert_eq!(paths.larp_exe, new.join("vodka.exe"));
+        assert_eq!(paths.shader_replace, PathBuf::new());
+        assert_eq!(read(new.join("dlss/nvngx_dlss.dll")), "dlss");
+        assert_eq!(read(new.join("mfg/dlssg_sm86/backend/b.dll")), "mfg");
+        assert_eq!(read(new.join("mods/m.asi")), "mod");
+        assert_eq!(read(new.join("SDL3.dll")), "sdl");
+        assert_eq!(read(new.join("fsr/f.dll")), "new", "what the new folder has stays");
+        assert_eq!(read(new.join("shader-replace/a.dxil")), "new");
+        assert!(old.join("dlss/nvngx_dlss.dll").is_file(), "the old folder is left as it is");
+        // A core chosen by hand afterwards stays.
+        paths.larp_exe = old.join("vodka.exe");
+        assert!(!adopt_core(&base, &mut paths, &new));
+        assert_eq!(paths.larp_exe, old.join("vodka.exe"));
+    }
 
     #[test]
     fn runner_check_uses_both_selected_and_resolved_names() {
