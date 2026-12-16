@@ -40,6 +40,15 @@
 //!   is not a Windows thread: it takes its creator's mask (Linux), which is
 //!   all of the process's processors unless a bound thread created it. A host
 //!   whose cores are all alike to the process binds nothing.
+//!
+//!   Beddie: without `LARP_CORES`, a hybrid processor whose fast cores have
+//!   fewer hardware threads than the console's fourteen processors (4P+4E,
+//!   6P+8E, 8P+12E without SMT) keeps only the title's main thread and the
+//!   layer's frame threads on them. The threads the title makes run on every
+//!   core: bound as well, fourteen threads and more shared eight processors on
+//!   an i5-13420H beside four slow cores that had background work alone. The
+//!   bound comes from larp-more-better 0.6.0 (which binds nothing there) and
+//!   funk-larp's `hybrid`, both GPL-3.0-or-later. `LARP_CORES=fast` binds all.
 //! - `primary`: like `fast`, with one allowed hardware thread per selected core.
 //! - `title`: the process is not bound, and a mask of console processors is
 //!   translated: each console processor is one host core, taken in the
@@ -295,6 +304,12 @@ fn spare_cores(allowed: u64, fast: u64) -> u64 {
     if slow.count_ones() >= 4 && (allowed & fast).count_ones() >= 4 { slow } else { 0 }
 }
 
+/// Whether a hybrid processor's fast cores cannot give each console processor
+/// one of their own, with slow cores to take the rest.
+fn too_few_fast(allowed: u64, fast: u64, bound: u64) -> bool {
+    spare_cores(allowed, fast) != 0 && (bound.count_ones() as usize) < CONSOLE_PROCESSORS
+}
+
 fn background_ecores_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
@@ -352,6 +367,8 @@ pub(crate) fn bind_background_ecores(ecores_only: bool) {
 #[derive(Clone, Copy, Default)]
 struct Placement {
     bound: Option<usize>,
+    /// The threads the title makes are left to every core (the module's text).
+    workers_free: bool,
     primary: Option<usize>,
     physical: usize,
 }
@@ -395,6 +412,7 @@ fn select_cores(cores: &[(u8, u64)], allowed: u64, preferred: u64, fast: u64, mo
     };
     Placement {
         bound,
+        workers_free: false,
         primary: restrict(primary),
         physical: primary.count_ones() as usize,
     }
@@ -416,7 +434,10 @@ fn chosen() -> Placement {
         tracing::info!("thread placement: the host does not describe its cores in one group; nothing is bound");
         return Placement::default();
     };
-    let selected = select_cores(&cores, allowed as u64, better, fast, mode());
+    let mut selected = select_cores(&cores, allowed as u64, better, fast, mode());
+    if std::env::var_os("LARP_CORES").is_none() {
+        selected.workers_free = selected.bound.is_some_and(|bound| too_few_fast(allowed as u64, fast, bound as u64));
+    }
     if matches!(mode(), Mode::Title | Mode::Free) {
         return selected;
     }
@@ -435,6 +456,7 @@ fn chosen() -> Placement {
         bound = listed(wanted as u64),
         free = listed(allowed as u64),
         background = ?background_ecores_mask().map(|m| listed(m as u64)),
+        title_workers_on_all = selected.workers_free,
         "thread placement: selected title and background processors"
     );
     selected
@@ -671,10 +693,17 @@ extern "system" fn title_start(start: *mut c_void) -> u32 {
     // The title sets audio priority on suspended threads before ResumeThread.
     // MMCSS is caller-only. Read our own priority here, avoiding stale thread
     // IDs, a cross-thread handshake and checks in the packet or sleep paths.
-    if audio_mmcss() {
+    let workers_free = placement().workers_free;
+    if audio_mmcss() || workers_free {
         // SAFETY: the pseudo-handle refers to this newly started thread.
         let priority = unsafe { windows_sys::Win32::System::Threading::GetThreadPriority(current_thread()) };
-        ensure_title_audio(priority, register_pro_audio);
+        // The title's sound stays on the fast cores: on the slow ones it crackles.
+        if workers_free && priority == THREAD_PRIORITY_TIME_CRITICAL {
+            bind(current_thread(), Side::Title);
+        }
+        if audio_mmcss() {
+            ensure_title_audio(priority, register_pro_audio);
+        }
     }
     let result = start(parameter);
     if TITLE_ATTEMPTED.get() {
@@ -730,7 +759,7 @@ pub extern "system" fn CreateThread(
     } else {
         (start, parameter, None)
     };
-    let bind_before_start = bound_to().is_some();
+    let bind_before_start = bound_to().is_some() && !placement().workers_free;
     let host_flags = if bind_before_start { flags | CREATE_SUSPENDED } else { flags };
     let thread = create(attributes, stack, start, parameter, host_flags, id);
     if thread.is_null() {
@@ -1080,7 +1109,7 @@ pub(crate) fn module() -> HleModule {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use super::{AudioCores, CONSOLE_PROCESSORS, Mode, fastest_mask, largest_cache_mask, select_cores};
+    use super::{AudioCores, CONSOLE_PROCESSORS, Mode, fastest_mask, largest_cache_mask, select_cores, too_few_fast};
 
     pub(crate) fn frame_counts(physical: usize, smt: bool, efficiency: usize) -> (usize, usize) {
         let width = if smt { 2 } else { 1 };
@@ -1423,6 +1452,19 @@ pub(crate) mod tests {
             ),
             larger_cache
         );
+    }
+
+    #[test]
+    fn the_title_s_threads_get_every_core_where_the_fast_ones_are_few() {
+        // i5-13420H: 4P with SMT and 4E. 6P+8E. 8P+12E without SMT.
+        assert!(too_few_fast(0xfff, 0xff, 0xff));
+        assert!(too_few_fast(0xf_ffff, 0xfff, 0xfff));
+        assert!(too_few_fast(0xf_ffff, 0xff, 0xff));
+        // 8P+8E with SMT has sixteen. A Ryzen's second CCD is no slow core.
+        assert!(!too_few_fast(0xff_ffff, 0xffff, 0xffff));
+        assert!(!too_few_fast(0xff_ffff, 0xff_ffff, 0xfff));
+        // Two slow cores are kept as they were.
+        assert!(!too_few_fast(0x3ff, 0xff, 0xff));
     }
 
     #[test]
