@@ -603,9 +603,15 @@ impl AliasPolicy {
         shares
     }
 
+    /// Beddie: never by itself on a 6 GB card. The pool is laid out at
+    /// start-up, when the card is nearly empty, so there was always room, and
+    /// the game paid for it later: 504 MB where VODKA 0.7.0 took 394, with
+    /// 128 MB of it for this rule, on a card 0.5 GB over its budget. What the
+    /// rule guards against is coloured dots near waterlines.
+    /// `LARP_ALIAS_OWN=26` keeps it on any card.
     fn fits(&self, memory: Option<crate::cardmem::Figures>, bytes: u64) -> bool {
         !self.automatic || memory.is_some_and(|f| {
-            bytes <= f.target().saturating_sub(f.used).saturating_sub(f.reserve())
+            !f.is_six() && bytes <= f.target().saturating_sub(f.used).saturating_sub(f.reserve())
         })
     }
 }
@@ -1393,6 +1399,10 @@ mod alias_policy_tests {
         assert!(!auto.fits(Some(memory), room + 1));
         assert!(!auto.fits(Some(Figures { used: 8 << 30, ..memory }), 1));
         assert!(!auto.fits(None, 1));
+        // The RTX 4050's budget at start-up: nearly all of it is free.
+        let six = Figures { used: 1281 << 20, budget: 5096 << 20, ..memory };
+        assert!(!auto.fits(Some(six), 1));
+        assert!(AliasPolicy::new(Some("26"), None, None).fits(Some(six), 504 << 20));
         let forced = AliasPolicy::new(Some("26"), None, None);
         assert!(forced.fits(None, 1));
     }
