@@ -470,6 +470,13 @@ html[dir="rtl"] .look-text {
   transform: skewX(var(--slant));
 }
 
+/* The console look on a card with too little memory for it. */
+.look-badge.too-heavy {
+  background: rgb(5 8 14 / 0.86);
+  box-shadow: inset 0 0 0 1px var(--warn);
+  color: var(--warn);
+}
+
 .look-text small {
   color: #d3e4ee;
   font-size: 13.5px;
@@ -478,7 +485,8 @@ html[dir="rtl"] .look-text {
 }
 
 .look-card[aria-checked="true"] .look-text {
-  padding: 22px 66px;
+  padding: 20px 60px;
+  background: linear-gradient(transparent 6%, rgb(5 8 14 / 0.9) 62%);
 }
 
 .look-card[aria-checked="true"] strong {
@@ -493,8 +501,8 @@ html[dir="rtl"] .look-text {
 .look-tags {
   display: none;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 8px;
+  gap: 7px 6px;
+  margin-top: 6px;
 }
 
 .look-card[aria-checked="true"] .look-tags {
@@ -514,6 +522,10 @@ html[dir="rtl"] .look-text {
   padding-block: 10px;
 }
 
+.play-stack:has(.play-advice:not([hidden])) .look-tags span:nth-child(n + 3) {
+  display: none;
+}
+
 .play-stack:has(.play-advice:not([hidden])) .look-card[aria-checked="true"] strong {
   font-size: 30px;
 }
@@ -523,14 +535,14 @@ html[dir="rtl"] .look-text {
   unicode-bidi: isolate;
   position: relative;
   z-index: 0;
-  padding: 4px 11px;
-  font-size: 13.5px;
+  padding: 3px 8px;
+  font-size: 12px;
   font-style: italic;
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .look-tags span::before {
-  background: rgb(5 8 14 / 0.82);
+  background: rgb(38 54 72 / 0.92);
 }
 
 .play-stack .quick-runtime {

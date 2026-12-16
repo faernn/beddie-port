@@ -155,7 +155,7 @@ const presetNotes: Record<string, string> = {
   smooth: 'Lightest on your card. Pick this if the game stutters.',
   balanced: 'A good mix of speed and picture.',
   sharp: 'Clearest picture. Asks the most of your card.',
-  console: 'Close to a PS5 Pro. Needs a strong card.',
+  console: 'Close to a PS5 Pro. Made for cards with 16 GB of VRAM.',
 }
 
 function renderPresetCards(): string {
@@ -169,6 +169,7 @@ function renderPresetCards(): string {
       tabindex="${item === entry ? 0 : -1}"${state.hardwarePending ? ' disabled' : ''}>
       <span class="look-in"><span class="look-art"></span><span class="look-text">
         ${item.recommended && known ? `<span class="look-badge">${tx('Best for this PC')}</span>` : ''}
+        ${item.tooHeavy && known ? `<span class="look-badge too-heavy">${tx('Not recommended for this PC')}</span>` : ''}
         <strong>${tx(item.label)}</strong><small>${tx(presetNotes[item.id])}</small>
         <span class="look-tags">${item.tags.map(tag => `<span>${esc(tag)}</span>`).join('')}</span>
       </span></span>

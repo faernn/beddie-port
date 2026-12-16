@@ -2,7 +2,7 @@ import { consoleSettings, valuesAfter, valuesBefore } from './console-look'
 import { advancedEngineFields, graphicsTabFields, postfxFields, upscalingTabFields, worldFields } from './controls'
 import { t } from './i18n'
 import { flushSettingWrites, refreshSettings, saveConfig } from './persistence'
-import { type LookId, outputFor, type Pc, planConsole, planLooks, recommendedLook } from './pc-looks'
+import { consoleTooHeavy, type LookId, outputFor, type Pc, planConsole, planLooks, recommendedLook } from './pc-looks'
 import type { Tuning } from './play-advice'
 import { formatChoiceLabel, isNvidiaGpu, settingValue } from './render'
 import { state } from './state'
@@ -63,8 +63,7 @@ function graphicsPresets() {
   const { pc, output } = thisPc()
   const recommended = recommendedLook(pc)
   const learned = tunings()
-  const strongest = planConsole(pc)
-  return [...planLooks(pc), ...(strongest ? [strongest] : [])].map(plan => {
+  return [...planLooks(pc), planConsole(pc)].map(plan => {
     const look = { ...plan, ...learned[plan.id] }
     const settings: Values = {
       upscaler: look.provider, upscaler_mode: look.mode, frame_generator: look.provider, frame_generation: look.frameGeneration,
@@ -95,11 +94,11 @@ function graphicsPresets() {
       ...(excluded.length ? [t('Unchanged by preset · {0}', excluded.join(', '))] : []),
     ].join(' · ')
     const tags = [
-      // The game's own frames first, then what the screen shows.
-      ...('frame_rate' in settings ? [('frame_generation' in settings ? `${look.fps} → ${Number(look.fps) * 2}` : look.fps) + ' FPS'] : []),
       ...('upscaler' in settings && 'upscaler_mode' in settings ? [upscaler] : []),
+      t('Textures {0}', formatChoiceLabel(look.texture)),
+      t('Crowds and traffic {0}', look.population), t('Draw distance {0}', look.draw),
     ]
-    return { id: look.id, label: lookLabels[look.id], recommended: look.id === recommended, tuned: !!learned[look.id], description, tags, launch, settings }
+    return { id: look.id, label: lookLabels[look.id], recommended: look.id === recommended, tooHeavy: look.id === 'console' && consoleTooHeavy(pc), tuned: !!learned[look.id], description, tags, launch, settings }
   })
 }
 

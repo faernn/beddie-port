@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { advancedEngineFields, graphicsTabFields, hdrSliderFields, postfxFields, upscalingTabFields, worldFields } from '../src/controls.ts'
 import { consoleSettings, valuesAfter, valuesBefore } from '../src/console-look.ts'
-import { outputFor, planConsole, planLooks, recommendedLook } from '../src/pc-looks.ts'
+import { consoleTooHeavy, outputFor, planConsole, planLooks, recommendedLook } from '../src/pc-looks.ts'
 import { ShaderStats } from '../src/shaderStats.ts'
 import { launcherScript, statements } from './launcher-source.mjs'
 
@@ -33,7 +33,7 @@ function fixture(nvidia = true) {
     config: { launch: { console: 'series-s', resolution: '1920x1080' }, paths: { cacheDir: 'cache' } },
     shaderStats: new ShaderStats(), telemetry: { startedAt: 1000 }, Date: { now: () => 11000 },
     setupChecks: [], selectedRuntimes: () => ({ pending: [], recommended: [] }),
-    outputFor, planConsole, planLooks, recommendedLook, consoleSettings, valuesAfter, valuesBefore, definitions: new Map([['resolution', { choices: outputs }]]),
+    consoleTooHeavy, outputFor, planConsole, planLooks, recommendedLook, consoleSettings, valuesAfter, valuesBefore, definitions: new Map([['resolution', { choices: outputs }]]),
     hardware: { gpu: nvidia ? 'NVIDIA GeForce RTX 4060' : 'AMD Radeon RX 7600', vramBytes: 8 * 2 ** 30, logicalCores: 12 },
     localStorage: { getItem: () => null, setItem() {} }, screenSize: () => ({ width: 1920, height: 1080 }), refreshSettings: async () => true,
     isNvidiaGpu: () => nvidia, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},
@@ -72,9 +72,20 @@ test('looks use one batch, keep a chosen resolution, and describe what they writ
   }
 })
 
-test('the console look shows up on a strong card, stays selected, and hands its settings back', () => {
+test('the cards name the settings, not the frame rate, and only a small card is warned off the console look', () => {
   const s = fixture()
-  assert.equal(s.graphicsPresets().length, 3)
+  const looks = s.graphicsPresets()
+  assert.deepEqual([...looks.map(look => look.tooHeavy)], [false, false, false, true])
+  for (const look of looks) {
+    assert.doesNotMatch(look.tags.join(' '), /FPS|→/)
+    assert.match(look.tags.join(' '), /^DLSS .*Textures .*Crowds and traffic \d+%.*Draw distance \d+%$/)
+  }
+  s.hardware.vramBytes = 16 * 2 ** 30
+  assert.ok(s.graphicsPresets().every(look => !look.tooHeavy))
+})
+
+test('the console look stays selected and hands its settings back', () => {
+  const s = fixture()
   s.hardware = { gpu: 'NVIDIA GeForce RTX 4080', vramBytes: 16 * 2 ** 30, logicalCores: 16 }
   s.values.water_quality = 'low'
   s.applyGraphicsPreset('sharp')
@@ -317,7 +328,7 @@ test('a suggestion stays with its look, can be undone, and never follows to anot
   s.applyGraphicsPreset('balanced')
   s.applyTuning({ fps: '20', population: '50%' })
   assert.deepEqual([s.values.frame_rate, s.values.crowd_density, s.values.traffic_density], ['20', '50%', '50%'])
-  assert.deepEqual([selected().id, selected().tuned, selected().tags[0]], ['balanced', true, '20 → 40 FPS'])
+  assert.deepEqual([selected().id, selected().tuned, selected().tags[2]], ['balanced', true, 'Crowds and traffic 50%'])
   s.applyTuning({ texture: '2 levels down' })
   assert.deepEqual([s.values.frame_rate, s.values.texture_detail], ['20', '2 levels down'])
   s.applyGraphicsPreset('smooth')

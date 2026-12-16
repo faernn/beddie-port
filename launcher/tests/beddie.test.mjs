@@ -6,7 +6,7 @@ import { launcherScript } from './launcher-source.mjs'
 import { BRAND } from '../src/brand.ts'
 import { adviseAfterPlay, ENOUGH, goesInByItself, measuredVram, newPlaySession, readPlayLine } from '../src/play-advice.ts'
 import { consoleSettings, valuesAfter, valuesBefore } from '../src/console-look.ts'
-import { gpuTier, outputFor, planConsole, planLooks, recommendedLook } from '../src/pc-looks.ts'
+import { consoleTooHeavy, gpuTier, outputFor, planConsole, planLooks, recommendedLook } from '../src/pc-looks.ts'
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 
@@ -84,9 +84,14 @@ test('every combination gives three different looks of values the engine accepts
     }
 })
 
-test('the console look is for RTX cards from 12 GB, of values the engine accepts', () => {
-  for (const [gpu, gb] of [['NVIDIA GeForce RTX 4050 Laptop GPU', 6], ['NVIDIA GeForce RTX 4060', 8], ['NVIDIA GeForce RTX 3080', 10],
-    ['NVIDIA GeForce GTX 1080 Ti', 11], ['AMD Radeon RX 7900 XT', 20], ['', null]]) assert.equal(planConsole(pc(gpu, gb)), null, gpu)
+test('every PC has the console look, with a warning under 16 GB, of values the engine accepts', () => {
+  for (const [gpu, gb, heavy] of [['NVIDIA GeForce RTX 4050 Laptop GPU', 6, true], ['NVIDIA GeForce RTX 4070', 11.99, true],
+    ['NVIDIA GeForce RTX 4080', 15.99, false], ['AMD Radeon RX 7900 XT', 20, false], ['', null, false]]) {
+    assert.equal(consoleTooHeavy(pc(gpu, gb)), heavy, gpu)
+    assert.equal(planConsole(pc(gpu, gb)).id, 'console')
+  }
+  const amd = planConsole(pc('AMD Radeon RX 7900 XT', 20))
+  assert.deepEqual([amd.provider, amd.rayReconstruction], ['fsr', 'default'])
   const look = planConsole(pc('NVIDIA GeForce RTX 4070', 11.99))
   assert.deepEqual([look.console, look.fps, look.frameGeneration, look.rayReconstruction], ['series-s', '30', '2x', 'on'])
   const strong = planConsole(pc('NVIDIA GeForce RTX 4090', 24))

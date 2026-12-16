@@ -3,7 +3,7 @@
 // The card tiers and the upscaler steps by tier and output are adapted from
 // `gpu_tier` and `recommendation` of ka1qux/clancy-larp 1.9.2 (GPL-3.0).
 
-/** `console` is planned apart (`console-look.ts`): only strong cards have it. */
+/** `console` is planned apart (`console-look.ts`): every PC has it, few are advised to use it. */
 export type LookId = 'smooth' | 'balanced' | 'sharp' | 'console'
 export const lookIds: readonly LookId[] = ['smooth', 'balanced', 'sharp']
 
@@ -75,6 +75,8 @@ export function recommendedLook(pc: Pc): LookId {
   return (pc.vramGb !== null && pc.vramGb < 7) || gpuTier(pc.gpu) === 0 ? 'smooth' : 'balanced'
 }
 
+const providerFor = (pc: Pc): 'dlss' | 'fsr' => pc.nvidia && !/GTX/i.test(pc.gpu) ? 'dlss' : 'fsr'
+
 export function planLooks(pc: Pc): LookPlan[] {
   const tier = gpuTier(pc.gpu)
   const vram = pc.vramGb ?? 8
@@ -84,7 +86,7 @@ export function planLooks(pc: Pc): LookPlan[] {
   // of their own in video memory, so smaller cards give up detail for them.
   const roomy = vram >= 9
   const large = vram >= 11
-  const provider = pc.nvidia && !/GTX/i.test(pc.gpu) ? 'dlss' : 'fsr'
+  const provider = providerFor(pc)
   const floor = pc.lines > 1600 ? 0 : 1
   const middle = Math.min(middleStep(tier, pc.lines), large ? 3 : 2)
   const step = (n: number): string => modes[Math.max(floor, Math.min(n, large && tier === 3 && pc.lines <= 1200 ? 4 : 3))]
@@ -116,17 +118,22 @@ export function planLooks(pc: Pc): LookPlan[] {
   ]
 }
 
-/** The fourth look (`console-look.ts` has its settings). Null where it does not belong: under 12 GB, or no RTX card. */
-export function planConsole(pc: Pc): LookPlan | null {
-  const vram = pc.vramGb ?? 0
-  if (vram < 11 || !pc.nvidia || /GTX/i.test(pc.gpu)) return null
+/** A 16 GB card reports a little less than 16. */
+const consoleGb = 15
+
+/** True where the card is known to have less memory than the console look is made for. */
+export const consoleTooHeavy = (pc: Pc): boolean => pc.vramGb !== null && pc.vramGb < consoleGb
+
+/** The fourth look (`console-look.ts` has its settings). Shown on every PC, with a warning where `consoleTooHeavy`. */
+export function planConsole(pc: Pc): LookPlan {
   // The preset's own advice: Series S up to 12 GB.
-  const roomy = vram >= 15
+  const roomy = (pc.vramGb ?? 0) >= consoleGb
+  const provider = providerFor(pc)
   return {
-    id: 'console', console: roomy ? 'series-x' : 'series-s', provider: 'dlss', mode: 'quality',
+    id: 'console', console: roomy ? 'series-x' : 'series-s', provider, mode: 'quality',
     fps: roomy && gpuTier(pc.gpu) === 3 ? '40' : '30', frameGeneration: '2x',
     texture: 'full', draw: '100%', population: !pc.cores || pc.cores > 8 ? '100%' : '75%',
-    rays: 'default', blur: 'off', rayReconstruction: 'on',
+    rays: 'default', blur: 'off', rayReconstruction: provider === 'dlss' ? 'on' : 'default',
   }
 }
 
