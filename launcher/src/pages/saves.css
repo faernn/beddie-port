@@ -62,3 +62,24 @@
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--warn) 10%, transparent);
 }
+
+.save-guide { padding-block: 4px 8px; }
+.save-guide > summary { padding-block: 12px; }
+.save-guide ol { display: grid; gap: 18px; padding-block: 6px 12px; list-style: none; }
+.save-guide li { display: flex; gap: 14px; }
+.save-guide .step-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 800;
+}
+.save-guide strong { display: block; padding-top: 3px; font-size: 15px; }
+.save-guide p { margin-top: 5px; color: var(--fg-muted); font-size: 13.5px; line-height: 1.45; }
+.save-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px 4px; }
+.save-guide dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin-top: 6px; font-size: 13px; }
+.save-guide dt { font-weight: 650; }

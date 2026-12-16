@@ -87,6 +87,33 @@ pub(crate) fn existing_subdir(dir: &Path, name: &str) -> Option<PathBuf> {
     (sub.is_absolute() && sub.is_dir()).then_some(sub)
 }
 
+/// Beddie: where to look for other ports' saves and how deep, the likeliest
+/// first: the two AppData folders, the player's own, the fixed drives.
+pub(crate) fn save_roots() -> Vec<(PathBuf, usize)> {
+    let folder = |key| std::env::var_os(key).map(PathBuf::from);
+    let mut roots: Vec<_> = ["APPDATA", "LOCALAPPDATA"].into_iter().filter_map(folder).map(|d| (d, 4)).collect();
+    if let Some(home) = folder("USERPROFILE") {
+        for name in ["Desktop", "Downloads", "Documents", "Saved Games"] {
+            roots.push((home.join(name), 5));
+        }
+    }
+    #[cfg(windows)]
+    {
+        use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
+        const FIXED: u32 = 3;
+        // SAFETY: plain queries; the root path is a string literal's shape.
+        let drives = unsafe { GetLogicalDrives() };
+        for n in (0..26u8).filter(|n| drives & 1 << n != 0) {
+            let root = format!("{}:\\", (b'A' + n) as char);
+            // SAFETY: as above. A network or empty drive could hold the search up.
+            if unsafe { GetDriveTypeW(&windows::core::HSTRING::from(root.as_str())) } == FIXED {
+                roots.push((root.into(), 4));
+            }
+        }
+    }
+    roots
+}
+
 pub(crate) fn save_candidates() -> Vec<(PathBuf, String)> {
     use std::fs;
     let mut candidates: Vec<(PathBuf, String)> = Vec::new();

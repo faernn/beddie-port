@@ -23,7 +23,7 @@ pub(crate) use crate::platform::checks::*;
 pub(crate) use shaders::{
     audit_shader_replace, release_shader_name, resolve_shader_replace_dir,
 };
-pub(crate) use sources::{SaveSource, find_saves};
+pub(crate) use sources::{SaveSource, find_saves, no_saves_reason};
 include!(concat!(env!("OUT_DIR"), "/shipped_shaders.rs"));
 
 pub(crate) const SHADOW_OD: &str = "nvidia-od/191ecaed66eea3b1.compute.dxil";

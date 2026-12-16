@@ -147,7 +147,6 @@ function updateChrome(): void {
 
   const frame = el('app-frame')
   if (frame) frame.dataset.tab = state.tab
-  el('more-btn')?.classList.toggle('active', state.tab === 'Saves' || state.tab === 'Mods')
 
   updateActionbar()
   if (state.tab !== 'Play') el('play-facts')?.setAttribute('hidden', '')
@@ -637,6 +636,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'saves-restore':
     case 'saves-open':
     case 'saves-browse':
+    case 'saves-browse-zip':
     case 'saves-import':
       await runSaveAction(name, triggerBtn)
       break
@@ -680,7 +680,7 @@ function mountShell(): void {
           <img src="${logoUrl}" alt="Beddie" width="760" height="435" draggable="false">
         </button>
         <nav class="top-tabs" role="tablist" aria-label="${tx('Primary views')}">
-          ${(['Play', 'Settings', 'System'] as const).map(id => `
+          ${(['Play', 'Settings', 'Saves', 'Mods', 'System'] as const).map(id => `
             <button type="button" class="top-tab" id="tab-${id}" role="tab" data-tab="${id}"
               title="${tx(pages[id].label)}" aria-controls="pane" aria-selected="${id === state.tab}">
               ${pages[id].icon}<span>${tx(pages[id].label)}</span>
@@ -691,8 +691,6 @@ function mountShell(): void {
           ${BRAND.updates ? updateMenu() : ''}
           <button type="button" class="top-more" id="more-btn" popovertarget="more-menu" title="${tx('More options')}" aria-label="${tx('More options')}">⋯</button>
           <div class="action-menu" popover id="more-menu" role="group" aria-label="${tx('More options')}">
-            <button type="button" id="tab-Saves" data-tab="Saves">${icons.folder}${tx('Saves')}</button>
-            <button type="button" id="tab-Mods" data-tab="Mods">${icons.mods}${tx('Mods')}</button>
             <button type="button" data-action="open-logs">${icons.console}${tx('Open Logs Folder')}</button>
             <p>Beddie · VODKA <bdi dir="ltr">${esc(state.boot.appVersion)}</bdi> · GPL-3.0</p>
           </div>

@@ -51,7 +51,7 @@ impl Reason {
     }
 }
 
-fn plain_dir(path: &Path) -> bool {
+pub(crate) fn plain_dir(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.is_dir() && !linked(&m))
 }
 
@@ -195,6 +195,35 @@ fn inventory(saves: &Path) -> Inventory {
         }
     }
     result
+}
+
+/// Beddie: whether `dir` holds story slots itself (`pcsetup::sources::search`).
+pub(crate) fn has_slots(dir: &Path) -> bool {
+    entries(dir).any(|entry| story(&entry).is_some())
+}
+
+/// What changes when the slots in `dir` do.
+pub(crate) fn slots_mark(dir: &Path) -> (usize, Option<u64>) {
+    let newest = entries(dir).filter_map(|entry| story(&entry)).map(|story| story.newest);
+    newest.fold((0, None), |(n, last), newest| (n + 1, last.max(newest)))
+}
+
+/// Copies the save containers in `dir`, and nothing beside them, into `to`.
+/// Returns the number of story slots.
+pub(crate) fn copy_slots(dir: &Path, to: &Path) -> Result<usize> {
+    let mut slots = 0;
+    for entry in entries(dir) {
+        let path = entry.path();
+        let story = story(&entry).is_some();
+        // The player's profile is a container of its own beside the slots.
+        let player = plain_dir(&path)
+            && (versioned_name(&path) == Some("Player") || legacy_save_name(&path).as_deref() == Some("Player"));
+        if story || player {
+            copy_tree(&path, &to.join(entry.file_name()))?;
+            slots += usize::from(story);
+        }
+    }
+    Ok(slots)
 }
 
 pub(crate) fn story_slots(saves: &Path) -> (usize, u64) {
@@ -516,12 +545,26 @@ fn import(
         keep_other_slots(&current, &active, &incoming, &staged)?;
     }
 
+    // Beddie: the title's local storage belongs to its saves. Other ports found
+    // that the game can take a profile without it for an empty one and start
+    // over. It goes along where nothing was played here yet, else stays.
+    let storage = from.with_file_name("storage");
+    let fresh = inventory(&active).slots.is_empty();
+    let with_storage = fresh && plain_dir(&storage) && fs::read_dir(&storage)?.next().is_some();
+    let staged_storage = staging.path().join("storage");
+    if with_storage {
+        copy_tree(&storage, &staged_storage).context("Copying the saves")?;
+    }
+
     let name = label
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_owned)
         .unwrap_or_else(|| source.display().to_string());
     let backup = backup::install(&staged, &title, Reason::Import(name))?;
+    if with_storage {
+        swap_storage(&staged_storage, &title)?;
+    }
     let note = backup.as_ref().map_or_else(String::new, |b| {
         format!(
             " Your previous VODKA saves were kept in {}.",
@@ -534,6 +577,20 @@ fn import(
         backup_id: backup.map(|b| b.id),
         message: format!("Imported {files} save files.{note}"),
     })
+}
+
+/// Puts the storage that came with the saves in place. What was there is kept
+/// beside it, as the saves are.
+fn swap_storage(staged: &Path, title: &Path) -> Result<()> {
+    let active = title.join("storage");
+    let kept = regular_directory(&active)?.then(|| {
+        let stamp = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
+        title.join(format!("storage-backup-{}", stamp.as_nanos()))
+    });
+    if let Some(kept) = &kept {
+        fs::rename(&active, kept).with_context(|| format!("Backing up {}", active.display()))?;
+    }
+    install_or_restore(staged, &active, kept.as_deref(), "Importing the storage folder")
 }
 
 pub(crate) fn import_saves(source: &Path, data_dir: &Path) -> Result<String> {
@@ -603,6 +660,26 @@ mod tests {
             write(&dir.join(i.to_string()), blob.as_bytes());
         }
         dir
+    }
+
+    #[test]
+    fn storage_comes_along_only_before_the_first_save_here() {
+        let temp = tempfile::tempdir().unwrap();
+        let (source, current) = (temp.path().join("source"), temp.path().join("current"));
+        write(&source.join(TITLE).join(LEGACY), b"story");
+        write(&source.join(TITLE).join("storage/profile.bin"), b"theirs");
+        write(&current.join(TITLE).join("storage/profile.bin"), b"first start");
+        let storage = || fs::read(current.join(TITLE).join("storage/profile.bin")).unwrap();
+        import_saves(&source, &current).unwrap();
+        assert_eq!(storage(), b"theirs");
+        let kept = entries(&current.join(TITLE))
+            .find(|e| e.file_name().to_string_lossy().starts_with("storage-backup-"))
+            .unwrap();
+        assert_eq!(fs::read(kept.path().join("profile.bin")).unwrap(), b"first start");
+        // Played here since: this PC's storage stays.
+        write(&current.join(TITLE).join("storage/profile.bin"), b"played");
+        import_saves(&source, &current).unwrap();
+        assert_eq!(storage(), b"played");
     }
 
     #[test]

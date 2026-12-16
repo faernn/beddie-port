@@ -4,6 +4,9 @@ Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 
 - Launcher: logo, simge, renkler, görünüm görselleri, Exo 2 yazı tipi (OFL, `launcher/src/fonts/Exo2-OFL.txt`).
 - Bilgisayara göre üç görünüm: `launcher/src/pc-looks.ts` (kurallar, kart sınıfları clancy-larp 1.9.2'den uyarlandı) ve `graphics-presets.ts`. Yeni kurulumda önerilen görünüm kendiliğinden seçilir (`chooseFirstLook`). Ayarlardaki RTX/FSR hazır ayar düğmesi kaldırıldı.
+- Launcher: Kayıtlar ve Modlar üst menüde. Ana sayfadaki logo diğer sayfalarla aynı boyutta.
+- Kayıt aktarma: bütün bilgisayarda diğer portların kayıtları aranır (`pcsetup/sources/search.rs`, AppData, kullanıcı klasörleri, sabit diskler, 5 saniye sınırı, diğer launcher'ların `launcher-config.json` dosyasındaki yol). VODKA yalnızca LarpCity klasörlerine bakıyordu. Elle seçimde kayıtların üstündeki ya da içindeki herhangi bir klasör, tek başına `SARC…` klasörleri ve ZIP kabul edilir. Boş çıkarsa nedeni söylenir, sayfada adım adım anlatım vardır.
+- Kayıtlarla birlikte `storage` klasörü de gelir, ama yalnızca Beddie'de henüz kayıt yokken (Tequila, funk-larp ve AMER belgeleri: onsuz oyun profili boş sayabiliyor). Eskisi `storage-backup-…` olarak kalır.
 - Her görünümde 2× kare oluşturma. Oyun sonrası öneri: `play-advice.ts` (günlüğü okur ve karar verir), `play-coach.ts` (gösterir, uygular, geri alır). Motorun `Meter::frame` ve `card memory summary` satırlarına dayanır, bu satırlar değişirse testler uyarır.
 - Motor: bellekte tutulan çizilmiş pipeline sayısına sınır (`crates/larp-gpu/src/pipeline/created.rs`, `LARP_DRAWN_CAP`, clancy-larp 1.9.2'den uyarlandı). Liste artık son kullanıma göre sıralı: her oturum çizdiği pipeline'ları bir kez yeniden yazar, `tidy_drawn` tekrarları temizler.
 - Motor: kart belleğinde kalma önceliği (`crates/larp-gpu/src/residency.rs`, `hostmem.rs` içindeki `priority_of`, `LARP_RESIDENCY_PRIORITY=0` kapatır, larp-more-better v0.5.1'den uyarlandı).

@@ -548,9 +548,19 @@ async fn pc_fix(state: State<'_, Launcher>, config: Config, id: String) -> Reply
     .map_err(|error| error.to_string())?
 }
 
+// The search reads many folders: never on the webview's thread.
 #[tauri::command]
-fn find_saves(data_dir: PathBuf, extra: Option<PathBuf>) -> Vec<pcsetup::SaveSource> {
-    pcsetup::find_saves(&data_dir, extra.as_deref())
+async fn find_saves(data_dir: PathBuf, extra: Option<PathBuf>) -> Reply<Vec<pcsetup::SaveSource>> {
+    tauri::async_runtime::spawn_blocking(move || pcsetup::find_saves(&data_dir, extra.as_deref()))
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn no_saves_reason(data_dir: PathBuf, extra: PathBuf) -> Reply<&'static str> {
+    tauri::async_runtime::spawn_blocking(move || pcsetup::no_saves_reason(&data_dir, &extra))
+        .await
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -733,6 +743,7 @@ fn main() {
             pc_checks,
             pc_fix,
             find_saves,
+            no_saves_reason,
             save_import::commands::import_saves,
             save_import::commands::current_saves,
             save_import::commands::list_save_backups,

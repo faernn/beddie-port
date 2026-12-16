@@ -163,7 +163,7 @@ function savesStep(): string {
     detail = sources.length === 1 ? `<small>${description(sources[0])}</small>` : `
       <div class="select-wrap">
         <select class="select-native" id="setup-source" aria-label="${tx('Save source')}"${disabled}>
-          ${sources.map(src => `<option value="${esc(src.dataDir)}"${src.dataDir === selectedSource ? ' selected' : ''}>${description(src)} · ${esc(src.dataDir)}</option>`).join('')}
+          ${sources.map(src => `<option value="${esc(src.dataDir)}"${src.dataDir === selectedSource ? ' selected' : ''}>${description(src)} · ${esc(src.from ?? src.dataDir)}</option>`).join('')}
         </select>
         <span class="select-chevron">${icons.chevron}</span>
       </div>`

@@ -6,6 +6,8 @@ use crate::save_import::{TITLE, story_slots};
 pub struct SaveSource {
     /// The `data` folder holding `7952987A\saves`.
     pub data_dir: PathBuf,
+    /// What to show for it: the folder or ZIP it came from.
+    pub from: PathBuf,
     pub label: String,
     pub chosen: bool,
     /// Story save slots (`SARC*`).
@@ -14,30 +16,21 @@ pub struct SaveSource {
     pub newest: u64,
 }
 
+mod search;
+
+/// How long the search of this PC may take. What is found first counts.
+const SEARCH: std::time::Duration = std::time::Duration::from_secs(5);
+
 pub fn find_saves(current: &Path, extra: Option<&Path>) -> Vec<SaveSource> {
-    let candidates = crate::platform::save_candidates();
+    let mut candidates = search::everywhere(&crate::platform::save_roots(), search::Budget::new(SEARCH));
+    candidates.extend(crate::platform::save_candidates());
     collect_sources(current, candidates, extra)
 }
 
-fn chosen_data_dirs(folder: &Path) -> impl Iterator<Item = PathBuf> {
-    // Import expects the data root even when the picker starts inside the title.
-    let title = if folder
-        .file_name()
-        .is_some_and(|name| name.eq_ignore_ascii_case("saves"))
-    {
-        folder.parent()
-    } else {
-        Some(folder)
-    };
-    let data = title
-        .filter(|dir| {
-            dir.file_name()
-                .is_some_and(|name| name.eq_ignore_ascii_case(TITLE))
-        })
-        .and_then(Path::parent);
-    data.into_iter()
-        .map(Path::to_owned)
-        .chain([folder.to_owned(), folder.join("data")])
+/// Why [`find_saves`] took nothing from the chosen folder or file: `own`
+/// (Beddie's folder), `archive` (not a ZIP) or `none`.
+pub fn no_saves_reason(current: &Path, extra: &Path) -> &'static str {
+    search::reason(extra, current)
 }
 
 fn collect_sources(
@@ -51,12 +44,12 @@ fn collect_sources(
     // Deduplication keeps the first match, so give the explicit selection priority.
     let chosen = extra
         .into_iter()
-        .flat_map(chosen_data_dirs)
-        .map(|dir| (dir, "Chosen folder".to_owned(), true));
+        .flat_map(|picked| search::chosen(picked, current))
+        .map(|c| (c.data, c.from, "Chosen folder".to_owned(), true));
     let automatic = candidates
         .into_iter()
-        .map(|(dir, label)| (dir, label, false));
-    for (dir, label, chosen) in chosen.chain(automatic) {
+        .map(|(dir, label)| (dir.clone(), dir, label, false));
+    for (dir, from, label, chosen) in chosen.chain(automatic) {
         let Ok(saves) = crate::save_import::separate_source(&dir, current) else {
             continue;
         };
@@ -70,6 +63,7 @@ fn collect_sources(
         if slots > 0 {
             found.push(SaveSource {
                 data_dir: dir,
+                from,
                 label,
                 chosen,
                 slots,
@@ -106,7 +100,7 @@ mod tests {
             assert!(found[0].chosen);
             assert!(find(&data, picked).is_empty());
         }
-        assert!(find(&other, &saves.join("profile")).is_empty());
+        assert_eq!(find(&other, &saves.join("profile"))[0].data_dir, data);
         fs::remove_file(slot.join("save")).unwrap();
         assert!(find(&other, &saves).is_empty());
     }
@@ -133,8 +127,8 @@ mod tests {
         assert_eq!(duplicate.len(), 1);
         assert!(duplicate[0].chosen);
         assert_eq!(duplicate[0].label, "Chosen folder");
+        assert!(find(&saves.join("profile"))[0].chosen);
         for picked in [
-            saves.join("profile"),
             current.join(TITLE).join("saves"),
             root.path().join("missing"),
         ] {

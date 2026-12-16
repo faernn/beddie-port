@@ -123,6 +123,8 @@ class LauncherState {
   saveUndo?: { dataDir: string; backupId: string }
   saveSources: SaveSource[] | null = null
   savesExtra: string | null = null
+  /** Another port's saves, while Beddie has none of its own. */
+  saveOffer: SaveSource | undefined
   saveSourcesRequest = 0
   saveSourcesNotice: LauncherState['notice']
 }

@@ -48,6 +48,10 @@ export const currentSaves = (dataDir: string) =>
 export const findSaves = (dataDir: string, extra: string | null = null) =>
   invoke<(SaveSource & { chosen: boolean })[]>('find_saves', { dataDir, extra })
 
+/** Why a chosen folder or file gave nothing: `own`, `archive` or `none`. */
+export const noSavesReason = (dataDir: string, extra: string) =>
+  invoke<string>('no_saves_reason', { dataDir, extra })
+
 export const previewSaveImport = (dataDir: string, source: string) =>
   invoke<ImportPreview>('preview_save_import', { dataDir, source })
 

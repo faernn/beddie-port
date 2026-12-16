@@ -70,7 +70,7 @@
   --card: color-mix(in srgb, var(--surface) 72%, var(--bg-elevated));
   --glow: color-mix(in srgb, var(--accent) 46%, transparent);
   --logo-w: 226px;
-  --tabs-x: 404px;
+  --tabs-x: 282px;
 }
 
 :root:is([lang="zh-CN"], [lang="zh-TW"]) {
@@ -104,7 +104,7 @@ html[dir="rtl"] {
   content: "";
   position: absolute;
   inset-inline: 32% -12%;
-  inset-block-start: 196px;
+  inset-block-start: 172px;
   height: 2px;
   background: linear-gradient(90deg, transparent, var(--accent) 22%, #d7f6ff 62%, transparent);
   transform: rotate(-8deg);
@@ -156,7 +156,7 @@ html[dir="rtl"] {
   align-items: center;
   gap: 8px;
   height: 38px;
-  padding: 0 24px;
+  padding: 0 20px;
   border: 0;
   background: none;
   color: var(--fg);
@@ -263,16 +263,16 @@ html[dir="rtl"] {
 }
 
 .app-frame[data-tab="Play"] {
-  --logo-w: 350px;
+  --hero-title: 32px;
 }
 
 .app-frame[data-tab="Play"] .hero {
-  min-height: 148px;
-  padding-block-start: 12px;
+  min-height: 118px;
+  padding-block-start: 4px;
 }
 
 .app-frame[data-tab="Play"] .hero .page-title {
-  font-size: 38px;
+  font-size: var(--hero-title);
   line-height: 1.05;
 }
 
@@ -367,7 +367,7 @@ html[dir="rtl"] {
 .look-cards {
   display: flex;
   gap: 12px;
-  height: 318px;
+  height: 346px;
   margin-inline: 34px;
 }
 
@@ -489,7 +489,7 @@ html[dir="rtl"] .look-text {
 
 /* Keep the page still while a note needs room beside the cards. */
 #quick-graphics-body:has(.quick-runtime) .look-cards {
-  height: 262px;
+  height: 296px;
 }
 
 .play-stack:has(.play-advice:not([hidden])) #quick-graphics-body .look-cards {
@@ -783,11 +783,17 @@ html[dir="rtl"] :is(.card-title, .page-title, .look-text strong, .btn-launch, .l
 
 @media (max-width: 900px) {
   :root {
-    --tabs-x: 290px;
+    --logo-w: 156px;
+    --tabs-x: 194px;
   }
 
-  .app-frame[data-tab="Play"] {
-    --logo-w: 250px;
+  .top-tabs {
+    gap: 5px;
+  }
+
+  .top-tab {
+    padding-inline: 12px;
+    font-size: 13.5px;
   }
 
   .look-cards {

@@ -13,6 +13,7 @@ import { esc } from '../ui'
 import { type Page, views } from '../views'
 import { open } from '@tauri-apps/plugin-dialog'
 import { confirmSaveImport, confirmSaveRestore, saveDate, slotCount } from './saves/confirm'
+import { offerSaves, renderSaveGuide, whyNothing } from './saves/guide'
 import './saves.css'
 
 export { confirmSaveImport } from './saves/confirm'
@@ -51,8 +52,11 @@ async function refreshSaveSources(): Promise<void> {
     // The backend also checks filesystem identity, including aliases and nested paths.
     const others = sources.filter(src => src.dataDir !== dataDir)
     state.saveSources = others
+    void offerSaves(dataDir, others)
     if (extra && !others.some(src => src.chosen)) {
-      setNotice(t('No saves found in that folder. Choose another install or a backup folder.'), true)
+      const text = await whyNothing(dataDir, extra)
+      if (!active()) return
+      setNotice(text, true)
       state.saveSourcesNotice = state.notice
     } else {
       clearSaveSourcesNotice()
@@ -133,17 +137,19 @@ function renderSaves(): string {
           <h3 class="runtime-title">${tx(src.label)}</h3>
           <span class="runtime-tag">${esc(slotCount(src.slots))}</span>
         </div>
-        <bdi dir="ltr" class="runtime-detail save-path">${esc(src.dataDir)}</bdi>
+        <bdi dir="ltr" class="runtime-detail save-path">${esc(src.from ?? src.dataDir)}</bdi>
         <p class="runtime-detail">${tx('Newest save {0}', saveDate(src.newest))}${older ? ` · <span class="save-warning">${tx('Older than your current saves')}</span>` : ''}</p>
         ${result ? `<p class="runtime-files-note">${esc(backendText(result))}</p>` : ''}
       </div>
       <div class="runtime-actions" role="group" aria-label="${esc(src.dataDir)}">
         <button type="button" class="btn sm primary" id="save-source-${index}" data-action="saves-import" data-source="${esc(src.dataDir)}" ${destination}${disabled}>
-          ${icons.download}<span>${tx('Import…')}</span>
+          ${icons.download}<span>${tx('Bring to Beddie')}</span>
         </button>
       </div>
     </article>`
   }).join('')
+  const looking = state.saveSources === null
+  const busyNow = state.setupBusy ? ' disabled' : ''
   const busy = state.setupBusy === 'saves-preview' ? tx('Checking…')
     : state.setupBusy === 'saves-import' ? tx('Importing saves…')
     : state.setupBusy === 'saves-backup' ? tx('Backing up saves…')
@@ -174,12 +180,13 @@ function renderSaves(): string {
     </section>
     <section aria-labelledby="save-source-heading">
       <div class="card-head">
-        <h2 class="card-title" id="save-source-heading">${tx('Import from another install')}</h2>
-        <button type="button" class="btn sm" id="saves-browse" data-action="saves-browse"${state.setupBusy ? ' disabled' : ''}>${icons.folder}<span>${tx('Pick folder')}</span></button>
+        <h2 class="card-title" id="save-source-heading">${tx('Saves on this PC')}</h2>
+        <button type="button" class="btn sm" data-action="saves-refresh"${busyNow}>${icons.refresh}<span>${tx('Search again')}</span></button>
       </div>
       ${rows || (overview?.sourcesError ? saveError(overview.sourcesError)
-        : `<p class="save-empty">${state.saveSources === null ? tx('Looking for saves…') : tx('No other saves found. Pick a folder to search another location.')}</p>`)}
+        : `<p class="save-empty">${state.saveSources === null ? tx('Looking for saves…') : tx('No other saves found.')}</p>`)}
     </section>
+    ${renderSaveGuide(!looking && !rows, busyNow)}
     <section aria-labelledby="save-backups-heading">
       <div class="card-head"><h2 class="card-title" id="save-backups-heading">${tx('Backups')}</h2></div>
       ${backups?.length ? backups.map(b => backupRow(b, dataDir, disabled)).join('')
@@ -233,7 +240,7 @@ async function importSaveSource(src: SaveSource): Promise<ImportResult | null> {
   try {
     return await changeSaves('saves-preview', async () => {
       const preview = await previewSaveImport(dataDir, src.dataDir)
-      if (!active() || !await confirmSaveImport(preview)) return null
+      if (!active() || !await confirmSaveImport(preview, src.from)) return null
       if (!active() || isBusyProcess() || state.updateInstalling || state.runtimeBusy) return null
       state.setupBusy = 'saves-import'
       // Update the existing live region after the confirmation dialog closes.
@@ -262,8 +269,11 @@ async function runSaveAction(name: string, triggerBtn?: HTMLButtonElement): Prom
   if (state.setupBusy && name !== 'saves-open') return
   try {
     if (name === 'saves-refresh') return await refreshSaveSources()
-    if (name === 'saves-browse') {
-      const chosen = await open({ title: t('Select a save folder'), directory: true, multiple: false, defaultPath: state.savesExtra || dataDir || state.boot?.platform?.dataDir })
+    if (name === 'saves-browse' || name === 'saves-browse-zip') {
+      const zip = name === 'saves-browse-zip'
+      const chosen = await open(zip
+        ? { title: t('Pick ZIP file'), multiple: false, filters: [{ name: 'ZIP', extensions: ['zip'] }] }
+        : { title: t('Select a save folder'), directory: true, multiple: false })
       if (typeof chosen === 'string' && dataDir === state.config.paths.dataDir && !state.setupBusy) {
         state.savesExtra = chosen
         await refreshSaveSources()

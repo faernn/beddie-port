@@ -165,6 +165,14 @@ pub(crate) fn base_dir(launcher: &Path, _: impl FnOnce() -> Result<PathBuf>) -> 
         .map(Path::to_owned)
         .unwrap_or(default))
 }
+pub(crate) fn save_roots() -> Vec<(PathBuf, usize)> {
+    let env = Environment::capture();
+    [env.xdg("XDG_CONFIG_HOME", ".config"), env.xdg("XDG_DATA_HOME", ".local/share")]
+        .into_iter()
+        .flatten()
+        .map(|dir| (dir, 4))
+        .collect()
+}
 pub(crate) fn save_candidates() -> Vec<(PathBuf, String)> {
     let env = Environment::capture();
     [

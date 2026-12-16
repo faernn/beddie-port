@@ -257,6 +257,8 @@ export interface SetupCheck {
 
 export interface SaveSource {
   dataDir: string
+  /** The folder or ZIP to show for it. */
+  from?: string
   label: string
   slots: number
   newest: number

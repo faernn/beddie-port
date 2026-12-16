@@ -734,7 +734,7 @@ test('save import results and option changes render localized, escaped labels', 
   let notice
   const { renderSaves, setLaunchOptionValue } = runInNewContext(launcherScript(source), {
     config, launchFields, getLanguage, t, esc, backendText, tx: (...args) => esc(t(...args)),
-    icons: {}, saveSources: [{ label: 'Backup', dataDir: path, slots: 1 }], setupResults, setupBusy: false,
+    icons: {}, renderSaveGuide: () => '', saveSources: [{ label: 'Backup', dataDir: path, slots: 1 }], setupResults, setupBusy: false,
     saveConfig: async text => { notice = text }, refreshSettingsViewPreservingFocus() {},
   })
   const field = launchFields.find(f => f.key === 'dlssInt8')

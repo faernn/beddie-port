@@ -21,7 +21,8 @@ Beddie, [VODKA](https://github.com/skuza-oss/vodka) 0.7.6 üzerine kurulu bir Wi
 - **İşler çizimden önce hazır:** modellerin verisi ve bellek blokları, kartta yer varken, çizim onları beklemeden arka planda hazırlanır. Oyunun VRAM payı Windows'ta ayırtılır, böylece tarayıcı veya kayıt programı açıkken daha az daralır. Kaynaklar: [larp-dilih](https://github.com/RicerBoy/DropItLikeItsHot), [funk-larp](https://github.com/funkyraptorzz/funk-larp).
 - **Duruma göre açılan motor özellikleri:** kart FPS sınırına yetişemediğinde çabuk biten kareler biraz bekletilip aralıklar eşitlenir, yetişince bu kapanır. 10 GB altı kartta ve 1080p'ye kadar çıkışta menü ve HUD 4K yerine 1080p çizilir. Arka plandaki texture okumaları diskte öncelik almaz. FSR kare oluşturmada görüntüler kendi kuyruğundan gösterilir, bu deneme çökerse bir sonraki açılışta kapalı kalır. Kaynaklar: [AMER](https://github.com/MorizBrasco/amer), [larp-more-better](https://github.com/larp-more-better/larp-more-better).
 - **Ekran yenilemesini FPS'e uydurma (isteğe bağlı):** G-SYNC veya FreeSync yoksa 144 Hz ekranda 60 FPS titrek görünür, çünkü 144 sayısı 60'a bölünmez. Bu ayar oyun açıkken ekranı 120 veya 60 Hz'e alır, oyun kapanınca geri döner. Fikir: [AMER](https://github.com/MorizBrasco/amer).
-- **Sade launcher:** üç sekme ve tek Oyna düğmesi. Krom ve elektrik mavisi Beddie teması oyun içi panelde de var. Uzman ayarları "Gelişmiş ayarlar" düğmesinin arkasında.
+- **Kayıtların seninle gelir:** VODKA, Tequila ve diğer portlardaki kayıtlarını bulur, tek tıkla aktarır ve önce yedek alır. ZIP de açar.
+- **Sade launcher:** beş sekme ve tek Oyna düğmesi. Krom ve elektrik mavisi Beddie teması oyun içi panelde de var. Uzman ayarları "Gelişmiş ayarlar" düğmesinin arkasında.
 - **VODKA güncelleyicisi kapalı:** Beddie kurulumunun üzerine VODKA yazmasını önler.
 
 | 1080p, RTX 2060 / RTX 4060 | Akıcı | Dengeli | Net |

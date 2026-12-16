@@ -29,7 +29,8 @@ function fixture() {
     el() {}, renderNotice() {}, updateSetupBadge() {}, updateSystemBadge() {}, flushPendingWrites() {}, saveConfig() {},
     refreshSettings() {}, refreshReady() {}, renderPane() { state.html = state.renderSaves() },
     refreshBindings() { state.bindingsReloads++ },
-    open: async () => state.pick,
+    open: async () => state.pick, offerSaves() {}, renderSaveGuide: () => '',
+    whyNothing: async () => state.t('No saves found in there.'),
     currentSaves: async dataDir => ({ path: dataDir, slots: 2, newest: null }),
     listSaveBackups: async () => state.backups ?? [],
     findSaves: (dataDir, extra) => state.invoke('find_saves', { dataDir, extra }),
@@ -69,7 +70,7 @@ test('a pick during startup reports a miss despite automatic saves, then clears 
   const bad = await browse(s, 'invalid')
   bad.scan.resolve([automatic])
   await bad.done
-  assert.match(s.notice.text, /^translated No saves found in that folder/)
+  assert.match(s.notice.text, /^translated No saves found in there/)
   assert.match(s.html, /Automatic/)
   const good = await browse(s, 'source')
   good.scan.resolve([chosen])
