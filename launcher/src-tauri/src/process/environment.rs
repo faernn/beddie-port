@@ -73,6 +73,7 @@ pub(super) const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_STREAMLINE_DIR",
     "LARP_MNK_BINDINGS",
     "LARP_OVERLAY_THEME",
+    "LARP_OVERLAY_LANG",
     "LARP_XESS_FG",
     "LARP_MFG_UNLOCKER",
     "LARP_DLSS_PRESET",
@@ -262,6 +263,14 @@ pub(super) fn build(
             child.env("LARP_MNK_BINDINGS", bindings);
         }
         child.env("LARP_OVERLAY_THEME", overlay_theme_env(&config.theme));
+        // The panels over the game know Turkish besides English.
+        let language = match config.language.as_str() {
+            "auto" => config::system_language().unwrap_or_default(),
+            set => set.to_owned(),
+        };
+        if language.to_ascii_lowercase().starts_with("tr") {
+            child.env("LARP_OVERLAY_LANG", "tr");
+        }
     }
 
     // Balanced looks up Play's warm manifest before checking previously drawn shaders.

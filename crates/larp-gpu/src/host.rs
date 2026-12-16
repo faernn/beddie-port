@@ -780,6 +780,17 @@ pub(crate) fn available_physical_ram() -> Option<u64> {
     ok.then_some(m.ullAvailPhys)
 }
 
+/// The host's physical RAM in bytes: what is in use, and all of it.
+pub(crate) fn physical_ram() -> Option<(u64, u64)> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    // SAFETY: plain data the call fills in.
+    let mut m: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    m.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+    // SAFETY: a sized structure.
+    let ok = unsafe { GlobalMemoryStatusEx(&mut m) } != 0;
+    (ok && m.ullTotalPhys > 0).then(|| (m.ullTotalPhys.saturating_sub(m.ullAvailPhys), m.ullTotalPhys))
+}
+
 /// The commit headroom on the host in bytes: the memory the system could
 /// still hand out before the commit limit (RAM plus the pagefile) is
 /// reached (`GlobalMemoryStatusEx`'s `ullAvailPageFile`). The other half

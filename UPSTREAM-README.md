@@ -256,6 +256,8 @@ Optional environment variables for troubleshooting are listed below. Restart the
 | `LARP_NEAR_THIN_OVER_BUDGET=1` | Beddie: over the VRAM budget, thin the nearest textures too, as VODKA does. Unset: not on cards with a tight budget, unless memory is refused. |
 | `LARP_KEPT_FLOOR_MB=32` | Beddie: kept mip textures to hold on to while over the VRAM budget, in MB. 32 on tight cards, else off. `0` turns it off. |
 | `LARP_SPARSE_HURRY=0` | Beddie: give idle ray tracing blocks back after two seconds even over the VRAM target, as VODKA does. |
+| `LARP_OVERLAY_LANG=tr` | Beddie: the F9 and F10 panels, the loading bar and the alerts in Turkish. The launcher sets it from its own language. |
+| `LARP_PERF_DETAIL=1` | Beddie: the F9 panel with every figure and what fills the card's memory, as in VODKA. |
 | `LARP_GAME_VRS=1` | Beddie: hand the shading rates the game asks for to the card. Experimental, off by default. |
 | `LARP_D3D_BG_WORK=1` | Beddie: let the driver recompile shaders in the background. Windows allows turning this off in developer mode only. |
 | `LARP_PIPELINE_BANNER=startup` | Show compilation progress only during startup. The launcher's hide option still takes precedence. |

@@ -37,7 +37,11 @@ Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 - Launcher düzeni: eğik görünüm kartları, üst sekmeler ve alt ayar satırı (`launcher/src/beddie.css`, `shell.ts`, `pages/play.ts`).
 - Günlükler sayfası menüden kaldırıldı. Günlük klasörü "⋯" menüsünden açılır.
 - Uzman ayarları gizli (`launcher/src/pages/settings/sections.ts` içindeki `everydayKeys`).
-- Oyun içi panel: "ember" renk sabitleri (`crates/larp-gpu/src/overlay.rs`). FPS panelinde (F9) olağan değerler beyaz, yalnızca uyarılar renkli: VRAM hedefi aşılınca turuncu, bütçe aşılınca kırmızı, %1 low olağan karenin 2 katını geçince turuncu, 4 katını geçince kırmızı (`low_tone`). Bellek havuzlarının renkleri logodan. Ayar menüsünde (F10) varsayılan değerler soluk, değiştirilenler mavi. Uzun değerlerin yandaki sütunun üstüne binmesi düzeltildi (`value_span`).
+- Oyun içi paneller baştan tasarlandı (`overlay/sheet.rs`, yazı tipi Exo 2, kenar yumuşatmalı, `fontdue`). Renkler `overlay.rs` içindeki "ember" sabitlerinden gelir.
+  - F9 kartı (`overlay/perf.rs` `card`): gerçek FPS, ekrandaki FPS ve "(DLSS 2×)", kare süresi çizgisi, %1 low, ekran kartı, işlemci, VRAM ve RAM çubukları. İlk basışta küçük, ikincide tam. Bellek havuzlarının dökümü `LARP_PERF_DETAIL=1` ile döner.
+  - F10 menüsü (`settings/menu/card.rs`): solda ayarlar, sağda açıklama ve seçenekler. Tuşların yaptığı iş değişmedi.
+  - Üstteki shader yükleme çubuğu (`pipeline/make.rs` `progress_panel`), VRAM ve bellek uyarıları, "FPS'i sınırlayan" çubuğu (`overlay/advisor.rs`) aynı tasarımda.
+  - Türkçe: `overlay/words.rs` ve `overlay/tr.txt` (422 satırın üstünde). Launcher dili Türkçeyse `LARP_OVERLAY_LANG=tr` gönderir. Diğer dillerde İngilizce kalır. Menüye yeni bir yazı eklenip çevrilmezse test uyarır.
 - Launcher: "Alternatif shader dosyaları, düzeltme gerekiyor" uyarısı Beddie derlemelerinde hep yanlış çıkıyordu. Launcher paketi VODKA'nın kendi parmak iziyle karşılaştırıyordu. Artık her derleme kendi paketinin parmak izini taşır (`launcher/src-tauri/build.rs`, `BEDDIE_SHADER_PACK`).
 - Güncelleyici arayüzde kapalı (`launcher/src/brand.ts`). Uygulama kimliği `app.beddie.launcher`.
 
@@ -65,6 +69,7 @@ Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 - [ ] Günlükte `ray tracing memory` satırına bak: `own_mb` mi `prebuilt_mb` mi büyüyor. #3157'nin asıl çözümü buna bağlı.
 - [ ] Günlükte `shading rates the game asked for` satırına bak. `tall`, `wide` ya da `quarter` sıfırdan büyükse `LARP_GAME_VRS=1` ile FPS ve görüntüyü karşılaştır. Hepsi `full` ise bu iş bırakılır.
 - [ ] Konsol görünümünü 12 ve 16 GB kartta dene: VRAM, gerçek FPS, 46 ayar arasında görüntüyü bozan var mı.
+- [ ] Yeni F9, F10 ve yükleme çubuğunu oyunda gör: boyut, HDR'de parlaklık, F10 açıkken FPS düşüyor mu.
 - [ ] `uihalf.rs`: menü, harita, telefon ve HUD'da kayma ya da kesilme var mı bak.
 - [ ] Bellek önceliğini `LARP_RESIDENCY_PRIORITY=0` ile karşılaştır, özellikle VRAM dolu 6 GB kartta.
 - [ ] 0.7.4'ün iş zamanlamasını ölç. (larp-more-better aynı zamanlamanın bir benzerini kullanıp takılmıyor, yani tek suçlu olmayabilir.) @h4nkick'in RTX 4070 testinde Series S trafikte 1% low 0.7.3'te 26-41, 0.7.5'te 15-36. 0.7.5 motorda neredeyse hiçbir şey değiştirmedi, yani fark 0.7.4'ten gelmeli. Karşılaştır: `LARP_SUBRENDER_LPT=0`, `LARP_LIGHTING_SPLIT=0`, `LARP_LIGHTING_BOOST=0`, `LARP_P11_SPLIT=0`, `LARP_RT_PHASE_BOOST=0`.

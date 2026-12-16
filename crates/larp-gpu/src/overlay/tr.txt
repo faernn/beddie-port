@@ -1,0 +1,448 @@
+# English, a tab, Turkish (words.rs).
+Picture	Görüntü
+HDR & FX	HDR ve efekt
+Untested	Deneysel
+Controls	Tuşlar
+Lowest 1%	En düşük %1
+Graphics card	Ekran kartı
+Processor	İşlemci
+Drawn at	Çizilen
+measuring...	ölçülüyor...
+VRAM full	VRAM dolu
+RAM: {0} GB left	RAM: {0} GB kaldı
+shared memory: {0} GB left	ortak bellek: {0} GB kaldı
+shaders: {0} left	shader: {0} kaldı
+FPS cap {0}	FPS sınırı {0}
+graphics card {0}	ekran kartı {0}
+processor	işlemci
+off NR or lower Texture detail	NR'yi kapat ya da dokuyu düşür
+lower Texture detail or off RR	dokuyu düşür ya da RR'yi kapat
+lower Texture detail or DLSS	dokuyu ya da DLSS'i düşür
+close background apps	arka plandaki programları kapat
+clears by itself	kendiliğinden geçer
+no higher cap in F10	F10'da daha yüksek sınır yok
+raise the cap in F10	F10'dan sınırı yükselt
+turn off Neural Rendering	Neural Rendering'i kapat
+enable Frame Gen	kare oluşturmayı aç
+lower DLSS or resolution	DLSS'i ya da çözünürlüğü düşür
+Frame Gen; graphics won't help	kare oluşturmayı aç, grafik ayarı etkilemez
+Held back by:	FPS'i sınırlayan:
+now in use	kullanımda
+Reset	Sıfırla
+Takes effect at once.	Hemen uygulanır.
+Takes effect at once, with a short pause.	Hemen uygulanır, kısa bir duraklama olur.
+Takes effect the next time the game starts.	Oyunu yeniden başlatınca uygulanır.
+This run: {0}.	Şu an geçerli olan: {0}.
+Fixed from outside by {0}, so not changed here.	Dışarıdan {0} ile sabitlenmiş, buradan değişmez.
+No hooks for this build: the title's settings are not changed.	Oyunun bu sürümünde ayarlara erişilemiyor, değişiklik yapılmaz.
+Could not save settings.ini. Check file access and try again.	settings.ini kaydedilemedi. Dosya iznini kontrol edip yeniden dene.
+Esc cancels, Delete leaves it without a key.	Esc vazgeçer, Delete tuşu kaldırır.
+Default: {0}. A new key counts at once.	Varsayılan: {0}. Yeni tuş hemen geçerli olur.
+Press a key or a mouse button...	Bir tuşa ya da fare düğmesine bas...
+Mouse and keyboard are off (LARP_MNK=0, Enabled=0 or an invalid bindings.ini).	Klavye ve fare kapalı (LARP_MNK=0, Enabled=0 ya da bozuk bindings.ini).
+Esc: cancel   Delete: no key	Esc: vazgeç   Delete: tuşu kaldır
+Left/Right: adjust   Down: reset   Enter or A: save   Esc or B: cancel	Sol/Sağ: ayarla   Aşağı: sıfırla   Enter ya da A: kaydet   Esc ya da B: vazgeç
+Arrows: choose   Enter or A: save   Esc or B: cancel	Yön tuşları: seç   Enter ya da A: kaydet   Esc ya da B: vazgeç
+Up/Down: move   Left/Right: page   Enter or A: change   F10: close	Yukarı/Aşağı: gez   Sol/Sağ: sekme   Enter ya da A: değiştir   F10: kapat
+default ({0})	varsayılan ({0})
+title ({0})	oyunun değeri ({0})
+title	oyunun değeri
+default	varsayılan
+Game default	Oyunun değeri
+Game Default (TAAU)	Oyunun kendisi (TAAU)
+DLSS where the card has it, else FSR	uygunsa DLSS, değilse FSR
+press Enter	Enter'a bas
+off	kapalı
+on	açık
+low	düşük
+medium	orta
+high	yüksek
+ultra	ultra
+auto	otomatik
+always	her zaman
+performance	performans
+balanced	dengeli
+quality	kalite
+native	doğal çözünürlük
+HDR10	HDR10
+NVIDIA Reflex	NVIDIA Reflex
+Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it).	Oyunun ekrana verdiği çözünürlük. Görüntü yükseltme açıkken çizim bundan daha küçük yapılır.
+HDR10 output (BT.2020 PQ). Requires Windows HDR turned on for your display; falls back cleanly to SDR otherwise.	HDR10 görüntü. Windows'ta HDR açık olmalı, değilse oyun normal görüntüye döner.
+Frames a second the title aims for: the frame interval it asks for and the least step of its game clock.	Oyunun hedeflediği saniyedeki kare sayısı. Kare oluşturma bunun üstüne eklenir.
+Game Default (TAAU) uses the game's upscaler. At 1920x1080 it renders at 1280x720. Select DLSS, FSR or XeSS to change the render scale.	Oyunun kendisi (TAAU), 1920x1080 ekranda 1280x720 çizer. Çizim boyutunu değiştirmek için DLSS, FSR ya da XeSS seç.
+Sharpening strength for the upscaled picture (off to 1.0): runs AMD RCAS or CAS under DLSS, FSR's own RCAS under FSR, none with the title's own upscaler.	Büyütülen görüntünün keskinliği, kapalıdan 1.0'a kadar. Oyunun kendi yükseltmesinde etkisi yoktur.
+For screens without G-SYNC or FreeSync: while you play, the screen runs at a refresh rate the FPS divides evenly, for smoother motion.	G-SYNC ya da FreeSync olmayan ekranlar için. Oyun açıkken ekran, FPS'in tam böldüğü bir yenileme hızında çalışır ve hareket daha düzgün olur.
+The title's motion blur.	Oyunun hareket bulanıklığı.
+Longest blur, the limit of the motion blur's length (the title's default is 16).	Hareket bulanıklığının en uzun hâli. Oyunun değeri 16.
+Strength of the motion blur, a factor on its length (the title's default is 1).	Hareket bulanıklığının gücü. Oyunun değeri 1.
+The picture's gamma, 2.4 at the title's default of 15 (gamma x 0.0533 + 1.6).	Görüntünün gama değeri. Oyunun değeri olan 15, gama 2.4'e denk gelir.
+A frame rate the title keeps beside the cap; no reader of it was found.	Oyunun sınırın yanında tuttuğu kare hızı. Oyunda bunu kullanan bir yer bulunamadı.
+Quality of the sun's shadows.	Güneş gölgelerinin kalitesi.
+Quality of the global illumination.	Çevreden yansıyan ışığın kalitesi.
+The title's graphics preset number; no reader of it was found.	Oyunun grafik hazır ayarı numarası. Oyunda bunu kullanan bir yer bulunamadı.
+Quality of the lighting.	Işıklandırmanın kalitesi.
+Quality of the shadows of local lights.	Lamba ve far gibi yakın ışıkların gölge kalitesi.
+Quality of mirror reflections.	Ayna yansımalarının kalitesi.
+Quality of particles.	Duman, kıvılcım gibi parçacıkların kalitesi.
+Quality of reflections.	Yansımaların kalitesi.
+Quality of subsurface scattering (skin and the like).	Işığın deri gibi yüzeylerin içine yayılma kalitesi.
+Tessellation level.	Yüzeylere eklenen geometri ayrıntısı.
+Texture quality; no reader of it was found.	Doku kalitesi. Oyunda bunu kullanan bir yer bulunamadı.
+Quality of volumetric effects (fog, light shafts).	Sis ve ışık huzmesi gibi hacimli efektlerin kalitesi.
+Quality of water.	Suyun kalitesi.
+Lets the title run work on its asynchronous compute queue.	Oyunun bazı işleri ekran kartının yan kuyruğunda yapmasına izin verir.
+Quality of light through thin surfaces (leaves, cloth).	Yaprak ve kumaş gibi ince yüzeylerden geçen ışığın kalitesi.
+Quality of the ray-tracing structures.	Işın izlemede kullanılan sahne yapısının kalitesi.
+Damage models of vehicles and objects.	Araçların ve nesnelerin hasar modelleri.
+Quality of decals.	Leke, yazı, iz gibi yüzey kaplamalarının kalitesi.
+Resolution of decoration textures, as a power-of-two shift down.	Süs dokularının çözünürlüğü. Her adım yarıya indirir.
+Quality of deep surfaces (snow, mud, sand that deforms).	İz bırakan çamur ve kum gibi yüzeylerin kalitesi.
+Quality of the sun's screen-space shadows.	Güneşin ekran üzerinden hesaplanan ince gölgelerinin kalitesi.
+Quality of fur.	Kürk kalitesi.
+Distance scale of grass detail.	Çim ayrıntısının görünme mesafesi.
+Memory budget of hair on the card.	Saçlara ayrılan ekran kartı belleği.
+Quality of the hair simulation.	Saç hareketinin kalitesi.
+Distance scale of object detail.	Nesne ayrıntısının görünme mesafesi.
+Texture detail distance scale, all textures.	Doku ayrıntısının mesafesi, bütün dokular.
+Texture detail distance scale, high-detail materials.	Doku ayrıntısının mesafesi, yüksek ayrıntılı malzemeler.
+Texture detail distance scale, medium-detail materials.	Doku ayrıntısının mesafesi, orta ayrıntılı malzemeler.
+Texture detail distance scale, low-detail materials.	Doku ayrıntısının mesafesi, düşük ayrıntılı malzemeler.
+Texture detail distance scale, buildings.	Doku ayrıntısının mesafesi, binalar.
+Texture detail distance scale, objects.	Doku ayrıntısının mesafesi, nesneler.
+Texture detail distance scale, high-detail models.	Doku ayrıntısının mesafesi, yüksek ayrıntılı modeller.
+Texture detail distance scale, high-detail models without a parent.	Doku ayrıntısının mesafesi, bağımsız yüksek ayrıntılı modeller.
+Texture detail distance scale, distant models.	Doku ayrıntısının mesafesi, uzak modeller.
+Texture detail distance scale, far models, level 1.	Doku ayrıntısının mesafesi, çok uzak modeller, 1. kademe.
+Texture detail distance scale, far models, level 2.	Doku ayrıntısının mesafesi, çok uzak modeller, 2. kademe.
+Texture detail distance scale, far models, level 3.	Doku ayrıntısının mesafesi, çok uzak modeller, 3. kademe.
+Texture detail distance scale, far models, level 4.	Doku ayrıntısının mesafesi, çok uzak modeller, 4. kademe.
+Size under which small objects are not drawn.	Bundan küçük görünen nesneler çizilmez.
+Texture detail upgrades the streamer makes a frame at most.	Bir karede en fazla kaç dokunun netleştirileceği.
+Quality of texture streaming.	Doku yüklemenin kalitesi.
+Resolution of lens flares, as a power-of-two division of the screen.	Mercek parlamalarının çözünürlüğü. Her adım yarıya indirir.
+Highest texture quality of people.	İnsanların en yüksek doku kalitesi.
+Highest texture quality of people's props.	İnsanların taşıdığı eşyaların en yüksek doku kalitesi.
+Quality of parallax occlusion mapping.	Düz yüzeylere derinlik veren kaplamanın kalitesi.
+Ray-traced shadows of the sun.	Işın izlemeli güneş gölgeleri.
+Ray-traced shadows of local lights.	Işın izlemeli lamba ve far gölgeleri.
+Ray-traced shadows of distant lights.	Işın izlemeli uzak ışık gölgeleri.
+Ray-traced shadows of moving objects.	Hareketli nesnelerin ışın izlemeli gölgeleri.
+Quality of shadows of see-through surfaces.	Yarı saydam yüzeylerin gölge kalitesi.
+Tinted shadows of see-through surfaces.	Yarı saydam yüzeylerin renkli gölgeleri.
+Quality of grass shadows.	Çim gölgelerinin kalitesi.
+Long shadows.	Uzun gölgeler.
+Shadows of particles.	Parçacıkların gölgeleri.
+Soft shadows.	Yumuşak gölgeler.
+A second sharpening strength, of the advanced part; no reader of it was found.	İkinci bir keskinlik değeri. Oyunda bunu kullanan bir yer bulunamadı.
+Samples of the screen-space reflection and occlusion.	Ekran üzerinden hesaplanan yansıma ve köşe gölgesinin örnek sayısı.
+Lets the title use its transfer queues.	Oyunun veri taşıma kuyruklarını kullanmasına izin verir.
+Quality of trees.	Ağaçların kalitesi.
+Tessellation of trees.	Ağaçlara eklenen geometri ayrıntısı.
+Quality of imposters (flat stand-ins for distant objects).	Uzaktaki nesnelerin yerine konan düz görüntülerin kalitesi.
+Detail bias of vehicles.	Araçların ayrıntı kademesi.
+Highest texture quality of vehicles.	Araçların en yüksek doku kalitesi.
+Vehicles in high detail at once.	Aynı anda yüksek ayrıntılı çizilen araç sayısı.
+Quality of the lighting of volumetric effects.	Hacimli efektlerin ışık kalitesi.
+Ray marching of volumetric effects at an unclamped resolution.	Hacimli efektleri çözünürlük sınırı olmadan hesaplar.
+Quality of the lighting of water.	Suyun ışık kalitesi.
+Width of the water reflection.	Su yansımasının genişliği.
+Height of the water reflection.	Su yansımasının yüksekliği.
+Screen-space reflections on water.	Suda ekran üzerinden hesaplanan yansımalar.
+Quality of the water simulation.	Su hareketinin kalitesi.
+Quality of the water surface wave simulation.	Su yüzeyindeki dalgaların kalitesi.
+Tessellation of water.	Suya eklenen geometri ayrıntısı.
+Highest texture quality of weapons.	Silahların en yüksek doku kalitesi.
+Quality of the world height-map shadows.	Çok uzaktaki arazi gölgelerinin kalitesi.
+Multisampling of the map.	Haritanın kenar yumuşatması.
+Variable-rate shading.	Ekranın bazı bölgelerini daha seyrek gölgeler.
+Quality of the time-of-day effects.	Gün saatine bağlı ışık ve renk efektlerinin kalitesi.
+Texture level bias added by hand (below 0 sharper, above 0 blurrier).	Dokuların elle ayarlanan kademesi. 0'ın altı daha keskin, üstü daha bulanık.
+Move / Gas (LS Up)	İlerle / Gaz (LS yukarı)
+Move forward on foot, accelerate in vehicles when KeyboardDriving=1.	Yayayken ileri gider. Klavyeyle sürüş açıksa araçta gaz verir.
+Back / Brake (LS Down)	Geri / Fren (LS aşağı)
+Move backward on foot, brake/reverse in vehicles when KeyboardDriving=1.	Yayayken geri gider. Klavyeyle sürüş açıksa araçta fren ve geri vitestir.
+Strafe / Steer Left	Sola yürü / Sola dön
+Left stick left.	Sol çubuk sola.
+Strafe / Steer Right	Sağa yürü / Sağa dön
+Left stick right.	Sol çubuk sağa.
+Auto-Sprint (Optional)	Otomatik koşu (isteğe bağlı)
+Optional dedicated sprint key while moving (uses SprintMode: tap/holda/click/hold). Default none since A = Shift, Enter.	Yürürken koşmak için ayrı bir tuş. Koşu biçimi ayarını kullanır. Koşu zaten Shift'te olduğu için varsayılanı boştur.
+Shoot / Right Trigger	Ateş / Sağ tetik
+Hold O for half RT. Add Alt (RightStickMouse) outside paired prompts or in vehicles. Top-row 9/0 lower/raise. Release O to reset. Free keys only.	O tuşunu basılı tutmak tetiği yarım çeker. Araçta Alt ile birlikte kullan. Üst sıradaki 9 ve 0 azaltıp artırır, O bırakılınca sıfırlanır.
+Aim / Left Trigger	Nişan / Sol tetik
+Hold U for half LT. Add Alt (RightStickMouse) outside paired prompts or in vehicles. Top-row 7/8 lower/raise. Release U to reset. Free keys only.	U tuşunu basılı tutmak tetiği yarım çeker. Araçta Alt ile birlikte kullan. Üst sıradaki 7 ve 8 azaltıp artırır, U bırakılınca sıfırlanır.
+Sprint / Confirm (A)	Koş / Onayla (A)
+Xbox A button: sprint/run, swim faster, confirm in menus (Shift + Enter by default).	Xbox A düğmesi: koşar, hızlı yüzer, menüde onaylar. Varsayılanı Shift ve Enter.
+Reload / Cancel (B)	Şarjör / Vazgeç (B)
+Xbox B button (reload, cancel/back).	Xbox B düğmesi: şarjör değiştirir, menüde geri gider.
+Jump / Melee (X)	Zıpla / Yumruk (X)
+Xbox X button (jump, climb, boat jump, Auto Drive, Camera 1/2/3 on Hold Down, drive-by weapon switch).	Xbox X düğmesi: zıplar, tırmanır, tekneyi zıplatır, araçta silah değiştirir.
+Enter / Exit Vehicle (Y)	Araca bin / İn (Y)
+Xbox Y button.	Xbox Y düğmesi.
+Weapon Wheel / Loadout (LB)	Silah çarkı (LB)
+Xbox Left Bumper.	Xbox sol üst düğmesi.
+Cover / Car Fire (RB)	Siper / Araçtan ateş (RB)
+Xbox Right Bumper.	Xbox sağ üst düğmesi.
+Crouch / Gear (LS)	Eğil / İniş takımı (LS)
+Crouch on foot. Driving uses Shift/Ctrl to lean. In flight dedicated pitch keys take priority.	Yayayken eğilir. Araçta öne ve arkaya yatmak için Shift ve Ctrl kullanılır.
+Look Behind (RS)	Arkaya bak (RS)
+Xbox Right Stick click.	Xbox sağ çubuğa basma.
+Focus / Special (LS+RS)	Odak / Özel yetenek (LS+RS)
+1-button LS + RS press simultaneously.	Tek tuşla iki çubuğa birden basar.
+Pause / Menu (Start)	Duraklat / Menü (Start)
+Open pause menu.	Duraklatma menüsünü açar.
+D-Pad Up (Phone)	Yön tuşu yukarı (Telefon)
+D-Pad Up / Cellphone.	Yön tuşu yukarı, telefonu açar.
+D-Pad Left / Vehicle Menu.	Yön tuşu sol, araç menüsü.
+D-Pad Right / Interact	Yön tuşu sağ / Etkileşim
+D-Pad Right / Context Interact / Partner Menu.	Yön tuşu sağ: etkileşim ve partner menüsü.
+Sound the horn while driving. Ctrl and Shift are reserved for leaning by default.	Araçta korna çalar.
+Driving Handbrake (A)	El freni (A)
+Land-vehicle handbrake when KeyboardDriving=1 (boats keep Space=X to jump).	Klavyeyle sürüş açıkken kara araçlarının el freni.
+Aircraft Yaw Left (X)	Uçak burnu sola (X)
+Yaw left in aircraft when KeyboardDriving=1 (Space fires RB when Q is yaw).	Klavyeyle sürüş açıkken uçağın burnunu sola çevirir.
+Aircraft Yaw Right (B)	Uçak burnu sağa (B)
+Yaw right in aircraft when KeyboardDriving=1 (default E; Delete disables).	Klavyeyle sürüş açıkken uçağın burnunu sağa çevirir.
+Aircraft Landing Gear (LS)	Uçak iniş takımı (LS)
+Vehicle Headlights (Native)	Araç farları
+Native PC headlights toggle in cars without ducking (requires NativeActions=1).	Araçta eğilmeden farları açıp kapatır. PC hareketleri açık olmalı.
+Native PC quick-throw while aiming and detonate explosives (requires NativeActions=1).	Nişan alırken hızlı atış yapar ve patlayıcıları patlatır. PC hareketleri açık olmalı.
+Switch Shoulder (Aiming)	Omuz değiştir (nişanda)
+Native PC camera shoulder swap while aiming on foot without jumping (requires NativeActions=1).	Yayayken nişanda kamerayı öbür omza alır. PC hareketleri açık olmalı.
+Swim Dive (Native)	Dalış
+Native PC underwater dive key while swimming (requires NativeActions=1).	Yüzerken suya daldırır. PC hareketleri açık olmalı.
+Vehicle Drive-By Aim	Araçtan nişan
+Native PC car/boat drive-by aim without braking or opening Weapon Wheel (requires NativeActions=1).	Araçta fren yapmadan nişan alır. PC hareketleri açık olmalı.
+Mouse -> Right Stick	Fare sağ çubuk olsun
+Hold under NativeAim=1 for a steady 360-degree Right Stick with mouse (hotwiring/lockpicking/fishing).	Basılı tutunca fare sağ çubuk gibi çalışır. Düz kontak, kilit açma ve balık tutmada kullanılır.
+Right Stick Up (Minigame)	Sağ çubuk yukarı (mini oyun)
+Keyboard Right Stick up fallback. Hold the mouse right-stick modifier (default Alt) for full WASD in vehicles.	Sağ çubuğun klavyedeki yukarı tuşu. Araçta Alt ile birlikte kullan.
+Right Stick Down (Minigame)	Sağ çubuk aşağı (mini oyun)
+Keyboard Right Stick down fallback (hotwiring/lockpicking).	Sağ çubuğun klavyedeki aşağı tuşu (düz kontak, kilit açma).
+Right Stick Left (Minigame)	Sağ çubuk sola (mini oyun)
+Keyboard Right Stick left fallback (hotwiring/lockpicking).	Sağ çubuğun klavyedeki sol tuşu (düz kontak, kilit açma).
+Right Stick Right (Minigame)	Sağ çubuk sağa (mini oyun)
+Keyboard Right Stick right fallback (hotwiring/lockpicking).	Sağ çubuğun klavyedeki sağ tuşu (düz kontak, kilit açma).
+Aim sensitivity	Nişan hassasiyeti
+1:1 native mouse sensitivity (rad/count). Hotkeys: [ / ] adjust live.	Farenin nişan hassasiyeti. Oyunda [ ve ] tuşlarıyla da değişir.
+Stick sensitivity	Çubuk hassasiyeti
+Mouse-to-right-stick speed (used on weapon wheel and Alt RightStickMouse).	Fare sağ çubuk gibi çalışırken hızı (silah çarkında ve Alt basılıyken).
+Invert Y	Dikey ekseni ters çevir
+Invert vertical 1:1 mouse aiming.	Fareyle yukarı ve aşağı bakmayı ters çevirir.
+Sprint mode	Koşu biçimi
+Optional Auto-Sprint mode: tap (auto-tap A), holda (hold A), click/hold (LS for Standard FPS).	Otomatik koşu tuşunun ne yapacağı: A'ya art arda basar, A'yı basılı tutar ya da sol çubuğa basar.
+Keyboard driving	Klavyeyle sürüş
+W/S gas/brake or throttle, Shift/Ctrl lean or pitch, Space handbrake/boat jump, Q/E yaw, G gear. F5 toggles.	W ve S gaz ve fren, Shift ve Ctrl yatma, Space el freni olur. F5 ile de açılıp kapanır.
+Vehicle auto-center	Araçta kamerayı ortala
+Vehicle follow camera: auto (1.5s mouse hold), off (never), or on (stock). F8 cycles live.	Araç kamerasının arkaya dönmesi. Otomatikte fare durunca 1,5 saniye bekler. F8 ile de değişir.
+Native PC actions	PC hareketleri
+Direct PC native controls: wheel weapon switch, H headlights, G quick-throw, X shoulder, Ctrl dive, RMB car aim.	PC'ye özel tuşlar: tekerlekle silah, H far, G hızlı atış, X omuz, Ctrl dalış, araçta sağ tıkla nişan.
+Wheel weapon switch	Tekerlekle silah değiştirme
+Scroll wheel cycles weapons on foot and items inside Weapon Wheel (Map zoom and Menus unaffected).	Fare tekerleği yayayken silahları, silah çarkında eşyaları değiştirir. Harita ve menüler etkilenmez.
+Automatic controller layout	Tuş düzenini kendiliğinden uyarla
+Adapt on-foot keys to the controller layout. Turn off to send the buttons you mapped.	Yayayken tuşları oyundaki kol düzenine uydurur. Kapatırsan atadığın düğmeler aynen gider.
+Button prompts	Ekrandaki tuş simgeleri
+On-screen icon style: auto (PC key caps with bindings.ini), keys, xbox, or playstation.	Ekranda çıkan simgelerin biçimi: klavye tuşları, Xbox ya da PlayStation.
+Reset controls to defaults	Tuşları varsayılana döndür
+Restore all default Mouse & Keyboard settings and bindings in bindings.ini.	Klavye ve farenin bütün ayarlarını ve tuşlarını ilk hâline döndürür.
+auto (1.5s)	otomatik (1,5 sn)
+tap	art arda bas
+holda	A basılı
+click	çubuğa bas
+hold	çubuk basılı
+keys	klavye tuşları
+xbox	Xbox
+playstation	PlayStation
+Resolution	Çözünürlük
+Window mode	Pencere modu
+Borderless: fills the whole monitor with Direct Flip and instant Alt+Tab (default). Windowed: standard movable window with a frame. Alt+Enter toggles while playing.	Kenarlıksız bütün ekranı kaplar, Alt+Tab hemen çalışır. Pencereli, taşınabilen bir penceredir. Oyunda Alt+Enter ile de değişir.
+HDR peak brightness	HDR tepe parlaklığı
+Brightest highlights in HDR, in nits. Set it to your display's peak brightness. The game's default is 1000.	HDR'de en parlak noktaların parlaklığı. Ekranının tepe parlaklığına ayarla. Oyunun değeri 1000.
+HDR black level	HDR siyah seviyesi
+How dark the shadows get in HDR. Lower gives deeper blacks. The game's default is 50.	HDR'de gölgelerin koyuluğu. Düşük değer daha derin siyah verir. Oyunun değeri 50.
+HDR brightness	HDR parlaklığı
+Overall brightness of the picture in HDR. Highlights stay under the peak brightness. The game's default is 50.	HDR'de görüntünün genel parlaklığı. Oyunun değeri 50.
+HDR HUD brightness	HDR HUD parlaklığı
+Brightness of the HUD, the game's menus and the F9 and F10 overlays in HDR, in nits. The default is 150.	HDR'de göstergelerin, menülerin ve F9 ile F10 panellerinin parlaklığı. Varsayılan 150.
+Frame-rate cap	FPS sınırı
+Upscaler	Görüntü yükseltme
+Upscaler mode	Görüntü yükseltme modu
+Series S defaults to Quality (1280x720 at 1920x1080), Series X to Performance. Native DLAA on Series S is experimental up to 2560x1440.	Series S'te varsayılan Kalite, Series X'te Performans. Düşük mod daha küçük çizip büyütür, FPS artar ve uzak ayrıntı azalır.
+Upscaler sharpening	Yükseltme keskinliği
+DLSS sharpener	DLSS keskinleştiricisi
+Sharpening filter used with DLSS: AMD RCAS (anti-ringing + denoise, default) or AMD CAS (contrast-adaptive micro-contrast). Switches live.	DLSS ile kullanılan filtre. RCAS kenarlardaki haleleri azaltır, CAS ince ayrıntıları belirginleştirir. Hemen değişir.
+Ray Reconstruction	Ray Reconstruction
+Use DLSS to denoise ray-traced reflections and shadows. Requires nvngx_dlssd.dll. The title's spatial filters are configured at startup.	Işın izlemeli yansıma ve gölgelerdeki karıncalanmayı DLSS temizler. Ekran kartı belleği ister, 6 ve 8 GB kartta kapalı kalması önerilir.
+Neural Rendering (DLSS 5)	Neural Rendering (DLSS 5)
+Off by default. Native Windows + upscaler. Get Runtimes in System. RTX 50 uses NVIDIA-signed NGX. RTX 20/30/40 uses hash-pinned openNR.	Deneysel, varsayılanı kapalı. Çok güçlü ekran kartı ister. Gerekli dosyalar launcher'ın Sistem sayfasından yüklenir.
+Neural Rendering resolution	Neural Rendering çözünürlüğü
+Sets the model resolution. Lower settings reduce GPU work and fine detail. The display resolution stays the same.	Neural Rendering modelinin çözünürlüğü. Düşük değer ekran kartını daha az yorar, ince ayrıntı azalır. Ekran çözünürlüğü değişmez.
+Frame generation	Kare oluşturma
+Pictures generated between the title's frames: one, two or three to each (2x to 4x; FSR is 2x; XeSS is 2x on NVIDIA/AMD and up to 4x on Intel Arc). Needs DLSS, FSR or XeSS upscaling.	Oyunun kareleri arasına ek kare koyar: 2× bir, 4× üç kare. Hareket akıcı görünür, oyunun gerçek FPS'i artmaz. Görüntü yükseltme açık olmalı.
+Frame generator	Kare oluşturucu
+What generates the pictures between the title's frames: NVIDIA DLSS frame generation (Streamline; RTX 40/50 or MFG-Unlocker), AMD FSR (2x on any card), or Intel XeSS (2x on NVIDIA/AMD, 2x-4x on Intel Arc; libxess_fg.dll + libxell.dll in xess\ beside vodka.exe; takes effect on restart).	Ek kareleri kimin oluşturacağı. DLSS için RTX kart gerekir (RTX 20/30'da MFG-Unlocker ile). FSR her kartta 2× çalışır.
+The driver starts each frame's game tick as late as the card can take the frame, so what the pad does shows sooner. Boost also holds the card at its highest clock. NVIDIA cards.	Bastığın tuşla ekrandaki tepki arasındaki gecikmeyi azaltır. Boost kartı en yüksek hızında tutar. NVIDIA kartlar için.
+Reflex 2 Frame Warp	Reflex 2 Frame Warp
+Experimental. Warps the 3D view to your aim. RTX, nvngx_latewarp.dll and an upscaler. Alone or with DLSS FG, not FSR/XeSS FG. Off by default.	Deneysel, varsayılanı kapalı. Görüntüyü son anda nişanına göre kaydırıp gecikmeyi azaltır. RTX kart ve nvngx_latewarp.dll gerekir.
+Frame Warp reach	Frame Warp dönüş sınırı
+Degrees Frame Warp may turn a frame (less in 3rd person, vehicles, low FPS). Above 1.9 leaves NGX's cleanest kernel: more edge smear.	Frame Warp'ın bir kareyi en fazla kaç derece çevireceği. 1,9 üstünde ekran kenarları daha çok bozulur.
+Match screen refresh	Ekran yenilemesini FPS’e uydur
+Texture detail	Doku ayrıntısı
+Streamed textures one or two levels coarser than the title asks for, at every distance: each level down takes about three quarters off the nearest textures' memory on the card. For a card whose memory fills (the VRAM row of the panel, F9).	Dokuları bir ya da iki kademe düşürür. Her kademe yakındaki dokuların belleğini yaklaşık dörtte üç azaltır. VRAM doluyorsa bunu düşür.
+Depth of field	Alan derinliği
+Experimental. Off: no depth-of-field blur, everything stays in focus.	Deneysel. Kapalıyken uzak ve yakın bulanıklaşmaz, her şey net kalır.
+First-person view	Birinci şahıs görünümü
+Switches to the character's view on foot and while driving. F7 also toggles it. Game build 1.0.2.1 only.	Yayayken ve araçta karakterin gözünden görürsün. F7 ile de açılıp kapanır. Yalnızca oyunun 1.0.2.1 sürümünde.
+First-person FOV	Birinci şahıs görüş açısı
+Base horizontal field of view at 16:9. Zoom still works.	16:9 ekran için yatay görüş açısı. Yakınlaştırma yine çalışır.
+Vignette	Köşe karartma
+Experimental. Off: the corners of the picture are not darkened (the final pass runs a little slower).	Deneysel. Kapalıyken ekranın köşeleri kararmaz.
+Aim and speed vignette	Nişan ve hız için köşe karartma
+Experimental, game build 1.0.2.1 only. Off: no dark vignette when aiming or moving fast; the exposure then stays as it is too.	Deneysel. Kapalıyken nişan alırken ve hızlı giderken köşeler kararmaz, parlaklık da sabit kalır.
+Dark screen edges	Ekran kenarlarını karart
+Experimental, partial: if square blocks show, turn it back on. Off: the top, bottom and sides are not darkened.	Deneysel. Kapalıyken ekranın kenarları kararmaz. Kare kare bloklar görürsen yeniden aç.
+Heat haze	Sıcak hava dalgalanması
+Experimental. Off: skips heat shimmer distortion while keeping sky and atmosphere intact.	Deneysel. Kapalıyken sıcak yüzeylerin üstündeki dalgalanma çizilmez.
+Ray tracing detail	Işın izleme ayrıntısı
+Experimental, game build 1.0.2.1 only. Light: shorter rays and fewer reflections on rough surfaces, for more FPS.	Deneysel. Hafif seçeneği ışınları kısaltır ve pürüzlü yüzeylerde yansımayı azaltır, FPS artar.
+Draw distance scale	Görüş mesafesi
+Scales object and grass detail distances and raises small-object culling below 100% to cut CPU draw calls live.	Nesnelerin ve çimin ne kadar uzaktan ayrıntılı çizileceği. Düşürmek işlemciyi rahatlatır ve FPS'i artırır.
+Crowd density	Kalabalık
+Scales ambient pedestrian and scenario spawn density live (0% to 150%) to cut CPU AI and draw load (1.0.2.1).	Sokaktaki insan sayısı. Azaltmak işlemciyi rahatlatır, kalabalık yerlerde FPS artar.
+Traffic density	Trafik
+Scales road and parked vehicle spawn density live (0% to 150%) to cut CPU simulation and draw load (1.0.2.1).	Yoldaki ve park etmiş araç sayısı. Azaltmak işlemciyi rahatlatır, yoğun yerlerde FPS artar.
+Render scale (title's)	Çizim ölçeği (oyunun)
+The title's own render size as a part of the output size; while DLSS or FSR upscales its size is used instead.	Oyunun kendi çizim boyutu. DLSS, FSR ya da XeSS açıkken etkisi yoktur.
+Temporal anti-aliasing	Kenar yumuşatma (TAA)
+The title's temporal anti-aliasing: 0 turns it off, above 0 on (1 is the title's default).	Birden fazla kareyi kullanarak tırtıklı kenarları yumuşatır.
+Motion blur	Hareket bulanıklığı
+Motion blur limit	Hareket bulanıklığı sınırı
+Motion blur scale	Hareket bulanıklığı düzeyi
+Gamma	Gama
+Sync interval	Eşitleme aralığı
+Display refreshes a frame; it sets the frame rate only while the frame-rate cap is 0.	Bir karenin kaç ekran yenilemesi boyunca gösterileceği. Yalnızca FPS sınırı 0 iken etkilidir.
+Rain Fix override (F10)	Yağmur düzeltmesi
+Default follows the launcher. On or Off overrides it immediately. Missions and cutscenes keep their own rain.	Varsayılan, launcher'daki ayarı izler. Açık ya da kapalı seçersen hemen o geçerli olur. Görevler ve ara sahneler kendi yağmurunu korur.
+Performance overlay size	Performans göstergesi boyutu
+Resize the F9 performance overlay and its text. Large sizes shrink to fit the screen.	F9 panelinin boyutu. Ekrana sığmazsa kendiliğinden küçülür.
+Perf Alerts	Performans uyarıları
+Auto warns only when VRAM, memory or shader compiling hurts FPS (F11 hides it). Always shows what limits FPS at the top. Off: none.	Otomatik, yalnızca VRAM, RAM ya da shader derlemesi FPS'i düşürünce uyarır (F11 gizler). Her zaman, FPS'i sınırlayanı sürekli üstte yazar.
+Desired frame rate	Hedef kare hızı
+Sun shadow quality	Güneş gölgelerinin kalitesi
+Global illumination quality	Genel aydınlatma kalitesi
+Graphics quality preset	Grafik kalitesi ön ayarı
+Lighting quality	Aydınlatma kalitesi
+Local shadow quality	Yerel gölge kalitesi
+Mirror quality	Ayna kalitesi
+Particle quality	Parçacık kalitesi
+Reflection quality	Yansıma kalitesi
+Subsurface scattering	Derinin içinde yayılan ışık
+Tessellation	Geometri ayrıntısı
+Texture quality	Doku kalitesi
+Volumetrics quality	Hacimsel efekt kalitesi
+Water quality	Su kalitesi
+Asynchronous compute	Yan kuyrukta hesaplama
+Light through thin surfaces	İnce yüzeylerden geçen ışık
+Ray-tracing structure quality	Işın izleme yapısı kalitesi
+Damage models	Hasar modelleri
+Decal quality	Yüzey kaplaması kalitesi
+Decoration texture shift	Dekor dokusu kaydırması
+Deep surface quality	Derin yüzey kalitesi
+Sun screen-space shadows	Ekran alanında güneş gölgeleri
+Fur display quality	Kürk görüntüleme kalitesi
+Grass detail distance	Çim detay mesafesi
+Hair memory budget	Saç için ayrılan bellek
+Hair simulation quality	Saç simülasyonu kalitesi
+Object detail distance	Nesne detay mesafesi
+Texture distance, all	Doku mesafesi, tümü
+Texture distance, high mat.	Doku mesafesi, yüksek kaliteli malzemeler
+Texture distance, medium mat.	Doku mesafesi, orta kaliteli malzemeler
+Texture distance, low mat.	Doku mesafesi, düşük kaliteli malzemeler
+Texture distance, buildings	Doku mesafesi, binalar
+Texture distance, objects	Doku mesafesi, nesneler
+Texture distance, HD models	Doku mesafesi, HD modeller
+Texture distance, lone HD	Doku mesafesi, tekil HD modeller
+Texture distance, distant	Doku mesafesi, uzaktakiler
+Texture distance, far 1	Doku mesafesi, uzak 1
+Texture distance, far 2	Doku mesafesi, uzak 2
+Texture distance, far 3	Doku mesafesi, uzak 3
+Texture distance, far 4	Doku mesafesi, uzak 4
+Small object cull size	Küçük nesneleri gizleme eşiği
+Texture upgrades a frame	Kare başına iyileştirilen doku sayısı
+Texture streaming quality	Doku akışı kalitesi
+Lens flare resolution shift	Mercek parlaması çözünürlüğü
+People texture limit	Karakter dokusu sınırı
+People props texture limit	Karakter aksesuarı dokusu sınırı
+Parallax occlusion quality	Paralaks örtme kalitesi
+Ray-traced sun shadows	Işın izlemeli güneş gölgeleri
+Ray-traced local shadows	Işın izlemeli yerel gölgeler
+Ray-traced distant lights	Işın izlemeli uzak ışıklar
+Ray-traced moving shadows	Işın izlemeli hareketli gölgeler
+See-through shadow quality	Yarı saydam gölge kalitesi
+Tinted see-through shadows	Renkli yarı saydam gölgeler
+Grass shadows	Çim gölgeleri
+Long shadows	Uzun gölgeler
+Particle shadows	Parçacık gölgeleri
+Soft shadows	Yumuşak gölgeler
+Sharpening strength (adv.)	Keskinleştirme gücü (gelişmiş)
+Screen-space samples	Ekran alanı örnek sayısı
+Transfer queues	Aktarım kuyrukları
+Tree quality	Ağaç kalitesi
+Tree tessellation	Ağaç geometri ayrıntısı
+Imposter quality	Uzak nesne görsellerinin kalitesi
+Vehicle detail bias	Araç detay düzeyi ayarı
+Vehicle texture limit	Araç dokusu sınırı
+High-detail vehicles	Yüksek detaylı araçlar
+Volumetric lighting quality	Hacimsel aydınlatma kalitesi
+Volumetric full resolution	Tam çözünürlüklü hacimsel efektler
+Water lighting quality	Su aydınlatma kalitesi
+Water reflection width	Sudaki yansımaların genişliği
+Water reflection height	Sudaki yansımaların yüksekliği
+Water screen-space reflection	Suda ekran alanı yansımaları
+Water simulation quality	Su simülasyonu kalitesi
+Water wave simulation	Dalga simülasyonu
+Water tessellation	Su geometri ayrıntısı
+Weapon texture limit	Silah dokusu sınırı
+Height-map shadow quality	Yükseklik haritası gölge kalitesi
+Map multisampling	Harita çoklu örnekleme
+Variable-rate shading	Değişken oranlı gölgelendirme
+Time-of-day quality	Günün saatine bağlı efekt kalitesi
+Texture level bias	Doku düzeyi kaydırması
+Map / View	Harita
+Sends the View button to open the map. For Quick Navigation, hold D-Pad Down and press Space to cycle cameras. Press F7 for first-person view.	Haritayı açar. Yön tuşu aşağı basılıyken Space kamerayı değiştirir. Birinci şahıs görünümü için F7.
+D-Pad Down	Aşağı yön tuşu
+Hold for Quick Navigation. Press Space while holding to cycle cameras.	Hızlı gezinme için basılı tut. Bırakmadan Space'e basınca kamera değişir.
+D-Pad Left	Sol yön tuşu
+Horn	Korna
+Aircraft Pitch Forward	Burnu aşağı indir
+Lower the nose. Bind both pitch directions to use forward/back for throttle.	Uçağın burnunu indirir. İki yöne de tuş atarsan ileri ve geri tuşları gaz olur.
+Aircraft Pitch Back	Burnu yukarı kaldır
+Raise the nose. Clear either pitch direction to restore forward/back for pitch.	Uçağın burnunu kaldırır. Birini boş bırakırsan ileri ve geri tuşları yeniden burnu yönetir.
+Toggle landing gear while piloting. This key takes priority over Quick Throw.	Uçarken iniş takımını açıp kapatır. Hızlı atıştan önce gelir.
+Quick Throw / Detonate	Hızlı fırlat / Patlat
+boost	boost
+borderless	kenarlıksız
+windowed	pencereli
+full	tam
+light	hafif
+ultra performance	ultra performans
+ultra quality	ultra kalite
+1 level down	1 kademe düşük
+2 levels down	2 kademe düşük
+Preparing shaders	Shader'lar hazırlanıyor
+Short stutters are normal until it is done	Bitene kadar kısa takılmalar normaldir
+Windows memory is low, so it goes slower ({0} at a time)	Windows belleği azaldı, daha yavaş ilerliyor (aynı anda {0})
+RAM is low, so it goes slower ({0} at a time)	RAM azaldı, daha yavaş ilerliyor (aynı anda {0})
+VRAM is full ({0} / {1} GB): FPS drops, textures blur	VRAM dolu ({0} / {1} GB): FPS düşer, dokular bulanıklaşır
+VRAM is full: FPS drops, textures blur	VRAM dolu: FPS düşer, dokular bulanıklaşır
+In F10 turn off Neural Rendering, or lower Texture detail	F10'dan Neural Rendering'i kapat ya da doku ayrıntısını düşür
+In F10 lower Texture detail, or turn off Ray Reconstruction	F10'dan doku ayrıntısını düşür ya da Ray Reconstruction'ı kapat
+In F10 lower Texture detail or the upscaler mode	F10'dan doku ayrıntısını ya da görüntü yükseltme modunu düşür
+Memory is running out ({0} GB left): heavy stutters or a crash may follow	Bellek bitiyor ({0} GB kaldı): oyun takılabilir ya da kapanabilir
+The card's shared memory is full ({0} / {1} GB): heavy stutters may follow	Kartın ortak belleği dolu ({0} / {1} GB): oyun çok takılabilir
+Close the browser and other programs	Tarayıcıyı ve diğer programları kapat
+Shaders are being prepared ({0} left): short stutters until done	Shader'lar hazırlanıyor ({0} kaldı): bitene kadar kısa takılmalar olur
+Passes by itself. Preparing the game in the launcher avoids it	Kendiliğinden geçer. Launcher'daki hazırlık bunu önler
+{0}: hide	{0}: gizle
+(unbound)	(atanmamış)
+none	yok

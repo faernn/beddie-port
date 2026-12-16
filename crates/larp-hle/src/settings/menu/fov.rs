@@ -6,47 +6,14 @@ use windows_sys::Win32::Graphics::Gdi::ScreenToClient;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows_sys::Win32::UI::WindowsAndMessaging as wm;
 
-use super::{
-    BACK, Band, CONFIRM, DOWN, LABEL_AT, LEFT, RIGHT, Row, State, Tone, UP, VALUE_AT, WHEN_AT,
-};
-use super::{change, mnk, overlay, pick, span};
-use crate::settings::{Opt, RUN_OUTPUT, ours};
+use super::{BACK, CONFIRM, DOWN, LEFT, RIGHT, State, UP, VALUE_AT, WHEN_AT};
+use super::{change, mnk, overlay, pick};
+use crate::settings::{RUN_OUTPUT, ours};
 
-const START: u16 = VALUE_AT;
-const END: u16 = WHEN_AT - 3;
-const RESET: &str = "[Reset]";
-
-pub(super) fn row(opt: &Opt, selected: bool, edit: Option<usize>) -> Row {
-    let value = edit.map_or(opt.wanted, pick);
-    // Like the launcher, the leftmost stop restores the game's own FOV.
-    let mark = (super::index(value) * usize::from(u16::MAX) / opt.def.choices.len()) as u16;
-    Row {
-        band: Band::Slider {
-            selected,
-            start: START,
-            end: END,
-            mark,
-        },
-        spans: vec![
-            span(
-                LABEL_AT,
-                opt.def.label,
-                if selected { Tone::Heading } else { Tone::Text },
-            ),
-            span(21, opt.text(value), Tone::Value),
-            span(
-                WHEN_AT,
-                RESET,
-                if value.is_some() {
-                    Tone::Text
-                } else {
-                    Tone::Dim
-                },
-            ),
-            span(WHEN_AT + 10, "now", Tone::Now),
-        ],
-    }
-}
+pub(super) const START: u16 = VALUE_AT;
+pub(super) const END: u16 = WHEN_AT - 3;
+/// The columns that stand for the reset button.
+pub(super) const RESET: std::ops::Range<u16> = WHEN_AT..WHEN_AT + 7;
 
 pub(super) struct Slider {
     row: usize,
@@ -161,7 +128,7 @@ fn drag(s: &mut State, column: f32, down: bool) -> bool {
     };
     let o = slider.option;
     let (start, end) = (f32::from(START), f32::from(END));
-    let reset = (f32::from(WHEN_AT)..f32::from(WHEN_AT) + RESET.len() as f32).contains(&column);
+    let reset = (f32::from(RESET.start)..f32::from(RESET.end)).contains(&column);
     if !slider.dragging && !reset && !(start..=end).contains(&column) {
         return false;
     }
@@ -190,7 +157,7 @@ fn drag(s: &mut State, column: f32, down: bool) -> bool {
 mod tests {
     use super::*;
     use crate::settings::menu::{HDR_FX_PAGE, Menu, act_on, close, show};
-    use crate::settings::{file, first_person_fov, parse};
+    use crate::settings::{Opt, file, first_person_fov, parse};
     use larp_game::settings::{SETTINGS, Target};
 
     #[test]

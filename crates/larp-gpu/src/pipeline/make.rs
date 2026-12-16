@@ -2389,44 +2389,36 @@ fn progress() {
     }
 }
 
-/// The progress panel: the count, and a bar under it.
+/// The progress panel: what is being done and how far, a bar, and under it
+/// the count and what to expect, or why it goes slowly.
 fn progress_panel(made: u64, of: u64, pressure: Option<Pressure>) -> crate::overlay::Panel {
-    use crate::overlay::{Band, Panel, Row, Span, Tone};
-    const COLUMNS: u16 = 40;
-    let count = format!("{made} / {of}");
-    let filled = if of == 0 { u16::MAX } else { (made * u64::from(u16::MAX) / of) as u16 };
-    let mut panel = Panel {
-        columns: COLUMNS,
-        rows: vec![
-            Row {
-                band: Band::Plain,
-                spans: vec![
-                    Span { column: 0, text: "Compiling pipelines".into(), tone: Tone::Text },
-                    Span { column: COLUMNS - count.len() as u16, text: count, tone: Tone::Value },
-                ],
-            },
-            Row {
-                band: Band::Meter { parts: vec![(filled, crate::overlay::accent_rgb())], mark: None, thick: 4 },
-                spans: Vec::new(),
-            },
-        ],
+    use crate::overlay::sheet::{Face, Ink, Sheet, fit};
+    use crate::overlay::words::{percent, say, t};
+    const WIDE: f32 = 620.0;
+    const LEFT: f32 = 26.0;
+    const RIGHT: f32 = WIDE - 24.0;
+    let share = if of == 0 { 1.0 } else { (made as f32 / of as f32).clamp(0.0, 1.0) };
+    let mut s = Sheet::new(WIDE, 106.0);
+    s.fill([0.0, 0.0, 5.0, 106.0], Ink::Accent);
+    // The last one is not done at 99.6%.
+    let share_said = percent(if made < of { (share * 100.0).floor() } else { 100.0 });
+    let end = s.right(RIGHT, 32.0, 32.0, Face::Title, Ink::Accent, &share_said);
+    s.text(LEFT, 32.0, 25.0, Face::Title, Ink::Text, &fit(t("Preparing shaders"), 25.0, Face::Title, end - LEFT - 16.0));
+    s.fill([LEFT, 55.0, RIGHT - LEFT, 8.0], Ink::Surface);
+    s.fill([LEFT, 55.0, (RIGHT - LEFT) * share, 8.0], Ink::Accent);
+    let end = s.right(RIGHT, 84.0, 18.0, Face::Medium, Ink::Muted, &format!("{made} / {of}"));
+    let (note, ink) = match pressure {
+        Some(Pressure { resource, slots }) => {
+            let low = match resource {
+                super::MemoryLimit::Commit => t("Windows memory is low, so it goes slower ({0} at a time)"),
+                super::MemoryLimit::Ram => t("RAM is low, so it goes slower ({0} at a time)"),
+            };
+            (say(low, &[&slots.to_string()]), Ink::Warn)
+        }
+        None => (t("Short stutters are normal until it is done").to_owned(), Ink::Muted),
     };
-    if let Some(Pressure { resource, slots }) = pressure {
-        let resource = match resource {
-            super::MemoryLimit::Commit => "Windows commit",
-            super::MemoryLimit::Ram => "available RAM",
-        };
-        let workers = if slots == 1 { "worker" } else { "workers" };
-        panel.rows.push(Row {
-            band: Band::Plain,
-            spans: vec![Span {
-                column: 0,
-                text: format!("Low {resource} - up to {slots} {workers}"),
-                tone: Tone::Value,
-            }],
-        });
-    }
-    panel
+    s.text(LEFT, 84.0, 18.0, Face::Medium, ink, &fit(&note, 18.0, Face::Medium, end - LEFT - 16.0));
+    crate::overlay::Panel::of(s)
 }
 
 /// Title pipelines created (with shaders): graphics and mesh, compute.
@@ -4689,21 +4681,22 @@ mod tests {
         let mut queue = Queue::new();
         let p = Arc::new(Pending::new(Vec::new(), None));
         assert_eq!(queue.push(&p, QUEUED), Some(true));
+        let said = |pressure| progress_panel(17, 42, pressure).sheet.unwrap().words();
         for (commit, phys, message) in [
-            (1917, 6527, "Low Windows commit - up to 2 workers"),
-            (6527, 1917, "Low available RAM - up to 2 workers"),
-            (6527, 900, "Low available RAM - up to 1 worker"),
-            (6527, 2500, "Low available RAM - up to 2 workers"),
+            (1917, 6527, "Windows memory is low, so it goes slower (2 at a time)"),
+            (6527, 1917, "RAM is low, so it goes slower (2 at a time)"),
+            (6527, 900, "RAM is low, so it goes slower (1 at a time)"),
+            (6527, 2500, "RAM is low, so it goes slower (2 at a time)"),
         ] {
             assert!(queue.pause_for_memory(2, || Some((commit << 20, phys << 20))));
-            let panel = progress_panel(17, 42, queue.pressure(8));
-            assert_eq!(panel.rows[2].spans[0].text, message);
-            assert!(message.len() <= usize::from(panel.columns));
+            let words = said(queue.pressure(8));
+            assert!(words.contains(&message.to_owned()), "{words:?}");
+            assert!(words.contains(&"40%".to_owned()) && words.contains(&"17 / 42".to_owned()), "{words:?}");
             assert_eq!(queue.pressure(1), None);
         }
         assert_eq!(queue.pressure(2), None);
         assert!(!queue.pause_for_memory(2, || Some((3 * GIB, 3 * GIB))));
-        assert_eq!(progress_panel(17, 42, queue.pressure(8)).rows.len(), 2);
+        assert!(said(queue.pressure(8)).contains(&"Short stutters are normal until it is done".to_owned()));
         assert!(queue.pause_for_memory(2, || Some((GIB, GIB))));
         assert!(queue.pop(0).is_some());
         assert_eq!(queue.pressure(8), None);

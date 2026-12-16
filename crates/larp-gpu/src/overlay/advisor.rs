@@ -42,7 +42,9 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use super::{Band, Panel, Row, Span, Tone};
+use super::sheet::{Face, Ink, Item, Sheet, fit};
+use super::words::{number, percent, say, t};
+use super::{Panel, Tone};
 use crate::console::Console;
 
 /// The key that dismisses an alert, as its text says. F8 is taken by the
@@ -92,14 +94,12 @@ pub const UNCAPPED_IMPAIRED: f32 = 45.0;
 /// `frame_rate` choices): at it, raising the cap is no advice.
 pub const HIGHEST_CAP: u32 = 60;
 
-/// Columns of the alert banner and of the `always` limiter bar.
+/// The room kept for an alert, in the grid's columns: the width of its panel
+/// at the most.
 pub(super) const ALERT_COLUMNS: u16 = 84;
-/// Where the summary starts in the bar, after `Limiter:`.
-const BAR_VALUE_AT: u16 = 9;
 /// The longest summary ([`Diagnosis::summary`]), figures up to 9999 GB:
 /// what the settings menu's row holds after its `Limiter:` label.
 pub const SUMMARY_MOST: usize = 66;
-const BAR_COLUMNS: u16 = BAR_VALUE_AT + SUMMARY_MOST as u16;
 
 /// `perf_alerts`: when the advisor shows anything outside F9 and F10.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -550,6 +550,20 @@ impl Diagnosis {
         }
     }
 
+    /// [`Self::short`] in the panels' language.
+    pub fn said(&self) -> String {
+        match *self {
+            Diagnosis::Measuring => t("measuring...").into(),
+            Diagnosis::VramFull { .. } => t("VRAM full").into(),
+            Diagnosis::LowMemory { left, shared: false } => say("RAM: {0} GB left", &[&number(gb(left), 1)]),
+            Diagnosis::LowMemory { left, shared: true } => say("shared memory: {0} GB left", &[&number(gb(left), 1)]),
+            Diagnosis::CompilingShaders { left } => say("shaders: {0} left", &[&left.to_string()]),
+            Diagnosis::FrameCap { cap } => say("FPS cap {0}", &[&cap.to_string()]),
+            Diagnosis::GpuBound { busy, .. } => say("graphics card {0}", &[&percent(busy)]),
+            Diagnosis::CpuBound { .. } => t("processor").into(),
+        }
+    }
+
     /// What helps, for the performance panel, at most 30 characters.
     pub fn tip(&self) -> Option<&'static str> {
         Some(match *self {
@@ -773,69 +787,67 @@ impl Alerts {
     }
 }
 
-/// The three lines of an alert: what is wrong, what helps, how to hide it.
-pub fn alert_lines(cause: Cause) -> [String; 3] {
-    const VRAM_EFFECT: &str = "FPS drops, stutters & slow/blurry textures";
-    const MEMORY_EFFECT: &str = "risk of heavy stutters or crash";
-    const MEMORY_FIX: &str = "Fix: Close browser/background apps, or free disk space for Windows pagefile";
-    let (what, fix) = match cause {
+/// An alert's two lines: what is wrong and what comes of it, and what helps.
+fn alert_lines(cause: Cause) -> [String; 2] {
+    let one = |bytes: u64| number(gb(bytes), 1);
+    let (what, helps) = match cause {
         Cause::Vram { usage, fix } => (
             match usage {
-                Some(u) => format!("VRAM NEARLY FULL ({:.1} / {:.1} GB) - {VRAM_EFFECT}", gb(u.used), gb(u.budget)),
-                None => format!("VRAM NEARLY FULL - {VRAM_EFFECT}"),
+                Some(u) => say("VRAM is full ({0} / {1} GB): FPS drops, textures blur", &[&one(u.used), &one(u.budget)]),
+                None => t("VRAM is full: FPS drops, textures blur").to_owned(),
             },
             match fix {
-                VramFix::NeuralRendering => {
-                    "Fix: Press F10 -> turn off Neural Rendering, lower Texture detail, or lower DLSS"
-                }
-                VramFix::RayReconstruction => {
-                    "Fix: Press F10 -> lower Texture detail, turn off Ray Reconstruction, or DLSS"
-                }
-                VramFix::TextureDetail => {
-                    "Fix: Press F10 -> lower Texture detail, lower DLSS mode, or lower resolution"
-                }
+                VramFix::NeuralRendering => "In F10 turn off Neural Rendering, or lower Texture detail",
+                VramFix::RayReconstruction => "In F10 lower Texture detail, or turn off Ray Reconstruction",
+                VramFix::TextureDetail => "In F10 lower Texture detail or the upscaler mode",
             },
         ),
-        Cause::LowCommit { left } => {
-            (format!("LOW MEMORY ({:.1} GB RAM + pagefile left) - {MEMORY_EFFECT}", gb(left)), MEMORY_FIX)
-        }
+        Cause::LowCommit { left } => (
+            say("Memory is running out ({0} GB left): heavy stutters or a crash may follow", &[&one(left)]),
+            "Close the browser and other programs",
+        ),
         Cause::SharedFull { usage } => (
-            format!(
-                "GPU SHARED MEMORY NEARLY FULL ({:.1} / {:.1} GB) - {MEMORY_EFFECT}",
-                gb(usage.used),
-                gb(usage.budget)
-            ),
-            MEMORY_FIX,
+            say("The card's shared memory is full ({0} / {1} GB): heavy stutters may follow", &[&one(usage.used), &one(usage.budget)]),
+            "Close the browser and other programs",
         ),
         Cause::Shaders { left } => (
-            format!("COMPILING SHADERS ({left} left) - brief stutters or pop-in until done"),
-            "Tip: Clears automatically; run Shader Preparation in the launcher to avoid this",
+            say("Shaders are being prepared ({0} left): short stutters until done", &[&left.min(999_999).to_string()]),
+            "Passes by itself. Preparing the game in the launcher avoids it",
         ),
     };
-    [what, fix.to_owned(), format!("{DISMISS_KEY} to dismiss  |  F10 -> HDR & FX -> Perf Alerts to disable")]
+    [what, t(helps).to_owned()]
 }
+
+const ALERT_WIDE: f32 = 880.0;
 
 /// The alert's panel, for the overlay's top ([`super::show_alert`]).
 pub(super) fn alert_panel(cause: Cause) -> Panel {
-    let first = match cause {
-        Cause::Vram { .. } | Cause::LowCommit { .. } | Cause::SharedFull { .. } => Tone::Rgb(super::danger_rgb()),
-        Cause::Shaders { .. } => Tone::Rgb(super::warn_rgb()),
-    };
-    let tones = [first, Tone::Rgb(super::ok_rgb()), Tone::Dim];
-    let rows = alert_lines(cause)
-        .into_iter()
-        .zip(tones)
-        .map(|(text, tone)| Row { band: Band::Plain, spans: vec![Span { column: 0, text, tone }] })
-        .collect();
-    Panel { columns: ALERT_COLUMNS, rows }
+    let ink = if matches!(cause, Cause::Shaders { .. }) { Ink::Warn } else { Ink::Bad };
+    let [what, helps] = alert_lines(cause);
+    let mut s = Sheet::new(ALERT_WIDE, 84.0);
+    s.fill([0.0, 0.0, 5.0, 84.0], ink);
+    let room = ALERT_WIDE - 52.0;
+    s.text(28.0, 28.0, 22.0, Face::Bold, ink, &fit(&what, 22.0, Face::Bold, room));
+    let hide = s.right(ALERT_WIDE - 24.0, 58.0, 18.0, Face::Medium, Ink::Faint, &say("{0}: hide", &[DISMISS_KEY]));
+    s.text(28.0, 58.0, 19.0, Face::Medium, Ink::Text, &fit(&helps, 19.0, Face::Medium, hide - 28.0 - 16.0));
+    Panel::of(s)
 }
 
 fn bar_panel(diagnosis: &Diagnosis) -> Panel {
-    let spans = vec![
-        Span { column: 0, text: "Limiter:".into(), tone: Tone::Dim },
-        Span { column: BAR_VALUE_AT, text: diagnosis.summary(), tone: diagnosis.tone() },
-    ];
-    Panel { columns: BAR_COLUMNS, rows: vec![Row { band: Band::Plain, spans }] }
+    let ink = match diagnosis {
+        Diagnosis::VramFull { .. } | Diagnosis::LowMemory { .. } => Ink::Bad,
+        Diagnosis::CompilingShaders { .. } => Ink::Warn,
+        _ => Ink::Accent,
+    };
+    let mut s = Sheet::new(0.0, 46.0);
+    let x = s.text(26.0, 23.0, 19.0, Face::Medium, Ink::Muted, t("Held back by:")) + 9.0;
+    let mut x = s.text(x, 23.0, 19.0, Face::Bold, if ink == Ink::Accent { Ink::Text } else { ink }, &diagnosis.said());
+    if let Some(tip) = diagnosis.tip() {
+        x = s.text(x + 16.0, 23.0, 19.0, Face::Medium, Ink::Muted, t(tip));
+    }
+    s.width = x + 24.0;
+    s.items.insert(0, Item::Fill { at: [0.0, 0.0, 5.0, 46.0], ink });
+    Panel::of(s)
 }
 
 /// The latest diagnosis, and a number that changes with its summary.
@@ -1031,6 +1043,7 @@ fn gather(fps: Option<f32>) -> AdvisorSample {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{sheet, words};
     use super::*;
 
     const GB: u64 = 1 << 30;
@@ -1356,7 +1369,7 @@ mod tests {
             assert!(matches!(diagnosis, Diagnosis::VramFull { .. }));
             if mode == Mode::Always {
                 let bar = alerts.banner(mode, &diagnosis).unwrap();
-                assert_eq!(bar.rows[0].spans[1].text, diagnosis.summary());
+                assert!(bar.sheet.unwrap().words().contains(&diagnosis.said()));
             } else {
                 assert_eq!(alerts.banner(mode, &diagnosis), None);
             }
@@ -1386,15 +1399,15 @@ mod tests {
             alerts.step(t0 + TICK * n, conditions(&low), Mode::Auto);
         }
         assert_eq!(alerts.shown, Some(AlertKind::Memory));
-        let said = alerts.banner(Mode::Auto, &diagnose(&low)).unwrap().rows[0].spans[0].text.clone();
-        assert!(said.starts_with("LOW MEMORY (1.4 GB RAM + pagefile left)"), "{said}");
+        let said = alerts.banner(Mode::Auto, &diagnose(&low)).unwrap().sheet.unwrap().words()[0].clone();
+        assert!(said.starts_with("Memory is running out (1.4 GB left)"), "{said}");
         // Solved: while the alert clears it says the same, never something
         // made of the healthy sample's figures.
         let fine = healthy();
         for n in 11..17 {
             assert_eq!(alerts.step(t0 + TICK * n, conditions(&fine), Mode::Auto), Some(AlertKind::Memory));
             let banner = alerts.banner(Mode::Auto, &diagnose(&fine)).unwrap();
-            assert_eq!(banner.rows[0].spans[0].text, said);
+            assert_eq!(banner.sheet.unwrap().words()[0], said);
         }
         assert_eq!(alerts.step(t0 + TICK * 17, conditions(&fine), Mode::Auto), None);
         // A cause that holds again replaces the figures it says.
@@ -1405,7 +1418,7 @@ mod tests {
         }
         alerts.step(t0 + TICK * 11, conditions(&lower), Mode::Auto);
         let banner = alerts.banner(Mode::Auto, &diagnose(&lower)).unwrap();
-        assert!(banner.rows[0].spans[0].text.starts_with("LOW MEMORY (0.5 GB"));
+        assert!(banner.sheet.unwrap().words()[0].starts_with("Memory is running out (0.5 GB"));
     }
 
     #[test]
@@ -1465,7 +1478,7 @@ mod tests {
         }
         assert_eq!(d.summary(), "VRAM FULL - lower Texture detail or DLSS");
         assert_eq!(d.short(), "VRAM full");
-        assert!(alert_lines(vram.unwrap())[0].starts_with("VRAM NEARLY FULL - FPS drops"));
+        assert!(alert_lines(vram.unwrap())[0].starts_with("VRAM is full: FPS drops"));
         // Without figures and without pressure nothing is full.
         let quiet = AdvisorSample { vram: None, shared: None, fps: Some(10.0), ..healthy() };
         assert_eq!(on(&quiet), [false; KINDS.len()]);
@@ -1550,9 +1563,8 @@ mod tests {
         let t0 = Instant::now();
         alerts.step(t0, conditions(&s), Mode::Always);
         let bar = alerts.banner(Mode::Always, &d).expect("the bar");
-        assert_eq!(bar.rows.len(), 1);
-        assert_eq!(bar.rows[0].spans[0].text, "Limiter:");
-        assert_eq!(bar.rows[0].spans[1].text, d.summary());
+        let words = bar.sheet.unwrap().words();
+        assert_eq!(words[..2], ["Held back by:".to_owned(), d.said()]);
         assert_eq!(alerts.banner(Mode::Auto, &d), None);
         assert_eq!(alerts.banner(Mode::Off, &d), None);
         assert!(alerts.hotkey(Mode::Always));
@@ -1565,8 +1577,7 @@ mod tests {
         // Shown again, the alert takes the bar's place.
         assert_eq!(alerts.step(t0 + TICK * 20, conditions(&full), Mode::Always), Some(AlertKind::Vram));
         let banner = alerts.banner(Mode::Always, &diagnose(&full)).unwrap();
-        assert_eq!(banner.rows.len(), 3);
-        assert!(banner.rows[0].spans[0].text.starts_with("VRAM NEARLY FULL (9.0 / 15.0 GB)"));
+        assert!(banner.sheet.unwrap().words()[0].starts_with("VRAM is full (9.0 / 15.0 GB)"));
     }
 
     #[test]
@@ -1609,7 +1620,7 @@ mod tests {
                 assert_eq!(cause, Cause::Vram { usage: vram, fix });
                 let lines = alert_lines(cause);
                 for line in &lines {
-                    assert!(line.is_ascii() && line.len() <= usize::from(ALERT_COLUMNS), "{line}");
+                    assert!(sheet::width(line, 22.0, Face::Bold) <= ALERT_WIDE - 52.0, "{line}");
                 }
                 let summary = d.summary();
                 let tip = d.tip().unwrap();
@@ -1629,37 +1640,29 @@ mod tests {
     }
 
     #[test]
-    fn alert_copy_matches_the_design_and_fits() {
-        let vram = Cause::Vram { usage: usage(146 * GB / 10, 148 * GB / 10), fix: VramFix::TextureDetail };
-        assert_eq!(
-            alert_lines(vram),
-            [
-                "VRAM NEARLY FULL (14.6 / 14.8 GB) - FPS drops, stutters & slow/blurry textures".to_owned(),
-                "Fix: Press F10 -> lower Texture detail, lower DLSS mode, or lower resolution".to_owned(),
-                format!("{DISMISS_KEY} to dismiss  |  F10 -> HDR & FX -> Perf Alerts to disable"),
-            ]
-        );
-        let low = Cause::LowCommit { left: (1.4 * GB as f64) as u64 };
-        assert_eq!(alert_lines(low)[0], "LOW MEMORY (1.4 GB RAM + pagefile left) - risk of heavy stutters or crash");
-        let shared = Cause::SharedFull { usage: Usage { used: 15 * GB, budget: 16 * GB } };
-        assert!(alert_lines(shared)[0].starts_with("GPU SHARED MEMORY NEARLY FULL (15.0 / 16.0 GB)"));
-        let shaders = Cause::Shaders { left: 42 };
-        assert_eq!(alert_lines(shaders)[0], "COMPILING SHADERS (42 left) - brief stutters or pop-in until done");
-        // The largest figures still fit the banner.
-        let big = Usage { used: 99_999 * GB / 10, budget: 99_999 * GB / 10 };
+    fn alerts_are_shown_whole_with_the_largest_figures() {
+        let big = Usage { used: 9_999 * GB / 10, budget: 9_999 * GB / 10 };
         for cause in [
-            vram,
-            low,
-            shared,
-            shaders,
+            Cause::Vram { usage: Some(big), fix: VramFix::TextureDetail },
+            Cause::Vram { usage: None, fix: VramFix::RayReconstruction },
+            Cause::Vram { usage: None, fix: VramFix::NeuralRendering },
             Cause::SharedFull { usage: big },
             Cause::LowCommit { left: GB },
             Cause::Shaders { left: u64::MAX },
         ] {
-            for line in alert_lines(cause) {
-                assert!(line.chars().count() <= usize::from(ALERT_COLUMNS), "{line}");
-                assert!(line.is_ascii(), "{line}");
-            }
+            let sheet = alert_panel(cause).sheet.unwrap();
+            assert!(sheet.width <= f32::from(ALERT_COLUMNS) * 12.0);
+            let words = sheet.words();
+            assert_eq!(words.len(), 3);
+            assert!(words.iter().all(|w| !w.ends_with('…')), "{words:?}");
+            let [what, helps] = alert_lines(cause);
+            assert!(words.contains(&what) && words.contains(&helps));
+        }
+        let low = Cause::LowCommit { left: (1.4 * GB as f64) as u64 };
+        assert!(alert_lines(low)[0].contains("(1.4 GB left)"));
+        // The Turkish of what is said without figures fits as well.
+        for (text, size, face) in [("Passes by itself. Preparing the game in the launcher avoids it", 19.0, Face::Medium)] {
+            assert!(sheet::width(words::turkish_of(text), size, face) < ALERT_WIDE - 160.0);
         }
     }
 

@@ -19,6 +19,8 @@
 pub mod advisor;
 mod font;
 pub mod perf;
+pub mod sheet;
+pub mod words;
 
 use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -86,11 +88,18 @@ pub struct Row {
 }
 
 /// A panel: rows of spans on a grid `columns` characters wide (what is
-/// past the edge is cut).
-#[derive(Debug, Clone, PartialEq)]
+/// past the edge is cut), or a sheet laid out freely in their place.
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Panel {
     pub columns: u16,
     pub rows: Vec<Row>,
+    pub sheet: Option<sheet::Sheet>,
+}
+
+impl Panel {
+    pub fn of(sheet: sheet::Sheet) -> Panel {
+        Panel { sheet: Some(sheet), ..Panel::default() }
+    }
 }
 
 /// A place a panel is drawn at, each with a panel of its own: the middle
@@ -452,16 +461,8 @@ fn palette() -> &'static OverlayPalette {
     })
 }
 
-pub(crate) fn accent_rgb() -> [u8; 3] {
-    palette().accent
-}
-
 pub(crate) fn ok_rgb() -> [u8; 3] {
     palette().ok
-}
-
-pub(crate) fn warn_rgb() -> [u8; 3] {
-    palette().warn
 }
 
 pub(crate) fn danger_rgb() -> [u8; 3] {
@@ -512,6 +513,9 @@ fn top(panel: &Panel, look: &Look) -> u32 {
 
 /// The panel's size in pixels before scaling.
 fn size(panel: &Panel, look: &Look) -> (u32, u32) {
+    if let Some(sheet) = &panel.sheet {
+        return (sheet.width.ceil() as u32, sheet.height.ceil() as u32);
+    }
     let width = 2 * look.margin + u32::from(panel.columns) * CELL_W;
     let height = top(panel, look) + look.margin + panel.rows.iter().map(|r| row_height(&r.band, look)).sum::<u32>();
     (width, height)
@@ -528,6 +532,20 @@ fn scale(panel: &Panel, width: u32, height: u32) -> u32 {
     s
 }
 
+/// The look of the panel in the middle: a grid's at [`scale`], a sheet's at
+/// one for each 1080 rows, at least one where that fits. `None` where not
+/// even half the size does.
+fn middle_look(panel: &Panel, width: u32, height: u32) -> Option<Look> {
+    if panel.sheet.is_none() {
+        let s = scale(panel, width, height);
+        return (s > 0).then(|| Look::menu(s));
+    }
+    let (w, h) = size(panel, &Look::menu(1));
+    let most = (width as f32 * 0.97 / w as f32).min(height as f32 * 0.97 / h as f32);
+    let scale = (height as f32 / 1080.0).max(1.0).min(most);
+    (scale >= 0.5).then(|| Look { scale, ..Look::menu(1) })
+}
+
 /// The pointer's fractional column on the settings slider row. During a
 /// drag keep tracking horizontally even if the pointer leaves the row.
 /// The cursor is normalized to the client area, which may stretch the output.
@@ -541,6 +559,12 @@ pub fn menu_slider_column(output: (u32, u32), cursor: [f32; 2], dragging: bool) 
 }
 
 fn slider_column(panel: &Panel, (width, height): (u32, u32), [x, y]: [f32; 2], dragging: bool) -> Option<f32> {
+    if let Some(sheet) = &panel.sheet {
+        let look = middle_look(panel, width, height)?;
+        let (w, h) = size(panel, &look);
+        let local = |v: f32, output: u32, extent| (v * output as f32 - ((output - look.px(extent)) / 2) as f32) / look.scale;
+        return sheet.column([local(x, width, w), local(y, height, h)], dragging);
+    }
     let s = scale(panel, width, height);
     if s == 0 {
         return None;
@@ -573,6 +597,9 @@ pub(crate) struct Picture {
 /// text keeps its shape at a scale that is not whole; at a whole scale
 /// every pixel is covered wholly or not at all.
 fn raster(panel: &Panel, look: Look) -> Picture {
+    if let Some(sheet) = &panel.sheet {
+        return sheet::draw(sheet, look.scale);
+    }
     let p = palette();
     let (w, h) = size(panel, &look);
     let px = |v: u32| look.px(v);
@@ -834,7 +861,7 @@ mod copy {
     use windows::Win32::Graphics::Direct3D12::*;
     use windows::Win32::Graphics::Dxgi::Common::*;
 
-    use super::{Look, PLACES, Panel, Picture, Place, SLOTS, Texel, changed_panel, encode_with_white, perf, raster, scale, size};
+    use super::{Look, PLACES, Panel, Picture, Place, SLOTS, Texel, changed_panel, encode_with_white, middle_look, perf, raster, size};
 
     /// A place's drawn panel: an upload buffer laid out as a texture of the
     /// back buffer's format, for one output, and the number of the panel in
@@ -1166,10 +1193,7 @@ mod copy {
         }
         let d = drawn.as_mut()?;
         let look = match place {
-            Place::Middle => {
-                let s = scale(&d.source, output.width, output.height);
-                (s > 0).then(|| Look::menu(s))
-            }
+            Place::Middle => middle_look(&d.source, output.width, output.height),
             Place::Corner | Place::Top => corner_look(&d.source, output),
             Place::Alert => {
                 let (dpi, client_height) = crate::host::shown_dpi().unwrap_or((96, output.height));
@@ -1312,7 +1336,7 @@ mod copy {
         #[test]
         fn large_panels_fit_both_axes_down_to_the_glyph_floor() {
             let row = Row { spans: vec![Span { column: 0, text: "x".repeat(30), tone: Tone::Text }], band: Band::Plain };
-            let panel = Panel { columns: 30, rows: vec![row; 40] };
+            let panel = Panel { columns: 30, rows: vec![row; 40], sheet: None };
             let fit = |width, height, dpi, panel_percent| {
                 let output = Output { width, height, format: DXGI_FORMAT_R8G8B8A8_UNORM, panel_percent, pq_white: None };
                 fit_corner(&panel, output, dpi, height)
@@ -1388,10 +1412,10 @@ mod copy {
             use super::super::advisor::{Cause, alert_panel};
             let alert = alert_panel(Cause::Shaders { left: 999_999 });
             let row = Row { spans: vec![Span { column: 0, text: "x".repeat(30), tone: Tone::Text }], band: Band::Plain };
-            let simple = Panel { columns: 30, rows: vec![row.clone(); 4] };
-            let medium = Panel { columns: 30, rows: vec![row.clone(); 12] };
-            let full = Panel { columns: 30, rows: vec![row; 40] };
-            let progress = Panel { columns: 40, rows: vec![Row { band: Band::Plain, spans: Vec::new() }; 3] };
+            let simple = Panel { columns: 30, rows: vec![row.clone(); 4], sheet: None };
+            let medium = Panel { columns: 30, rows: vec![row.clone(); 12], sheet: None };
+            let full = Panel { columns: 30, rows: vec![row; 40], sheet: None };
+            let progress = Panel { columns: 40, rows: vec![Row { band: Band::Plain, spans: Vec::new() }; 3], sheet: None };
             let apart = |a: [u32; 4], b: [u32; 4]| {
                 a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1]
             };
@@ -1423,9 +1447,9 @@ mod copy {
             let f9 = laid.f9.unwrap();
             assert_eq!((laid.look.scale, laid.spot), (0.75, Spot::Beside));
             assert!(laid.rect[0] > (1280 - laid.rect[2]) / 2 && laid.rect[0] >= f9[0] + f9[2]);
-            // At 200% desktop DPI and a 200% F9 it gets smaller beside it.
+            // At 200% desktop DPI and a 200% F9 it still goes beside it.
             let laid = lay_out_alert(&alert, (1920, 1080, 192), Some((&full, 200)), None);
-            assert!(laid.look.scale < scale_for(192, 1080, 1080, 100), "{:?}", laid.look);
+            assert!(laid.look.scale <= scale_for(192, 1080, 1080, 100), "{:?}", laid.look);
             assert_eq!(laid.spot, Spot::Beside);
         }
 
@@ -1458,7 +1482,7 @@ mod copy {
 
         #[test]
         fn the_advisor_panel_goes_under_f9_only_when_it_fits_nowhere_beside() {
-            let alert = Panel { columns: 84, rows: vec![Row { band: Band::Plain, spans: Vec::new() }; 3] };
+            let alert = Panel { columns: 84, rows: vec![Row { band: Band::Plain, spans: Vec::new() }; 3], sheet: None };
             let room = Room { corner_right: 900, corner_bottom: 300, ..Room::default() };
             let output = Output { width: 1280, height: 720, format: DXGI_FORMAT_R8G8B8A8_UNORM, panel_percent: None, pq_white: None };
             let look = fit_alert(&alert, output, room, 96, 720).unwrap();
@@ -1490,7 +1514,7 @@ mod theme_tests {
     #[test]
     fn small_f9_glyphs_keep_the_last_partial_column() {
         let look = Look::corner(0.5625); // 75% at 96 DPI.
-        let mut panel = Panel { columns: 5, rows: vec![Row { band: Band::Plain, spans: vec![] }] };
+        let mut panel = Panel { columns: 5, rows: vec![Row { band: Band::Plain, spans: vec![] }], sheet: None };
         let blank = raster(&panel, look);
         panel.rows[0].spans.push(Span { column: 2, text: "H".into(), tone: Tone::Text });
         let image = raster(&panel, look);
@@ -1513,6 +1537,7 @@ mod theme_tests {
                     spans: vec![],
                 },
             ],
+            sheet: None,
         };
         for (width, height) in [(1280, 720), (1920, 1080), (3840, 2160), (3440, 1440)] {
             let output = (width, height);
