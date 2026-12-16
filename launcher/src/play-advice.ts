@@ -5,7 +5,8 @@ import type { LookPlan } from './pc-looks'
 
 export type Tuning = Partial<Pick<LookPlan, 'mode' | 'fps' | 'frameGeneration' | 'texture' | 'draw' | 'population' | 'rays'>>
 
-type Second = { fps: number; ms: number; cardMs: number }
+/** `busy` is the card's share of the time, null in the lines of an engine that does not say. */
+type Second = { fps: number; busy: number | null }
 
 /** One session of play. The engine's lines come about every five seconds and count the game's own frames, never generated ones. */
 export type PlaySession = {
@@ -32,13 +33,15 @@ export function readPlayLine(session: PlaySession, text: string): void {
     session.windowFps = us > 0 ? Number(frames[1]) * 1e6 / us : null
     return
   }
-  const line = /\b([\d.]+) fps, ([\d.]+) ms\/frame \(.*?; ([\d.]+) ms on the GPU;.*?\), (\d+) draws\/frame;.*?\((\d+) being made\)/.exec(text)
+  const line = /\b([\d.]+) fps, ([\d.]+) ms\/frame \(.*?; [\d.]+ ms on the GPU;.*?\), (\d+) draws\/frame;.*?\((\d+) being made\)(?:.*; the card (\d+)% busy)?/.exec(text)
   if (line) {
-    const [second, ms, cardMs, draws, making] = line.slice(1).map(Number)
+    const [second, ms, draws, making] = line.slice(1, 5).map(Number)
+    // "ms on the GPU" is the time the processor stood waiting for the card: 0 on a busy card as on a free one.
+    const busy = line[5] === undefined ? null : Number(line[5]) / 100
     // The window covers all five seconds, the line only the last one.
     const fps = session.windowFps ?? second
     session.windowFps = null
-    if (draws >= WORLD_DRAWS && making <= BUSY_COMPILING && fps > 0 && ms > 0) session.seconds.push({ fps, ms, cardMs })
+    if (draws >= WORLD_DRAWS && making <= BUSY_COMPILING && fps > 0 && ms > 0) session.seconds.push({ fps, busy })
     return
   }
   if (!text.includes('card memory summary') || !session.seconds.length) return
@@ -106,6 +109,14 @@ function fewerPeople(now: PlaySettings): Tuning | null {
   return population ? { population: population + '%' } : null
 }
 
+/** As the engine's own adviser has it (`GPU_BOUND_BUSY`). */
+const CARD_BOUND = 0.85
+
+function busyAt(session: PlaySession, share: number): number | null {
+  const known = session.seconds.flatMap(({ busy }) => busy === null ? [] : [busy]).sort((a, b) => a - b)
+  return known.length >= session.seconds.length / 2 ? at(known, share) : null
+}
+
 /** Lighter settings go in by themselves. What also takes away frames, or asks more of the PC, is the player's call. */
 export const goesInByItself = (advice: Advice): boolean => advice.kind !== 'cap' && advice.kind !== 'up'
 
@@ -128,14 +139,17 @@ export function adviseAfterPlay(session: PlaySession, now: PlaySettings): Advice
   }
 
   if (now.fps && held >= now.fps * 0.95) {
-    const busy = at(session.seconds.map(second => second.cardMs / second.ms).sort((a, b) => a - b), 0.8)
+    const busy = busyAt(session, 0.8)
     const room = session.looks > 0 && session.overTarget === 0 && (session.leastRoomMb ?? 0) >= 600
-    return busy <= 0.7 && room ? { kind: 'up', fps, change: null } : null
+    return busy !== null && busy <= 0.7 && room ? { kind: 'up', fps, change: null } : null
   }
 
-  const busy = at(session.seconds.map(second => second.cardMs / second.ms).sort((a, b) => a - b), 0.5)
+  const busy = busyAt(session, 0.5)
+  const cardBound = busy !== null && busy >= CARD_BOUND
   const lighten = (): Advice | null => {
-    if (busy >= 0.75) {
+    // Without the card's share nobody can tell which of the two to spare.
+    if (busy === null) return null
+    if (cardBound) {
       const change: Tuning | null = lighterRays(now) ?? smallerPicture(now) ?? shorterView(now)
       return change && { kind: 'card', fps, change }
     }
@@ -144,7 +158,7 @@ export function adviseAfterPlay(session: PlaySession, now: PlaySettings): Advice
   }
   // Close to the cap, or with the rays still whole, one step lighter is worth
   // more than a lower cap.
-  if (now.fps && (held >= now.fps * 0.88 || (busy >= 0.75 && lighterRays(now)))) {
+  if (now.fps && (held >= now.fps * 0.88 || (cardBound && lighterRays(now)))) {
     const advice = lighten()
     if (advice) return advice
   }

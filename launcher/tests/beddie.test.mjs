@@ -37,12 +37,14 @@ test('every look shows two frames for each real one, and small cards give up det
     for (const gb of [4, 6, 8, 10, 12, 24, null]) for (const look of planLooks(pc(gpu, gb))) {
       assert.equal(look.frameGeneration, '2x')
       if (gb !== null && gb >= 9) continue
-      assert.deepEqual([look.rayReconstruction, look.console, look.fps], ['off', 'series-s', '30'], gpu)
+      assert.deepEqual([look.rayReconstruction, look.console], ['off', 'series-s'], gpu)
+      assert.equal(look.fps, '30', gpu)
       assert.notEqual(look.texture, 'full')
     }
   const six = looks('NVIDIA GeForce RTX 2060', 6)
   const eight = looks('NVIDIA GeForce RTX 4060', 8)
-  assert.deepEqual([six.smooth, six.balanced, six.sharp].map(look => look.texture), ['2 levels down', '2 levels down', '1 level down'])
+  assert.deepEqual([six.smooth, six.balanced, six.sharp].map(look => look.texture), ['2 levels down', '1 level down', '1 level down'])
+  assert.deepEqual([six.smooth, six.balanced, six.sharp].map(look => look.mode), ['balanced', 'quality', 'quality'])
   assert.deepEqual([eight.smooth, eight.balanced, eight.sharp].map(look => look.mode), ['performance', 'balanced', 'quality'])
 })
 
@@ -62,14 +64,20 @@ test('a large memory does not make a modest card strong, and GTX cards get FSR',
   assert.deepEqual([modest.balanced.console, modest.balanced.fps, modest.balanced.mode], ['series-s', '30', 'balanced'])
   const strong = looks('NVIDIA GeForce RTX 4080', 16, { lines: 1440 })
   assert.deepEqual([strong.balanced.console, strong.balanced.fps, strong.balanced.mode], ['series-x', '40', 'quality'])
-  assert.equal(looks('NVIDIA GeForce RTX 4070', 12, { lines: 1440 }).balanced.fps, '30')
+  // Measured at 1440p and DLSS Quality: 42-52 as a Series S, 30 in the heaviest fights as a Series X.
+  const measured = looks('NVIDIA GeForce RTX 4070', 12, { lines: 1440 })
+  assert.deepEqual([measured.balanced.console, measured.balanced.fps, measured.balanced.mode], ['series-s', '40', 'quality'])
+  assert.deepEqual([measured.sharp.console, measured.sharp.fps, measured.sharp.mode], ['series-x', '30', 'quality'])
+  // 28-29 from 1280x720 in about 6 GB.
+  const ti = looks('NVIDIA GeForce RTX 3060 Ti', 8)
+  assert.deepEqual([ti.balanced.console, ti.balanced.fps, ti.balanced.mode], ['series-s', '30', 'quality'])
   assert.equal(looks('NVIDIA GeForce GTX 1660', 6).smooth.provider, 'fsr')
 })
 
 test('every combination gives three different looks of values the engine accepts, each step no lighter than the last', () => {
   const engine = read('../../crates/larp-game/src/settings.rs')
-  const order = ['ultra performance', 'performance', 'balanced', 'quality', 'native']
-  for (const gpu of ['NVIDIA GeForce GTX 1660', 'NVIDIA GeForce RTX 3060', 'NVIDIA GeForce RTX 3070', 'AMD Radeon RX 7900 XT'])
+  const order = ['ultra performance', 'performance', 'balanced', 'quality', 'ultra quality', 'native']
+  for (const gpu of ['NVIDIA GeForce GTX 1660', 'NVIDIA GeForce RTX 4050 Laptop GPU', 'NVIDIA GeForce RTX 3060', 'NVIDIA GeForce RTX 3070', 'NVIDIA GeForce RTX 4070', 'AMD Radeon RX 7900 XT'])
     for (const gb of [4, 6, 8, 10, 12, 24]) for (const lines of [720, 1080, 1440, 2160]) for (const cores of [0, 4, 8, 16]) {
       const plans = planLooks(pc(gpu, gb, { lines, cores }))
       assert.deepEqual(plans.map(look => look.id), ['smooth', 'balanced', 'sharp'])
@@ -96,6 +104,8 @@ test('every PC has the console look, with a warning under 16 GB, of values the e
   assert.deepEqual([look.console, look.fps, look.frameGeneration, look.rayReconstruction], ['series-s', '30', '2x', 'on'])
   const strong = planConsole(pc('NVIDIA GeForce RTX 4090', 24))
   assert.deepEqual([strong.console, strong.fps], ['series-x', '40'])
+  const small = planConsole(pc('NVIDIA GeForce RTX 4050 Laptop GPU', 6))
+  assert.deepEqual([small.texture, small.rayReconstruction], ['1 level down', 'off'])
   const engine = read('../../crates/larp-game/src/settings.rs')
   const levels = { QUALITY: ['low', 'medium', 'high', 'ultra'], SWITCH: ['off', 'on'] }
   for (const [key, value] of Object.entries(consoleSettings)) {
@@ -133,9 +143,9 @@ test('the output fits the screen and the memory of the card', () => {
 })
 
 // Lines as the engine writes them (host.rs `Meter::frame`, cardmem.rs `summary`).
-const frames = (fps, { draws = 6000, card = 0.9, making = 0 } = {}) => [
+const frames = (fps, { draws = 6000, card = 0.9, making = 0, old = false } = {}) => [
   `INFO larp_gpu::host: times between presents over ${Math.round(fps * 5)} frames: shortest 20.1 ms, median 33.3, 95th percentile 40.0, 99th 50.0, longest 61.0; change from one to the next: median 1.0 ms, 95th percentile 5.0, largest 20.0; total interval 5000000 us`,
-  `INFO larp_gpu::host: 99.0 fps, ${(1000 / fps).toFixed(1)} ms/frame (3.9 ms preparing: copies 1.0 ms 2.0 MB; ${(card * 1000 / fps).toFixed(1)} ms on the GPU; 0.1 ms copying back 0.2 MB), ${draws} draws/frame; dropped per frame: 0 without a host pipeline (${making} being made), 12 indirect executions`,
+  `INFO larp_gpu::host: 99.0 fps, ${(1000 / fps).toFixed(1)} ms/frame (3.9 ms preparing: copies 1.0 ms 2.0 MB; 0.0 ms on the GPU; 0.1 ms copying back 0.2 MB), ${draws} draws/frame; dropped per frame: 0 without a host pipeline (${making} being made), 12 indirect executions${old ? '' : `; the card ${Math.round(card * 100)}% busy`}`,
 ]
 const memory = (over, room = 900) => `INFO larp_gpu::cardmem: card memory summary pools=a 1 b 2 ram_mb=9000 card_mb=4900 budget_mb=5226 target_mb=5066 budget_samples=900 over_target_samples=${over} at_budget_samples=0 min_headroom_mb=${room} level=0`
 const play = (rates, options, lines = [memory(0)]) => {
@@ -149,13 +159,13 @@ const now = { mode: 'balanced', fps: 30, shown: 2, texture: '1 level down', draw
 
 test('the session counts real frames of the open world and the engine still writes those lines', () => {
   const host = read('../../crates/larp-gpu/src/host.rs')
-  for (const part of ['times between presents over {} frames', 'total interval {} us', '{fps:.1} fps, {ms:.1} ms/frame (', 'on the GPU;', 'draws/frame;', '({making} being made)'])
+  for (const part of ['times between presents over {} frames', 'total interval {} us', '{fps:.1} fps, {ms:.1} ms/frame (', 'on the GPU;', 'draws/frame;', '({making} being made)', '; the card', '{card_busy:.0}% busy'])
     assert.ok(host.includes(part), part)
   const card = read('../../crates/larp-gpu/src/cardmem.rs')
   for (const field of ['budget_samples =', 'over_target_samples =', 'min_headroom_mb =', '"card memory summary"']) assert.ok(card.includes(field), field)
   const session = play([24, 24])
   assert.equal(session.seconds.length, 2)
-  assert.equal(session.seconds[0].fps, 24)
+  assert.deepEqual(session.seconds[0], { fps: 24, busy: 0.9 })
   assert.deepEqual([session.looks, session.overTarget, session.leastRoomMb], [900, 0, 900])
   assert.equal(play(many(60), { draws: 300 }).seconds.length, 0, 'menus')
   assert.equal(play(many(10), { making: 400 }).seconds.length, 0, 'compiling')
@@ -177,9 +187,9 @@ test('lighter settings go in by themselves, a lower cap or a heavier look is ask
     assert.equal(goesInByItself({ kind }), alone, kind)
 })
 
-test('small cards get the lighter rays in the smooth look alone', () => {
+test('small cards get the lighter rays, except in the sharp look', () => {
   const rays = (...args) => planLooks(pc(...args)).map(look => look.rays)
-  assert.deepEqual(rays('NVIDIA GeForce RTX 4050 Laptop GPU', 6), ['light', 'default', 'default'])
+  assert.deepEqual(rays('NVIDIA GeForce RTX 4050 Laptop GPU', 6), ['light', 'light', 'default'])
   assert.deepEqual(rays('NVIDIA GeForce RTX 4060', 8), ['light', 'default', 'default'])
   assert.deepEqual(rays('NVIDIA GeForce RTX 4080', 16), ['default', 'default', 'default'])
   const engine = read('../../crates/larp-game/src/settings.rs')
@@ -203,6 +213,9 @@ test('one session leads to one suggestion that fits what held the game back', ()
   for (const fps of [15, 24, 27.5]) assert.deepEqual(advise(play(many(fps)), { rays: 'full' }).change, { rays: 'light' })
   assert.notDeepEqual(advise(play(many(24), { card: 0.4 }), { rays: 'full' }).change, { rays: 'light' }, 'the processor holds it back')
   assert.equal(advise(play(many(30)), { rays: 'full' }), null)
+  // An engine that does not say how busy the card is gives no ground to blame the processor.
+  assert.equal(advise(play(many(15), { old: true })), null)
+  assert.equal(advise(play(many(30), { old: true })), null)
   // Video memory comes first: it is what makes textures late.
   const full = [memory(500, 20)]
   assert.deepEqual(advise(play(many(30), {}, full)), { kind: 'memory', fps: 30, change: { texture: '2 levels down' } })

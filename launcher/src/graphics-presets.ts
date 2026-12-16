@@ -39,8 +39,9 @@ function thisPc(): { pc: Pc; output: string } {
   return { pc: { gpu, nvidia: isNvidiaGpu(), vramGb, cores: state.hardware?.logicalCores ?? 0, lines }, output }
 }
 
-// What play on this PC has taught Beddie, look by look. Another card starts afresh.
-const tuningKey = 'beddie.tuning'
+// What play on this PC has taught Beddie, look by look. Another card starts afresh, and so do
+// the looks of 1.0.0 (`beddie.tuning`): their steps were others, and the card's load was misread.
+const tuningKey = 'beddie.tuning2'
 function tunings(): Partial<Record<LookId, Tuning>> {
   try {
     const saved = JSON.parse(localStorage.getItem(tuningKey) ?? 'null')

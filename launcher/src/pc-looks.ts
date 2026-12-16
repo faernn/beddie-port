@@ -62,13 +62,42 @@ export function gpuTier(gpu: string): 0 | 1 | 2 | 3 {
   return tier as 0 | 1 | 2 | 3
 }
 
-const modes = ['ultra performance', 'performance', 'balanced', 'quality', 'native']
+/**
+ * What a card keeps up, one step finer than `gpuTier`. Measured frames are the game's own, never generated ones:
+ * - entry: no DLSS, or 4 GB.
+ * - six: RTX with 6 GB. On an RTX 4050 laptop (i5-13420H, 1080p) a picture at Balanced with textures one level down ran at 19 FPS,
+ *   where the half size one with textures two levels down ran at 17, on another route, in the same video memory. The
+ *   frame waited for the processor, so the soft picture bought nothing.
+ * - mid: RTX 3060 and 4060 class.
+ * - good: RTX 3060 Ti class. It held 28-29 from 1280x720 at 1080p, in 5.9-6.1 GB (@bondy_inx, VODKA 0.7.5). An RTX 3070
+ *   had 24-25 at 1440p, so 8 GB cards get half of it there. An RTX 5060 Ti with 16 GB had 30 at Ultra Quality (@ebersente).
+ * - strong: an RTX 4070 at 1440p and DLSS Quality had 42-52 in traffic and 40 in the heaviest fights as a Series S, and
+ *   39-49 and 30 as a Series X (@h4nkick, VODKA 0.7.5). So Series S for 40, Series X for 30.
+ * - top: 16 GB and more. An RTX 4080 had 30 at 1440p native as a Series X.
+ */
+type Class = 'entry' | 'six' | 'mid' | 'good' | 'strong' | 'top'
 
-/** The middle look's upscaler step. A third of the size only pays at 4K. */
-function middleStep(tier: number, lines: number): number {
-  if (lines <= 1200) return [1, 2, 3, 3][tier]
-  if (lines <= 1600) return [1, 1, 2, 3][tier]
-  return [0, 0, 1, 2][tier]
+function classOf(pc: Pc): Class {
+  const tier = gpuTier(pc.gpu)
+  const vram = pc.vramGb ?? 8
+  if (vram < 7) return vram >= 5 && providerFor(pc) === 'dlss' ? 'six' : 'entry'
+  if (tier === 0) return 'entry'
+  if (tier === 1) return 'mid'
+  if (tier === 2 || vram < 9) return 'good'
+  return vram >= consoleGb ? 'top' : 'strong'
+}
+
+const third = 'ultra performance', half = 'performance', middle = 'balanced', twoThirds = 'quality', most = 'ultra quality', whole = 'native'
+type Steps = readonly [smooth: string, balanced: string, sharp: string]
+
+/** The upscaler's step by card, at 1080, 1440 and 2160 lines of output. A third of the size only pays at 4K. */
+const steps: Readonly<Record<Class, readonly [Steps, Steps, Steps]>> = {
+  entry: [[half, half, middle], [half, half, middle], [third, third, half]],
+  six: [[middle, twoThirds, twoThirds], [half, half, middle], [third, third, half]],
+  mid: [[half, middle, twoThirds], [half, half, middle], [third, third, half]],
+  good: [[middle, twoThirds, twoThirds], [half, half, middle], [third, half, half]],
+  strong: [[twoThirds, most, whole], [middle, twoThirds, twoThirds], [half, half, middle]],
+  top: [[twoThirds, most, whole], [middle, twoThirds, most], [half, middle, twoThirds]],
 }
 
 export function recommendedLook(pc: Pc): LookId {
@@ -77,8 +106,11 @@ export function recommendedLook(pc: Pc): LookId {
 
 const providerFor = (pc: Pc): 'dlss' | 'fsr' => pc.nvidia && !/GTX/i.test(pc.gpu) ? 'dlss' : 'fsr'
 
+/** People and cars cost processor time. A Ryzen 5 5600 (12 threads) was 80-90 % busy in crowded places. */
+const crowdFor = (cores: number): number => !cores || cores > 12 ? 100 : cores > 8 ? 75 : 50
+
 export function planLooks(pc: Pc): LookPlan[] {
-  const tier = gpuTier(pc.gpu)
+  const card = classOf(pc)
   const vram = pc.vramGb ?? 8
   const six = vram < 7
   const eight = !six && vram < 9
@@ -86,34 +118,32 @@ export function planLooks(pc: Pc): LookPlan[] {
   // of their own in video memory, so smaller cards give up detail for them.
   const roomy = vram >= 9
   const large = vram >= 11
-  const provider = providerFor(pc)
-  const floor = pc.lines > 1600 ? 0 : 1
-  const middle = Math.min(middleStep(tier, pc.lines), large ? 3 : 2)
-  const step = (n: number): string => modes[Math.max(floor, Math.min(n, large && tier === 3 && pc.lines <= 1200 ? 4 : 3))]
-  // People and cars cost processor time, and their models video memory.
-  const crowd = !pc.cores || pc.cores > 8 ? 100 : pc.cores > 4 ? 75 : 50
-  const population = (most: number): string => Math.min(crowd, most) + '%'
-  const rayReconstruction = roomy ? 'default' : 'off'
-  // An RTX 4070 with a fast processor holds 42-52 (Series S) or 39-49 (Series X)
-  // in traffic at 1440p and DLSS Quality, and 30-40 in the heaviest fights
-  // (VODKA 0.7.5, measured by @h4nkick). A cap above what is held is uneven.
-  const fast = roomy && tier === 3
-  const shared = { provider, rayReconstruction, frameGeneration: '2x' } as const
+  const fast = card === 'strong' || card === 'top'
+  const output = pc.lines <= 1200 ? 0 : pc.lines <= 1600 ? 1 : 2
+  // The memory of a larger card carries a step more at 1440p.
+  const picture: Steps = card === 'good' && large && output === 1 ? [half, middle, twoThirds] : steps[card][output]
+  // Native is made for the Series X picture.
+  const sharpest = picture[2] === whole && !large ? most : picture[2]
+  const population = (top: number): string => Math.min(crowdFor(pc.cores), top) + '%'
+  const shared = { provider: providerFor(pc), rayReconstruction: roomy ? 'default' : 'off', frameGeneration: '2x' } as const
   return [
     {
-      ...shared, id: 'smooth', console: 'series-s', mode: step(middle - 1), fps: fast ? '40' : '30',
+      ...shared, id: 'smooth', console: 'series-s', mode: picture[0], fps: fast ? '40' : '30',
       texture: six ? '2 levels down' : large ? 'full' : '1 level down',
-      draw: six ? '70%' : '80%', population: population(50), rays: six || tier <= 1 ? 'light' : 'default', blur: 'off',
+      draw: six ? '70%' : '80%', population: population(50), rays: six || card === 'entry' || card === 'mid' ? 'light' : 'default', blur: 'off',
     },
     {
-      ...shared, id: 'balanced', console: large && tier >= 2 ? 'series-x' : 'series-s', mode: step(middle), fps: fast && vram >= 15 ? '40' : '30',
-      texture: six ? '2 levels down' : eight ? '1 level down' : 'full',
-      draw: six || tier <= 1 ? '80%' : '100%', population: population(six ? 65 : eight ? 75 : 100), rays: 'default', blur: 'default',
+      // 40 is 80 on the screen. A cap above what is held is uneven.
+      ...shared, id: 'balanced', console: card === 'top' ? 'series-x' : 'series-s', mode: picture[1], fps: fast && output < 2 ? '40' : '30',
+      texture: card === 'entry' && six ? '2 levels down' : large ? 'full' : '1 level down',
+      draw: six || card === 'entry' || card === 'mid' ? '80%' : eight ? '90%' : '100%', population: population(six || eight ? 75 : 100),
+      rays: six ? 'light' : 'default', blur: 'default',
     },
     {
-      ...shared, id: 'sharp', console: large ? 'series-x' : 'series-s', mode: step(middle + 1), fps: '30',
-      texture: six || eight ? '1 level down' : 'full',
-      draw: large && tier >= 2 ? '125%' : '100%', population: population(six ? 75 : 100), rays: 'default', blur: 'default',
+      // The clearest picture: nothing smears it.
+      ...shared, id: 'sharp', console: large && (fast || card === 'good') ? 'series-x' : 'series-s', mode: sharpest, fps: '30',
+      texture: roomy ? 'full' : '1 level down',
+      draw: card === 'top' ? '125%' : '100%', population: population(six ? 75 : 100), rays: 'default', blur: 'off',
     },
   ]
 }
@@ -128,12 +158,16 @@ export const consoleTooHeavy = (pc: Pc): boolean => pc.vramGb !== null && pc.vra
 export function planConsole(pc: Pc): LookPlan {
   // The preset's own advice: Series S up to 12 GB.
   const roomy = (pc.vramGb ?? 0) >= consoleGb
+  // Under 9 GB whole textures and Ray Reconstruction do not fit beside the rest: they load late and the game crawls.
+  const small = (pc.vramGb ?? 8) < 9
+  const fast = classOf(pc) === 'top'
   const provider = providerFor(pc)
+  const mode = fast && pc.lines <= 1200 ? most : fast && pc.lines > 1600 ? middle : twoThirds
   return {
-    id: 'console', console: roomy ? 'series-x' : 'series-s', provider, mode: 'quality',
-    fps: roomy && gpuTier(pc.gpu) === 3 ? '40' : '30', frameGeneration: '2x',
-    texture: 'full', draw: '100%', population: !pc.cores || pc.cores > 8 ? '100%' : '75%',
-    rays: 'default', blur: 'off', rayReconstruction: provider === 'dlss' ? 'on' : 'default',
+    id: 'console', console: roomy ? 'series-x' : 'series-s', provider, mode,
+    fps: fast && pc.lines <= 1600 ? '40' : '30', frameGeneration: '2x',
+    texture: small ? '1 level down' : 'full', draw: '100%', population: crowdFor(pc.cores) + '%',
+    rays: 'default', blur: 'off', rayReconstruction: provider !== 'dlss' ? 'default' : small ? 'off' : 'on',
   }
 }
 
