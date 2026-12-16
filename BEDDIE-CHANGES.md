@@ -62,7 +62,7 @@ Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 
 ## Sürüm çıkarma
 
-`main` dalında "Build Beddie" bitince `.github/release-notes.md` içindeki sürüm numarasını güncelle ve etiketi gönder: `git tag v1.0.1 && git push beddie v1.0.1`. `release.yml` aynı kaynaktan derlenmiş paketi bulup Releases sayfasına koyar.
+`main` dalında "Build Beddie" bitince GitHub'da Releases → Draft a new release: yeni etiket (`v1.0.1`), hedef `main`, Publish. `release.yml` aynı kaynaktan derlenmiş paketi ve `.github/release-notes.md` notlarını bir dakikada ekler.
 
 ## İlk sürümden önce
 

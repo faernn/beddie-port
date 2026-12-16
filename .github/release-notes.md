@@ -1,6 +1,6 @@
 ## İndir
 
-**[Beddie-win64.zip](https://github.com/faernn/beddie-port/releases/download/v1.0.0/Beddie-win64.zip)** dosyasını indir. VODKA'nın kurulu olması gerekmez.
+**[Beddie-win64.zip](https://github.com/faernn/beddie-port/releases/download/@TAG@/Beddie-win64.zip)** dosyasını indir. VODKA'nın kurulu olması gerekmez.
 
 1. ZIP'i SSD'de yeni bir klasöre çıkar.
 2. `beddie-launcher.exe` dosyasını aç ve oyun klasörünü seç.
@@ -14,7 +14,7 @@
 
 ## Download
 
-Get **[Beddie-win64.zip](https://github.com/faernn/beddie-port/releases/download/v1.0.0/Beddie-win64.zip)**. You don't need VODKA installed.
+Get **[Beddie-win64.zip](https://github.com/faernn/beddie-port/releases/download/@TAG@/Beddie-win64.zip)**. You don't need VODKA installed.
 
 1. Extract the ZIP to a new folder on an SSD.
 2. Open `beddie-launcher.exe` and choose your game folder.
