@@ -134,6 +134,43 @@ const OWN: u64 = LARGE / 2;
 /// then waits for: `Host::copies_behind_tiles`), small against what a
 /// buffer holds.
 const CHUNK: u64 = 4 << 20;
+/// [`CHUNK`] on a card with a tight budget. What is mapped beyond the live
+/// pieces was up to 537 MB in 4 MiB chunks on a 10 GB card and 369 MB in
+/// these, for more mappings on the graphics queue (nerr-kodachrome, patch 15,
+/// by way of larp-dilih 1.4.1, GPL-3.0-or-later, off there). Beddie: by
+/// itself on cards whose budget is under 10 GB.
+const SMALL_CHUNK: u64 = 1 << 20;
+
+/// The chunk of the large buffer made now; `LARP_GEOMETRY_CHUNK_MB` is 1 or 4
+/// for the run, whatever the card. Each buffer keeps the one it was made with.
+fn chunk() -> u64 {
+    static ASKED: std::sync::LazyLock<Option<u64>> =
+        std::sync::LazyLock::new(|| chunk_asked(std::env::var("LARP_GEOMETRY_CHUNK_MB").ok().as_deref()));
+    let chunk = ASKED.unwrap_or_else(|| if crate::cardmem::tight_budget() { SMALL_CHUNK } else { CHUNK });
+    static SAID: std::sync::Once = std::sync::Once::new();
+    SAID.call_once(|| tracing::info!(mb = chunk >> 20, "pieces: geometry memory is mapped in chunks (LARP_GEOMETRY_CHUNK_MB)"));
+    chunk
+}
+
+fn chunk_asked(text: Option<&str>) -> Option<u64> {
+    match text.map(str::trim) {
+        Some("1") => Some(SMALL_CHUNK),
+        Some("4") => Some(CHUNK),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn geometry_chunks_are_whole_tiles_and_follow_the_switch() {
+    assert_eq!(chunk_asked(Some(" 1 ")), Some(1 << 20));
+    assert_eq!(chunk_asked(Some("4")), Some(4 << 20));
+    assert_eq!(chunk_asked(Some("2")), None);
+    assert_eq!(chunk_asked(None), None);
+    for chunk in [CHUNK, SMALL_CHUNK] {
+        assert!(chunk.is_multiple_of(64 << 10) && LARGE.is_multiple_of(chunk));
+    }
+}
 /// Upload memory is cut from buffers of this size; a request over
 /// [`OWN_UPLOAD`] gets a buffer of its own.
 const UPLOAD: u64 = 32 << 20;
@@ -397,7 +434,7 @@ impl State {
         let sparse = if large {
             let sparse = crate::sparse::Sparse::new(
                 size,
-                CHUNK,
+                chunk(),
                 windows::Win32::Graphics::Direct3D12::D3D12_RESOURCE_STATE_COMMON,
                 crate::sparse::Class::Geometry,
             );

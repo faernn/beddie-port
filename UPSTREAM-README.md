@@ -241,6 +241,7 @@ Optional environment variables for troubleshooting are listed below. Restart the
 | `LARP_EVEN_PACING=0` | Beddie: start the next frame at once after a late one, as VODKA does. |
 | `LARP_BUFFER_AHEAD=0` | Beddie: make a buffer's copy at the draw that needs it, not ahead. |
 | `LARP_CARD_HEAP_AHEAD=0` | Beddie: make the card's buffer heaps only at need. |
+| `LARP_GEOMETRY_CHUNK_MB=4` | Beddie: map geometry memory 4 MiB at a time on small cards too (`1`: 1 MiB on any card). |
 | `LARP_CARD_RESERVE=0` | Beddie: do not reserve the game's VRAM share with Windows. |
 | `LARP_MATCH_REFRESH=1` | Beddie: run the screen at a refresh rate the FPS divides evenly until the game ends. |
 | `LARP_SMOOTH_PACING=0` | Beddie: do not spread frames evenly while the cap is out of reach. |
