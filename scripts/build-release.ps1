@@ -290,6 +290,8 @@ if ($SkipBuild) {
         CARGO_ENCODED_RUSTFLAGS = $null
         CARGO_TARGET_DIR = $launcherTargetDir
         VODKA_BUILD_ID = $buildId
+        # The launcher checks the pack it ships with, so it needs this build's digest.
+        BEDDIE_SHADER_PACK = Join-Path $repo 'target\shader-replace'
     } { cargo build --release --locked }
 }
 

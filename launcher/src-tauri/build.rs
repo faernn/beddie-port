@@ -45,6 +45,40 @@ fn emit_shipped_shaders() {
     }
     code.push_str("];\n");
     fs::write(out_dir.join("shipped_shaders.rs"), code).unwrap();
+
+    let mut shipped: Vec<String> = names
+        .into_iter()
+        .filter(|name| name.rsplit_once('.').is_some_and(|(stem, _)| !RETIRED.contains(&stem)))
+        .collect();
+    shipped.push("nvidia-od/191ecaed66eea3b1.compute.dxil".into());
+    shipped.sort();
+    emit_pack_digest(&shipped);
+}
+
+/// The digest `pcsetup::shader_fingerprint` is to find in the bundled pack:
+/// of the pack this release ships (`BEDDIE_SHADER_PACK`, its folder), else
+/// the published VODKA 0.7.6 pack's.
+fn emit_pack_digest(names: &[String]) {
+    use sha2::{Digest, Sha256};
+
+    println!("cargo:rerun-if-env-changed=BEDDIE_SHADER_PACK");
+    let digest = match env::var_os("BEDDIE_SHADER_PACK").filter(|dir| !dir.is_empty()) {
+        Some(dir) => {
+            let dir = PathBuf::from(dir);
+            let mut pack = Sha256::new();
+            for name in names {
+                let path = dir.join(name);
+                println!("cargo:rerun-if-changed={}", path.display());
+                let bytes = fs::read(&path).unwrap_or_else(|e| panic!("shader pack: {}: {e}", path.display()));
+                pack.update(name.as_bytes());
+                pack.update([0]);
+                pack.update(Sha256::digest(&bytes));
+            }
+            format!("{:x}", pack.finalize())
+        }
+        None => "0fa6e8f72eff21e413135767c7817a0e5c7a4218c5299b8c17e45dd4eca0fbd5".into(),
+    };
+    println!("cargo:rustc-env=SHADER_PACK_SHA256={digest}");
 }
 
 fn main() {
