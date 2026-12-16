@@ -1,6 +1,6 @@
 # Beddie değişiklikleri
 
-Taban: VODKA 0.7.5 (`926b76c`). Değişiklik tarihi: 16 Aralık 2026.
+Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 
 - Launcher: logo, simge, renkler, görünüm görselleri, Exo 2 yazı tipi (OFL, `launcher/src/fonts/Exo2-OFL.txt`).
 - Bilgisayara göre üç görünüm: `launcher/src/pc-looks.ts` (kurallar, kart sınıfları clancy-larp 1.9.2'den uyarlandı) ve `graphics-presets.ts`. Yeni kurulumda önerilen görünüm kendiliğinden seçilir (`chooseFirstLook`). Ayarlardaki RTX/FSR hazır ayar düğmesi kaldırıldı.
@@ -31,6 +31,15 @@ Taban: VODKA 0.7.5 (`926b76c`). Değişiklik tarihi: 16 Aralık 2026.
 - Oyun içi panel: "ember" renk sabitleri (`crates/larp-gpu/src/overlay.rs`).
 - Güncelleyici arayüzde kapalı (`launcher/src/brand.ts`). Uygulama kimliği `app.beddie.launcher`.
 
+## VODKA 0.7.6 ile birleştirirken
+
+- Beddie'nin 0.7.5 üzerindeki bütün değişiklikleri kaldı.
+- `drivercache.rs`: VODKA'nın açılıştaki önbellek hazırlığı alındı. Oyun sırasındaki temizlik yine yalnızca boş RAM 2 GB'ın altına inince yapılır, açılış hazırlığı tamamlanmadıysa ise hemen yapılır.
+- `dstorage.rs`: düşük disk önceliği artık ilk okuyucuya uygulanmaz. VODKA 0.7.6 geciken dokuları onunla öne alabiliyor.
+- Uyarılar: VODKA'nın oyun içi Perf Alerts uyarısı kapalı gelir (`perf_alerts`, F10'dan açılır). "VRAM'e sığdır" önerisi gösterilmez, VRAM tahmini yalnızca Gelişmiş ayarlarda görünür. Öneriyi tek yer verir: `play-coach.ts`.
+- `play-coach.ts`: yükseltme modu Otomatik ise Series S'te Quality, Series X'te Performance sayılır (0.7.6'nın yeni varsayılanı).
+- Işığı dörde bölme hâlâ kapalı. 0.7.6 çizgilenmeyi düzelttiğini söylüyor, oyunda doğrulanınca açılabilir.
+
 ## İlk sürümden önce
 
 - [ ] Windows'ta derle ve dene. Bütün Rust kodu ve launcher `x86_64-pc-windows-msvc` için tip denetiminden geçti. C++ ve shader parçaları derlenmedi, oyunda denenmedi.
@@ -40,6 +49,8 @@ Taban: VODKA 0.7.5 (`926b76c`). Değişiklik tarihi: 16 Aralık 2026.
 - [ ] `bufahead.rs`: yanlış ya da titreyen model var mı bak, `LARP_BUFFER_AHEAD=0` ile karşılaştır.
 - [ ] `share.rs`: günlükte `card memory: reserved` satırını ve bütçenin düşüp düşmediğini kontrol et.
 - [ ] `refresh.rs`: Alt+Tab, HDR ve ikinci ekranla dene, oyun çökünce yenilemenin geri döndüğünü gör.
+- [ ] `LARP_LIGHTING_SPLIT_4WAY=1` ile gölge kaybı ya da çizgilenme var mı bak, yoksa aç.
+- [ ] Karşılaştırmayı VODKA 0.7.6 ile yap, 0.7.5 ile değil.
 - [ ] `uihalf.rs`: menü, harita, telefon ve HUD'da kayma ya da kesilme var mı bak.
 - [ ] Bellek önceliğini `LARP_RESIDENCY_PRIORITY=0` ile karşılaştır, özellikle VRAM dolu 6 GB kartta.
 - [ ] 0.7.4'ün iş zamanlamasını ölç. (larp-more-better aynı zamanlamanın bir benzerini kullanıp takılmıyor, yani tek suçlu olmayabilir.) @h4nkick'in RTX 4070 testinde Series S trafikte 1% low 0.7.3'te 26-41, 0.7.5'te 15-36. 0.7.5 motorda neredeyse hiçbir şey değiştirmedi, yani fark 0.7.4'ten gelmeli. Karşılaştır: `LARP_SUBRENDER_LPT=0`, `LARP_LIGHTING_SPLIT=0`, `LARP_LIGHTING_BOOST=0`, `LARP_P11_SPLIT=0`, `LARP_RT_PHASE_BOOST=0`.

@@ -1,3 +1,4 @@
+import { defaultUpscalerMode } from './controls'
 import { applyGraphicsPreset, applyTuning, graphicsPresets, graphicsSnapshot, matchesPreset, thisPc, tuningSettings, undoTuning, usesLook } from './graphics-presets'
 import { t } from './i18n'
 import { lookIds } from './pc-looks'
@@ -44,8 +45,12 @@ function readPlaySession(text: string): void {
 function currentSettings(): PlaySettings {
   const percent = (key: string): number => parseInt(settingValue(key)) || 100
   const texture = settingValue('texture_detail')
+  // Auto is a mode of its own since VODKA 0.7.6: Quality on Series S.
+  const asked = settingValue('upscaler_mode')
+  const mode = (asked === 'default' || asked === 'auto') && settingValue('upscaler') !== 'off'
+    ? defaultUpscalerMode(state.config.launch.console) : asked
   return {
-    mode: settingValue('upscaler_mode'), fps: Number(settingValue('frame_rate')) || 0,
+    mode, fps: Number(settingValue('frame_rate')) || 0,
     shown: parseInt(settingValue('frame_generation')) || 1, texture: texture === 'default' ? 'full' : texture,
     draw: percent('draw_scale'), population: percent('crowd_density'),
     rays: settingValue('ray_detail') === 'light' ? 'light' : 'full', lines: thisPc().pc.lines,

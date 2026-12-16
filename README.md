@@ -6,7 +6,7 @@
 
 ## Türkçe
 
-Beddie, [VODKA](https://github.com/skuza-oss/vodka) 0.7.5 üzerine kurulu bir Windows D3D12 uyumluluk katmanı ve launcher'dır. Amacı 6 ve 8 GB ekran kartlarında dengeli VRAM kullanımı ve düzenli kare akışıdır. Bilgisayarını tanır ve ona uygun üç seçenek sunar.
+Beddie, [VODKA](https://github.com/skuza-oss/vodka) 0.7.6 üzerine kurulu bir Windows D3D12 uyumluluk katmanı ve launcher'dır. Amacı 6 ve 8 GB ekran kartlarında dengeli VRAM kullanımı ve düzenli kare akışıdır. Bilgisayarını tanır ve ona uygun üç seçenek sunar.
 
 > **Durum: geliştirme aşamasında.** Henüz derlenmiş sürüm yok. Kod Windows hedefi için tip denetiminden geçti, ama tam derleme yapılmadı ve oyunda ölçülmedi.
 
@@ -53,7 +53,7 @@ GitHub'da: **Actions → Build Beddie → Run workflow**. Bitince `beddie-win64`
 
 ## English
 
-Beddie is a Windows D3D12 compatibility layer and launcher built on [VODKA](https://github.com/skuza-oss/vodka) 0.7.5. It aims for balanced VRAM use and even frame delivery on 6 and 8 GB graphics cards, and offers three looks worked out for your PC.
+Beddie is a Windows D3D12 compatibility layer and launcher built on [VODKA](https://github.com/skuza-oss/vodka) 0.7.6. It aims for balanced VRAM use and even frame delivery on 6 and 8 GB graphics cards, and offers three looks worked out for your PC.
 
 > **Status: in development.** There is no compiled release yet. The code type-checks for Windows, but no full build has been made and nothing has been measured in game.
 
