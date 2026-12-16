@@ -772,6 +772,18 @@ fn rule() -> Row {
     row(Band::Rule, Vec::new())
 }
 
+/// A setting's value in its column, cut where the next column starts. What the
+/// player set stands out, what was left alone stays quiet.
+fn value_span(text: String) -> Span {
+    let room = (WHEN_AT - VALUE_AT - 1) as usize;
+    let tone = if text.starts_with("default") { Tone::Dim } else { Tone::Value };
+    if text.chars().count() <= room {
+        return span(VALUE_AT, text, tone);
+    }
+    let cut: String = text.chars().take(room - 2).collect();
+    span(VALUE_AT, format!("{}..", cut.trim_end()), tone)
+}
+
 fn when_text(when: When) -> (&'static str, Tone) {
     match when {
         When::Now => ("now", Tone::Now),
@@ -1048,7 +1060,7 @@ fn show(s: &mut State) {
                 spans.push(span(WHEN_AT, w, t));
             }
             (None, None) => {
-                spans.push(span(VALUE_AT, opt.text(opt.wanted), Tone::Value));
+                spans.push(value_span(opt.text(opt.wanted)));
                 let (w, t) = when_text(opt.when(s.live));
                 spans.push(span(WHEN_AT, w, t));
             }
@@ -1150,6 +1162,14 @@ mod tests {
         let mut s = open_menu();
         s.opts = crate::settings::options(&s.path, &s.file);
         s
+    }
+
+    #[test]
+    fn a_long_value_ends_before_the_next_column() {
+        let long = value_span("default (DLSS where the card has it, else FSR)".into());
+        assert!(VALUE_AT as usize + long.text.len() < WHEN_AT as usize);
+        assert_eq!(long.tone, Tone::Dim);
+        assert_eq!(value_span("quality".into()), span(VALUE_AT, "quality", Tone::Value));
     }
 
     #[test]

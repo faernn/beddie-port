@@ -625,12 +625,30 @@ mod sampler {
         format!("{:>3.0} fps {time:>6} ms", 1000.0 / ms.max(0.001))
     }
 
+    /// A low's colour beside the usual frame: one over twice as long is felt
+    /// as a stutter, one over four times as a freeze.
+    fn low_tone(ms: f32, median: f32) -> Tone {
+        if median > 0.0 && ms > 4.0 * median {
+            Tone::Rgb(super::super::danger_rgb())
+        } else if median > 0.0 && ms > 2.0 * median {
+            Tone::Fixed
+        } else {
+            Tone::Text
+        }
+    }
+
     fn gb(bytes: u64) -> f64 {
         bytes as f64 / f64::from(1u32 << 30)
     }
 
     fn vram_rows(used: u64, target: Option<u64>, budget: u64) -> [Row; 2] {
-        let tone = if used > budget { Tone::Fixed } else { Tone::Value };
+        let tone = if used > budget {
+            Tone::Rgb(super::super::danger_rgb())
+        } else if target.is_some_and(|target| used > target) {
+            Tone::Fixed
+        } else {
+            Tone::Text
+        };
         let used = gb(used);
         let usage = match target.map(gb) {
             Some(target) => {
@@ -640,7 +658,7 @@ mod sampler {
             }
             None => format!("used {used:.1} GB"),
         };
-        [line("VRAM", usage, tone), line("DXGI budget", format!("{:.1} GB", gb(budget)), Tone::Value)]
+        [line("VRAM", usage, tone), line("DXGI budget", format!("{:.1} GB", gb(budget)), Tone::Text)]
     }
 
     /// A size as the pools' rows give it: GB with a decimal from 1 GB on,
@@ -649,23 +667,25 @@ mod sampler {
         if bytes >= 1 << 30 { format!("{:.1} GB", gb(bytes)) } else { format!("{} MB", bytes >> 20) }
     }
 
-    /// A pool's colour, harmonized with the VODKA launcher theme palette.
+    /// A pool's colour. Beddie: the logo's evening sky, from the electric
+    /// blue through violet and pink to the sun, so neighbours in the stacked
+    /// bar differ in lightness too and none is the colour of a warning.
     fn colour(pool: Pool) -> [u8; 3] {
         match pool {
-            Pool::Streamed => [0xf9, 0x73, 0x16],   // Ember orange
-            Pool::Textures => [0xfb, 0xbf, 0x24],   // Warm amber
-            Pool::Copies => [0x4a, 0xde, 0x80],     // Ready green
-            Pool::FedHeap => [0x38, 0xbd, 0xf8],    // Crisp sky
-            Pool::Geometry => [0xc0, 0x84, 0xfc],   // Soft violet
-            Pool::RayTracing => [0xf8, 0x71, 0x71], // Coral red
-            Pool::Bind => [0x2d, 0xd4, 0xbf],       // Teal
-            Pool::FrameGen => [0xf4, 0x72, 0xb6],   // Rose
-            Pool::Sharpen => [0x86, 0xef, 0xac],    // Mint
-            Pool::RayReconstruction => [0x81, 0x8c, 0xf8], // Periwinkle
-            Pool::Upload => [0xa3, 0xe6, 0x35],     // Lime
-            Pool::ReadBack => [0xd6, 0xb2, 0x8a],   // Sand
-            Pool::Diagnostics => [0xa8, 0x9f, 0x96],// Warm stone
-            Pool::AliasPool => [0xfd, 0xe0, 0x47],  // Bright gold
+            Pool::Geometry => [0x19, 0xb4, 0xf5],   // Electric blue
+            Pool::Copies => [0x8e, 0x7c, 0xff],     // Violet
+            Pool::Streamed => [0x7d, 0xe3, 0xff],   // Ice
+            Pool::Textures => [0xe0, 0x6b, 0xd8],   // Magenta
+            Pool::AliasPool => [0x5c, 0x92, 0xf2],  // Cornflower
+            Pool::RayTracing => [0xff, 0x9f, 0xcf], // Pink
+            Pool::FedHeap => [0x2f, 0xd0, 0xc8],    // Lagoon
+            Pool::Bind => [0xb9, 0xa8, 0xff],       // Lilac
+            Pool::FrameGen => [0x5f, 0xe0, 0xb0],   // Palm green
+            Pool::Sharpen => [0x9a, 0xf0, 0xd0],    // Mint
+            Pool::RayReconstruction => [0xc0, 0x4f, 0xa8], // Plum
+            Pool::Upload => [0x9f, 0xc4, 0xff],     // Pale blue
+            Pool::ReadBack => [0xc9, 0xd6, 0xe0],   // Chrome
+            Pool::Diagnostics => [0x8f, 0xa3, 0xb3],// Steel
         }
     }
 
@@ -746,11 +766,14 @@ mod sampler {
                 (n, sum) = (n + 1, sum + ms);
             }
             let longest = self.times.iter().copied().fold(0.0f32, f32::max);
+            let mut sorted: Vec<f32> = self.times.iter().copied().collect();
+            sorted.sort_by(f32::total_cmp);
+            let median = sorted.get(sorted.len() / 2).copied().unwrap_or(0.0);
             let mut head = Vec::new();
             if n > 0 {
                 let rate = format!("{:.0}", n as f32 * 1000.0 / sum);
                 let mut after = rate.chars().count() as u16 * 2 + 1;
-                head.push(span(0, rate, Tone::Heading));
+                head.push(span(0, rate, Tone::Value));
                 if let Some(shown) = shown {
                     let shown = format!("({shown:.0})");
                     let width = shown.chars().count() as u16;
@@ -758,19 +781,19 @@ mod sampler {
                     after += width + 1;
                 }
                 head.push(span(after, "fps", Tone::Dim));
-                head.push(right(format!("{:.1} ms", sum / n as f32), Tone::Value));
+                head.push(right(format!("{:.1} ms", sum / n as f32), Tone::Text));
             } else {
                 head.push(span(0, "-", Tone::Dim));
                 head.push(span(3, "fps", Tone::Dim));
             }
             let mut rows = vec![Row { band: Band::Head, spans: head }];
             if let Some([rw, rh, ow, oh]) = crate::dlss::dispatch_sizes() {
-                rows.push(line("Render", format!("{rw}x{rh} > {ow}x{oh}"), Tone::Value));
+                rows.push(line("Render", format!("{rw}x{rh} > {ow}x{oh}"), Tone::Text));
             }
             let limiter = super::super::advisor::latest();
             if Size::of(self.toggles) == Size::Simple {
                 if let Some([one, _, _]) = super::frame_lows(self.minute.iter().copied()) {
-                    rows.push(line("1% low", rate_and_time(one), Tone::Value));
+                    rows.push(line("1% low", rate_and_time(one), low_tone(one, median)));
                 } else {
                     rows.push(line("1% low", "-", Tone::Dim));
                 }
@@ -783,9 +806,6 @@ mod sampler {
             // The frames' times, a bar each, the top of the graph the
             // longest (at least 33.3 ms, a frame at 30 fps); one more than
             // half again as long as the median is a hitch.
-            let mut sorted: Vec<f32> = self.times.iter().copied().collect();
-            sorted.sort_by(f32::total_cmp);
-            let median = sorted.get(sorted.len() / 2).copied().unwrap_or(0.0);
             let top = longest.max(1000.0 / 30.0);
             let bars = self
                 .times
@@ -803,8 +823,8 @@ mod sampler {
             // slowest thousandth of them, each as the mean of those
             // frames' times (at least one frame), and the longest.
             if let Some([one, tenth, longest]) = super::frame_lows(self.minute.iter().copied()) {
-                rows.push(line("1% low", rate_and_time(one), Tone::Value));
-                rows.push(line("0.1% low", rate_and_time(tenth), Tone::Value));
+                rows.push(line("1% low", rate_and_time(one), low_tone(one, median)));
+                rows.push(line("0.1% low", rate_and_time(tenth), low_tone(tenth, median)));
                 rows.push(line("longest", rate_and_time(longest), Tone::Dim));
             } else {
                 for label in ["1% low", "0.1% low", "longest"] {
@@ -817,15 +837,15 @@ mod sampler {
             // The card's last second, from the frame line.
             let [busy, copied] = [&BUSY, &COPIED].map(|v| f32::from_bits(v.load(Ordering::Relaxed)));
             if !busy.is_nan() {
-                rows.push(line("GPU", format!("{busy:.0}%  {copied:.0} MB/frame"), Tone::Value));
+                rows.push(line("GPU", format!("{busy:.0}%  {copied:.0} MB/frame"), Tone::Text));
             }
             // The processors: this process's share of all of them, and the
             // whole PC's (near 100% the PC is the limit, not the card).
             if let Some((own, pc, busiest)) = super::cpu_percent() {
-                let tone = if pc >= 90.0 { Tone::Fixed } else { Tone::Value };
+                let tone = if pc >= 90.0 { Tone::Fixed } else { Tone::Text };
                 rows.push(line("CPU", format!("{own:.0}%  PC {pc:.0}%"), tone));
                 if let Some(busiest) = busiest {
-                    let tone = if busiest >= 90.0 { Tone::Fixed } else { Tone::Value };
+                    let tone = if busiest >= 90.0 { Tone::Fixed } else { Tone::Text };
                     rows.push(line("busiest thread", format!("{busiest:.0}%"), tone));
                 } else {
                     rows.push(line("busiest thread", "-", Tone::Dim));
@@ -837,13 +857,13 @@ mod sampler {
             // (`crate::cardmem`) and the budget, then that memory by the
             // layer's pools ([`memory`]); and the PC's memory shared with
             // the card once it is used.
-            rows.push(line("RAM", format!("{:.1} GB", gb(crate::host::private_resident())), Tone::Value));
+            rows.push(line("RAM", format!("{:.1} GB", gb(crate::host::private_resident())), Tone::Text));
             if let Some(g) = crate::host::host().and_then(|h| h.video_memory_groups()) {
                 let target = crate::cardmem::figures().map(|f| f.target());
                 rows.extend(vram_rows(g[0][1], target, g[0][0]));
                 memory(&mut rows, g[0][0], g[0][1]);
                 if g[1][1] >= 1 << 29 {
-                    let tone = if g[1][1] > g[1][0] { Tone::Fixed } else { Tone::Value };
+                    let tone = if g[1][1] > g[1][0] { Tone::Fixed } else { Tone::Text };
                     rows.push(line("shared", format!("{:.1} / {:.1} GB", gb(g[1][1]), gb(g[1][0])), tone));
                 }
             }
@@ -857,7 +877,7 @@ mod sampler {
             // made, those being made now and those queued behind them (the
             // queue's count holds both).
             let [made, loaded, making, waiting] = crate::pipeline::host_counts();
-            rows.push(line("pipelines", format!("{}", made + loaded), Tone::Value));
+            rows.push(line("pipelines", format!("{}", made + loaded), Tone::Text));
             if waiting > 0 {
                 rows.push(line("compiling", format!("{making} now, {} queued", waiting.saturating_sub(making)), Tone::Fixed));
             }
@@ -898,9 +918,9 @@ mod sampler {
             return out;
         }
         out.push(("frame warp", "Reflex 2".into(), Tone::Rgb(super::super::ok_rgb())));
-        out.push(("input age", format!("{:.1} ms", fw.age_ms), Tone::Value));
+        out.push(("input age", format!("{:.1} ms", fw.age_ms), Tone::Text));
         let gpu_ms = fw.gpu_us as f64 / 1000.0;
-        out.push(("warp gpu", format!("{gpu_ms:.2} ms  {:.1} deg", fw.warp_deg), Tone::Value));
+        out.push(("warp gpu", format!("{gpu_ms:.2} ms  {:.1} deg", fw.warp_deg), Tone::Text));
         out
     }
 
@@ -912,12 +932,20 @@ mod sampler {
         #[test]
         fn vram_rows_distinguish_target_from_dxgi_budget() {
             let rows = vram_rows(10 << 30, Some(8 << 30), 9 << 30);
-            assert_eq!(rows[0], line("VRAM", "used 10.0  target 8.0 GB", Tone::Fixed));
-            assert_eq!(rows[1], line("DXGI budget", "9.0 GB", Tone::Value));
+            assert_eq!(rows[0], line("VRAM", "used 10.0  target 8.0 GB", Tone::Rgb(crate::overlay::danger_rgb())));
+            assert_eq!(rows[1], line("DXGI budget", "9.0 GB", Tone::Text));
             let rows = vram_rows(9 << 30, Some(8 << 30), 9 << 30);
-            assert_eq!(rows[0].spans[1].tone, Tone::Value);
+            assert_eq!(rows[0].spans[1].tone, Tone::Fixed);
             let rows = vram_rows(8 << 30, None, 9 << 30);
-            assert_eq!(rows[0], line("VRAM", "used 8.0 GB", Tone::Value));
+            assert_eq!(rows[0], line("VRAM", "used 8.0 GB", Tone::Text));
+        }
+
+        #[test]
+        fn lows_are_coloured_by_how_far_they_are_from_the_usual_frame() {
+            assert_eq!(low_tone(60.0, 33.3), Tone::Text);
+            assert_eq!(low_tone(70.0, 33.3), Tone::Fixed);
+            assert_eq!(low_tone(140.0, 33.3), Tone::Rgb(crate::overlay::danger_rgb()));
+            assert_eq!(low_tone(140.0, 0.0), Tone::Text);
         }
 
         #[test]

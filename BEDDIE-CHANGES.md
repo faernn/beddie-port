@@ -37,7 +37,7 @@ Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 - Launcher düzeni: eğik görünüm kartları, üst sekmeler ve alt ayar satırı (`launcher/src/beddie.css`, `shell.ts`, `pages/play.ts`).
 - Günlükler sayfası menüden kaldırıldı. Günlük klasörü "⋯" menüsünden açılır.
 - Uzman ayarları gizli (`launcher/src/pages/settings/sections.ts` içindeki `everydayKeys`).
-- Oyun içi panel: "ember" renk sabitleri (`crates/larp-gpu/src/overlay.rs`).
+- Oyun içi panel: "ember" renk sabitleri (`crates/larp-gpu/src/overlay.rs`). FPS panelinde (F9) olağan değerler beyaz, yalnızca uyarılar renkli: VRAM hedefi aşılınca turuncu, bütçe aşılınca kırmızı, %1 low olağan karenin 2 katını geçince turuncu, 4 katını geçince kırmızı (`low_tone`). Bellek havuzlarının renkleri logodan. Ayar menüsünde (F10) varsayılan değerler soluk, değiştirilenler mavi. Uzun değerlerin yandaki sütunun üstüne binmesi düzeltildi (`value_span`).
 - Güncelleyici arayüzde kapalı (`launcher/src/brand.ts`). Uygulama kimliği `app.beddie.launcher`.
 
 ## VODKA 0.7.6 ile birleştirirken
