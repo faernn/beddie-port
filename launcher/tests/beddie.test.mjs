@@ -60,7 +60,8 @@ test('a large memory does not make a modest card strong, and GTX cards get FSR',
   const modest = looks('NVIDIA GeForce RTX 3060', 12)
   assert.deepEqual([modest.balanced.console, modest.balanced.fps, modest.balanced.mode], ['series-s', '30', 'balanced'])
   const strong = looks('NVIDIA GeForce RTX 4080', 16, { lines: 1440 })
-  assert.deepEqual([strong.balanced.console, strong.balanced.fps, strong.balanced.mode], ['series-x', '60', 'quality'])
+  assert.deepEqual([strong.balanced.console, strong.balanced.fps, strong.balanced.mode], ['series-x', '40', 'quality'])
+  assert.equal(looks('NVIDIA GeForce RTX 4070', 12, { lines: 1440 }).balanced.fps, '30')
   assert.equal(looks('NVIDIA GeForce GTX 1660', 6).smooth.provider, 'fsr')
 })
 

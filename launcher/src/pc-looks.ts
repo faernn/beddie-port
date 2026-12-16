@@ -89,21 +89,24 @@ export function planLooks(pc: Pc): LookPlan[] {
   const crowd = !pc.cores || pc.cores > 8 ? 100 : pc.cores > 4 ? 75 : 50
   const population = (most: number): string => Math.min(crowd, most) + '%'
   const rayReconstruction = roomy ? 'default' : 'off'
+  // An RTX 4070 with a fast processor holds 42-52 (Series S) or 39-49 (Series X)
+  // in traffic at 1440p and DLSS Quality, and 30-40 in the heaviest fights
+  // (VODKA 0.7.5, measured by @h4nkick). A cap above what is held is uneven.
   const fast = roomy && tier === 3
   const shared = { provider, rayReconstruction, frameGeneration: '2x' } as const
   return [
     {
-      ...shared, id: 'smooth', console: 'series-s', mode: step(middle - 1), fps: fast ? '60' : '30',
+      ...shared, id: 'smooth', console: 'series-s', mode: step(middle - 1), fps: fast ? '40' : '30',
       texture: six ? '2 levels down' : large ? 'full' : '1 level down',
       draw: six ? '70%' : '80%', population: population(50), blur: 'off',
     },
     {
-      ...shared, id: 'balanced', console: large && tier >= 2 ? 'series-x' : 'series-s', mode: step(middle), fps: fast ? '60' : '30',
+      ...shared, id: 'balanced', console: large && tier >= 2 ? 'series-x' : 'series-s', mode: step(middle), fps: fast && vram >= 15 ? '40' : '30',
       texture: six ? '2 levels down' : eight ? '1 level down' : 'full',
       draw: six || tier <= 1 ? '80%' : '100%', population: population(six ? 65 : eight ? 75 : 100), blur: 'default',
     },
     {
-      ...shared, id: 'sharp', console: large ? 'series-x' : 'series-s', mode: step(middle + 1), fps: fast ? '40' : '30',
+      ...shared, id: 'sharp', console: large ? 'series-x' : 'series-s', mode: step(middle + 1), fps: '30',
       texture: six || eight ? '1 level down' : 'full',
       draw: large && tier >= 2 ? '125%' : '100%', population: population(six ? 75 : 100), blur: 'default',
     },
