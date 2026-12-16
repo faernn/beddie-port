@@ -597,6 +597,10 @@ pub(crate) struct State {
     blend: Option<[f32; 4]>,
     stencil: Option<u32>,
     depth_bounds: Option<[f32; 2]>,
+    /// The shading rate the title set, and the one the host list has where
+    /// that is known ([`crate::gamerate`]).
+    shading: u32,
+    host_shading: Option<u32>,
     /// The quad sample mask the title set since it last set a pipeline
     /// ([`State::set_quad_mask`]); none: the pipeline's own sample mask on all
     /// four pixels of the quad. A host list that continues this one after a
@@ -4269,6 +4273,8 @@ impl State {
             blend,
             stencil,
             depth_bounds,
+            shading,
+            host_shading,
             quad_mask,
             quad_classed,
             quad_bits,
@@ -4364,6 +4370,8 @@ impl State {
         *blend = None;
         *stencil = None;
         *depth_bounds = None;
+        *shading = 0;
+        *host_shading = None;
         *quad_mask = None;
         *quad_classed = None;
         *quad_bits = 0;
@@ -5027,6 +5035,19 @@ impl State {
         }
     }
 
+    pub(crate) fn set_shading_rate(&mut self, rate: u32) {
+        self.shading = crate::gamerate::asked(rate);
+    }
+
+    /// The rate of the draw about to be made, where the host list has another.
+    fn shading_on(&mut self, list: &HostList) {
+        let rate = if self.quad_mask.is_some() { 0 } else { self.shading };
+        if self.host_shading != Some(rate) {
+            self.host_shading = Some(rate);
+            crate::gamerate::set(&list.list7, rate);
+        }
+    }
+
     pub(crate) fn set_depth_bounds(&mut self, list: &HostList, min: f32, max: f32) {
         let next = [min, max];
         if !self.pending_replay && self.depth_bounds.is_some_and(|cur| f32_array_eq(&cur, &next)) {
@@ -5081,6 +5102,7 @@ impl State {
         self.input_vertex = None;
         self.input_index = None;
         self.host_topology = None;
+        self.host_shading = None;
         self.pending_replay = true;
         self.dirty_targets |= dirty_targets;
     }
@@ -5499,6 +5521,9 @@ impl State {
         }
         if !compute {
             self.flush_replay(list);
+            if crate::gamerate::on() {
+                self.shading_on(list);
+            }
         }
         if compute || crate::cardzones::draws_by_pipeline() {
             crate::cardzones::mark(list, p.pso.as_raw() as u64, || crate::cardzones::pipeline(p));

@@ -106,6 +106,7 @@ mod primitive;
 pub mod query;
 pub mod queue;
 mod queues;
+mod gamerate;
 pub mod refresh;
 pub mod reflex;
 pub mod streamline;

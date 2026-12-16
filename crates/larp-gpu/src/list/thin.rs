@@ -2223,6 +2223,7 @@ plain! {
     TOPOLOGY topology = state::topology, (v: u32);
     STENCIL_REF stencil_ref = state::stencil_ref, (v: u32);
     DEPTH_BOUNDS depth_bounds = state::depth_bounds, (min: f32, max: f32);
+    SHADING_RATE shading_rate = state::shading_rate, (rate: u32);
     QUAD_MASK quad_mask = state::quad_mask, (mask: u64);
     COMPUTE_CONSTANT compute_constant = state::compute_constant, (slot: u32, value: u32, offset: u32);
     GRAPHICS_CONSTANT graphics_constant = state::graphics_constant, (slot: u32, value: u32, offset: u32);
@@ -2885,6 +2886,10 @@ fn translate(list: This, stream: &[u64], abandoned: &AtomicBool) -> (u64, bool) 
                 let (min, max) = (f32::unword(word(w, 0)), f32::unword(word(w, 1)));
                 super::with_back_state(back_mut(), |host, s| s.set_depth_bounds(host, min, max));
             }
+            op if op == Plain::SHADING_RATE as u64 => {
+                let rate = word(w, 0) as u32;
+                super::with_back_state(back_mut(), |_, s| s.set_shading_rate(rate));
+            }
             op if op == Plain::QUAD_MASK as u64 => {
                 let mask = word(w, 0);
                 super::with_back_state(back_mut(), |_, s| s.set_quad_mask(mask));
@@ -3037,6 +3042,7 @@ const MINE: [(usize, *const ()); 56] = [
     (83, copy_texture_region_x as *const ()),
     (84, copy_resource_x as *const ()),
     (98, dispatch_mesh_x as *const ()),
+    (124, shading_rate as *const ()),
     (127, dispatch_mesh as *const ()),
     (129, sync_cache as *const ()),
     (130, sync_wait as *const ()),
@@ -3046,7 +3052,6 @@ const MINE: [(usize, *const ()); 56] = [
     (33, super::ignored_state as *const ()),
     (34, super::ignored_state as *const ()),
     (73, super::ignored_state as *const ()),
-    (124, super::ignored_state as *const ()),
 ];
 
 #[cfg(test)]
