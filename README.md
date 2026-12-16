@@ -44,7 +44,7 @@ Motorun geri kalanı VODKA ile aynıdır. `vodka.exe` adı ve `LARP_*` ayarları
 
 ### Derleme
 
-Rust (MSVC), LLVM, Windows SDK, Node ve pnpm gerekir. Adımlar için [VODKA README](UPSTREAM-README.md#build-from-source).
+GitHub'da: **Actions → Build Beddie → Run workflow**. Bitince `beddie-win64` paketini aynı sayfadan indir. Kendi bilgisayarında: Rust (MSVC), LLVM, Windows SDK, Node ve pnpm gerekir. Adımlar için [VODKA README](UPSTREAM-README.md#build-from-source).
 
 ## English
 
