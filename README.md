@@ -105,7 +105,7 @@ Hazır sürüm [Releases](https://github.com/faernn/beddie-port/releases/latest)
 
 ### Beddie 2.0 is coming
 
-<p align="center"><img src=".github/assets/beddie-2-launcher.png" width="860" alt="Beddie 2.0 launcher"></p>
+<p align="center"><img src=".github/assets/beddie-2-launcher-en.png" width="860" alt="Beddie 2.0 launcher"></p>
 
 > **In testing, not yet available.** It will be on the [Releases](https://github.com/faernn/beddie-port/releases) page once testing is done.
 
