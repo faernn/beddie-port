@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://github.com/faernn/beddie-port/releases/latest"><img src="https://img.shields.io/github/v/release/faernn/beddie-port?label=s%C3%BCr%C3%BCm%20%2F%20release&color=ff2d95&style=for-the-badge" alt="Release"></a>
   <a href="https://github.com/faernn/beddie-port/releases"><img src="https://img.shields.io/github/downloads/faernn/beddie-port/total?label=indirme%20%2F%20downloads&color=b13cff&style=for-the-badge" alt="Downloads"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-ff8a3d?style=for-the-badge" alt="GPL-3.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-ffd21a?style=for-the-badge" alt="GPL-3.0"></a>
 </p>
 
 <p align="center">
