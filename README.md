@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip"><b>⬇ Beddie 2.0 İndir / Download</b></a>
+  <a href="https://github.com/faernn/beddie-port/releases"><b>⬇ Beddie 2.0 İndir / Download</b></a>
   &nbsp;·&nbsp; <a href="#türkçe">Türkçe</a> &nbsp;·&nbsp; <a href="#english">English</a>
 </p>
 
