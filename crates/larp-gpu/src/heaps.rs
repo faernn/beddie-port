@@ -781,6 +781,15 @@ fn trim_card_spare(growth: Growth, empty: bool, empty_since: Option<u64>, now: u
 /// Releases cold, fully empty DEFAULT heaps under local memory pressure.
 /// The pool lock covers the age check and removal, so a racing allocation
 /// either gets the heap and clears its age or searches for another one.
+/// The card's live heaps ([`CARD_KINDS`]), for their priority to be given
+/// again (`crate::cardmem` `repromote`).
+pub(crate) fn card_heaps() -> Vec<ID3D12Heap> {
+    CARD_KINDS
+        .iter()
+        .flat_map(|&kind| pool(kind).heaps.iter().flatten().map(|h| h.heap.clone()).collect::<Vec<_>>())
+        .collect()
+}
+
 pub(crate) fn trim_idle_card_spare() {
     let Some(f) = crate::cardmem::figures() else { return };
     let Some(idle_ms) = card_spare_idle_ms(f, crate::cardmem::tight_budget()) else { return };

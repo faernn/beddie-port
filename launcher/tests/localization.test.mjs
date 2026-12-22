@@ -469,7 +469,7 @@ function requiredMessages() {
     .map(name => read('../src-tauri/src/' + name + '.rs')).join('\n')
   for (const message of [
     "The driver's shader heap is raised for vodka.exe (fewer 0x887A0005 device resets).",
-    "Missing shader-replace folder next to vodka.exe. Extract the full vodka-win64.zip archive (including shader-replace) into one folder.",
+    "Missing shader-replace folder next to vodka.exe. Extract the full Beddie-win64.zip archive (including shader-replace) into one folder.",
     "Downloading official archive",
     "Verifying archive files",
     "Installing verified files",
@@ -923,7 +923,7 @@ test('Play: the missing shader-replace launch error is localized and keeps its p
   assert.ok(literal, 'The launch environment no longer sends this message')
   const path = 'F:\\Games (SSD)\\VODKA\\shader-replace'
   const message = literal.replace('{}', path)
-  const key = 'Missing shader-replace folder next to vodka.exe. Extract the full vodka-win64.zip archive (including shader-replace) into one folder.'
+  const key = 'Missing shader-replace folder next to vodka.exe. Extract the full Beddie-win64.zip archive (including shader-replace) into one folder.'
   await setLanguage('en', null)
   assert.equal(backendText(message), message)
   for (const code of languages) {
@@ -946,7 +946,7 @@ test('Play: the first shader scan line is not shown as raw tool output', async (
 test('Updater: a failed download is not shown as a download in progress', async () => {
   // main.rs formats the context chain as "outer: cause" in its IPC reply.
   const contexts = [...read('../src-tauri/src/updater.rs').matchAll(/\.context\("(Downloading [^"]+)"\)/g)].map(match => match[1])
-  assert.ok(contexts.includes('Downloading SHA256SUMS.txt') && contexts.includes('Downloading vodka-win64.zip'))
+  assert.ok(contexts.includes('Downloading SHA256SUMS.txt') && contexts.includes('Downloading Beddie-win64.zip'))
   const cause = 'error sending request for url (https://example.invalid/file)'
   for (const code of languages) {
     await setLanguage(code, null)
@@ -990,7 +990,7 @@ test('every updater progress line is shown in the selected language', async () =
       const sent = message.replace('{}', '0.7.1')
       assert.notEqual(backendText(sent), sent, code + ' shows the English line: ' + sent)
     }
-    assert.equal(backendText(restart), t('Updated to v{0} — restarting VODKA…', '0.7.1'), code)
+    assert.equal(backendText(restart), t('Updated to v{0} — restarting Beddie…', '0.7.1'), code)
   }
   await setLanguage('en', null)
 })

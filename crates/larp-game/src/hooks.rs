@@ -1279,6 +1279,26 @@ pub struct Hooks {
     /// The aim and speed vignette's two blocks (`apps/larp` `hooks.rs` `aim_vignette`).
     pub aim_vignette: Option<AimVignette>,
     pub population: Option<Population>,
+    /// The title's own lock and job queue, whose waits hold a processor
+    /// (`apps/larp` `spinfix.rs`).
+    pub spin_fixes: Option<SpinFixes>,
+}
+
+/// Two loops of the title that wait without `PAUSE` (`apps/larp`
+/// `spinfix.rs`), from larp-more-better af6892c (GPL-3.0-or-later).
+#[derive(Debug, Clone, Copy)]
+pub struct SpinFixes {
+    /// `sysCriticalSectionToken::Lock(lock)`: a recursive lock that tries
+    /// `lock cmpxchg` up to `[lock+1Ch]` times before it sleeps.
+    pub lock: Function,
+    /// What it calls then: `(lock, thread, owner seen) -> al`, not 0 once the lock is the caller's.
+    pub slow_wait: usize,
+    /// The image's `GetCurrentThreadId` thunk, and where the title keeps
+    /// its answer in the image's TLS block (all ones: not yet).
+    pub thread_id: usize,
+    pub tls_thread_id_at: usize,
+    /// The pop of a job queue of 2048 slots, `(queue) -> job` or 0.
+    pub pop: Function,
 }
 
 const HOOKS: &[Hooks] = &[Hooks {
@@ -2172,6 +2192,23 @@ const HOOKS: &[Hooks] = &[Hooks {
             rva: 0x4F5_66A0,
             entry: &[0xC5, 0xFA, 0x10, 0x05, 0x78, 0x16, 0x55, 0x05],
             rip_relative: &[4],
+        },
+    }),
+    spin_fixes: Some(SpinFixes {
+        // push r15, r14, rsi, rdi, rbp, rbx; sub rsp, 28h.
+        lock: Function {
+            rva: 0x4B40,
+            entry: &[0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x28],
+            rip_relative: &[],
+        },
+        slow_wait: 0xA7_C330,
+        thread_id: 0x10D_65A0,
+        tls_thread_id_at: 0x1454,
+        // mov eax, [rcx+4]; mov r8d, eax; mov edx, eax.
+        pop: Function {
+            rva: 0x4D9_DA60,
+            entry: &[0x8B, 0x41, 0x04, 0x41, 0x89, 0xC0, 0x89, 0xC2],
+            rip_relative: &[],
         },
     }),
 }];

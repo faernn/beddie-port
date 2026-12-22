@@ -72,12 +72,11 @@ pub(crate) fn on() -> bool {
     *ON.get_or_init(|| {
         let asked = std::env::var("LARP_DEFER_LISTS").ok().map(|v| v.trim().to_ascii_lowercase());
         let auto = asked.as_deref() == Some("auto");
-        // Default ON in VODKA (benchmarked +6.8% city FPS, 100% GPU util); opt out via `LARP_DEFER_LISTS=0`/`off`.
-        let enabled = match asked.as_deref() {
-            Some("0" | "off" | "false" | "no") => false,
-            _ => true,
-        };
-        if !enabled {
+        if !asked_on(asked.as_deref()) {
+            tracing::info!(
+                asked = asked.as_deref(),
+                "deferred lists: off, the title's threads translate their own lists (LARP_DEFER_LISTS=1 or auto turns them on)"
+            );
             return false;
         }
         // Asked for but no host device yet: said, so a tester does not take a run without it
@@ -92,7 +91,16 @@ pub(crate) fn on() -> bool {
     })
 }
 
+/// Whether `LARP_DEFER_LISTS` turns deferred lists on. Off unless asked in
+/// Beddie 2.0: VODKA has them on, but Tequila 0.5.1 measured every
+/// `thin_wait` hitch gone without them (29.8 to 11.9 hitches a minute, the
+/// same average FPS), and `thin_wait` was the largest wait in our own logs.
+fn asked_on(asked: Option<&str>) -> bool {
+    matches!(asked.map(str::trim), Some(v) if ["1", "on", "true", "yes", "auto"].iter().any(|w| v.eq_ignore_ascii_case(w)))
+}
+
 mod adapt;
+mod slow;
 mod trace;
 use trace::RecordingTrace;
 
@@ -862,6 +870,9 @@ fn set_thread_priority_os(handle: usize, is_self: bool, above_normal: bool) -> b
         return false;
     };
     let level = if above_normal { THREAD_PRIORITY_ABOVE_NORMAL } else { THREAD_PRIORITY_NORMAL };
+    // A worker somebody waits for may use every processor again; one nobody
+    // waits for goes back to the slower ones (`LARP_XLATE_PLACE=slow-first`).
+    slow::prefer_slow(target, !above_normal);
     // SAFETY: `target` is either this thread's pseudo-handle or a live worker handle.
     unsafe { SetThreadPriority(target, level) != 0 }
 }
@@ -1632,6 +1643,8 @@ static TOPOLOGY: OnceLock<(usize, usize)> = OnceLock::new();
 /// Called by thread placement before the first title list.
 pub fn set_stream_topology(physical: usize, background: usize) {
     let _ = TOPOLOGY.set((physical, background));
+    // Beddie 2.0: the shadow workers size themselves from it too (VODKA #4905).
+    let _ = crate::host::STREAM_TOPOLOGY.set((physical, background));
 }
 
 /// How many threads translate. `physical` counts the cores the title's threads
@@ -1689,6 +1702,11 @@ fn start() {
             }
             if prio_mode.disable_throttling() {
                 crate::host::disable_thread_power_throttling();
+            }
+            #[cfg(windows)]
+            if !fast_cores && prio_mode == PriorityMode::Demand {
+                // SAFETY: this thread's pseudo handle, used on this thread.
+                slow::prefer_slow(unsafe { windows_sys::Win32::System::Threading::GetCurrentThread() }, true);
             }
             let _registration = (prio_mode.peak_priority() > 0)
                 .then(|| WORKER_SLOTS[slot].register_current_thread());
@@ -1752,6 +1770,7 @@ fn start() {
         priority = prio_mode.label(),
         disable_throttling = prio_mode.disable_throttling(),
         cores = if fast_cores { "fast" } else { "all" },
+        slow_first = slow::slow_first(),
         "deferred lists: list calls are written down and translated by threads of ours (LARP_DEFER_LISTS=1, or auto: as tried)"
     );
 }
@@ -3065,6 +3084,21 @@ const MINE: [(usize, *const ()); 56] = [
     (34, super::ignored_state as *const ()),
     (73, super::ignored_state as *const ()),
 ];
+
+#[cfg(test)]
+mod defer_default_tests {
+    use super::asked_on;
+
+    #[test]
+    fn deferred_lists_are_off_unless_asked() {
+        for off in [None, Some(""), Some("0"), Some("off"), Some("no"), Some("maybe")] {
+            assert!(!asked_on(off), "{off:?}");
+        }
+        for on in ["1", "on", "TRUE", " yes ", "auto"] {
+            assert!(asked_on(Some(on)), "{on}");
+        }
+    }
+}
 
 #[cfg(test)]
 mod scheduler_tests {

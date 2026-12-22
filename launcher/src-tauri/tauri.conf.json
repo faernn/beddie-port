@@ -15,11 +15,11 @@
       "create": false,
       "title": "Beddie",
       "decorations": false,
-      "width": 1040,
-      "height": 700,
+      "width": 1280,
+      "height": 760,
       "minWidth": 820,
       "minHeight": 560,
-      "backgroundColor": "#05080e"
+      "backgroundColor": "#120a18"
     }],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"

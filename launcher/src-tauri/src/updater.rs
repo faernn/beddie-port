@@ -21,7 +21,9 @@ mod history;
 mod install;
 pub use history::previous_releases;
 
-pub const REPO: &str = "skuza-oss/vodka";
+/// Beddie: its own releases, never VODKA's, which would replace it. VODKA's mirror
+/// host is left out: Beddie has none.
+pub const REPO: &str = "faernn/beddie-port";
 
 /// Read the release stamp without executing the configured runtime.
 pub(crate) fn installed_build_id(path: &Path) -> Option<String> {
@@ -39,40 +41,25 @@ pub(crate) fn installed_build_id(path: &Path) -> Option<String> {
     Some(std::str::from_utf8(stamp).ok()?.trim_end_matches(';').to_owned())
 }
 
-/// Where releases are published. GitHub is asked first; the mirror on
-/// git.gtahub.st (Forgejo, same release JSON shape) is used when GitHub
-/// cannot be reached or its download fails.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Source {
-    GitHub,
-    Mirror,
+const API: &str = "https://api.github.com/repos/faernn/beddie-port/releases";
+const HOST: &str = "GitHub";
+
+fn releases_page() -> String {
+    format!("https://github.com/{REPO}/releases")
 }
 
-impl Source {
-    fn name(self) -> &'static str {
-        match self {
-            Source::GitHub => "GitHub",
-            Source::Mirror => "git.gtahub.st",
-        }
-    }
-
-    fn api(self) -> &'static str {
-        match self {
-            Source::GitHub => "https://api.github.com/repos/skuza-oss/vodka/releases",
-            Source::Mirror => "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases",
-        }
-    }
-
-    fn page(self) -> String {
-        match self {
-            Source::GitHub => format!("https://github.com/{REPO}/releases"),
-            Source::Mirror => "https://git.gtahub.st/skuza/vodka/releases".to_owned(),
-        }
-    }
-}
-pub const ASSET_NAME: &str = "vodka-win64.zip";
+pub const ASSET_NAME: &str = "Beddie-win64.zip";
+/// The folder the package holds everything in.
+const PACKAGE_ROOT: &str = "Beddie/";
 pub const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
-pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Beddie's version (`beddie-version`), which its release tags carry.
+pub const CURRENT_VERSION: &str = env!("BEDDIE_VERSION");
+/// The version of VODKA underneath.
+pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Read back out of a downloaded launcher before it is installed over this one
+/// (`history::verify_pair`).
+#[used]
+static VERSION_STAMP: &str = concat!("BEDDIE-VERSION:", env!("BEDDIE_VERSION"), ";");
 
 const MAX_RELEASE_ZIP: u64 = 256 * 1024 * 1024;
 const MAX_RELEASE_MEMBER: u64 = 128 * 1024 * 1024;
@@ -89,7 +76,7 @@ pub struct UpdateInfo {
     pub asset_url: Option<String>,
     pub asset_size: Option<u64>,
     pub checksums_url: Option<String>,
-    /// Which release host this came from ("GitHub" or "git.gtahub.st").
+    /// The release host, for the text of the dialog.
     pub source: String,
 }
 
@@ -264,7 +251,6 @@ fn allowed_update_url(url: &str) -> bool {
             | "objects.githubusercontent.com"
             | "release-assets.githubusercontent.com"
             | "uploads.github.com"
-            | "git.gtahub.st"
     )
 }
 
@@ -272,7 +258,7 @@ fn http_client(timeout: Duration) -> Result<Client> {
     Client::builder()
         .connect_timeout(Duration::from_secs(15))
         .timeout(timeout)
-        .user_agent(format!("VODKA-Launcher/{CURRENT_VERSION}"))
+        .user_agent(format!("Beddie-Launcher/{CURRENT_VERSION}"))
         .build()
         .context("Creating HTTP client for updater")
 }
@@ -302,18 +288,9 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(os)
 }
 
-/// The latest release, from GitHub or, when GitHub fails, from the mirror.
+/// The latest release.
 pub fn check() -> Result<UpdateInfo> {
-    match check_source(Source::GitHub) {
-        Ok(info) => Ok(info),
-        Err(github) => check_source(Source::Mirror).map_err(|mirror| {
-            anyhow!("Could not check for updates. GitHub: {github:#}. git.gtahub.st: {mirror:#}")
-        }),
-    }
-}
-
-fn check_source(source: Source) -> Result<UpdateInfo> {
-    history::release(source, None)
+    history::release(None)
 }
 
 fn emit_progress(app: &AppHandle, stage: &str, message: impl Into<String>, bytes: u64, total: Option<u64>) {
@@ -337,7 +314,7 @@ fn download_verified_zip(
     let asset_url = info
         .asset_url
         .as_deref()
-        .context("Release is missing vodka-win64.zip")?;
+        .context("Release is missing Beddie-win64.zip")?;
     ensure!(
         allowed_update_url(asset_url),
         "Refusing download from an unknown host"
@@ -375,14 +352,14 @@ fn download_verified_zip(
     emit_progress(
         app,
         "downloading",
-        format!("Downloading VODKA v{}…", info.latest_version),
+        format!("Downloading Beddie v{}…", info.latest_version),
         0,
         info.asset_size,
     );
     let mut response = client
         .get(asset_url)
         .send()
-        .context("Downloading vodka-win64.zip")?;
+        .context("Downloading Beddie-win64.zip")?;
     ensure!(
         response.status().is_success(),
         "Update download returned HTTP {}",
@@ -420,7 +397,7 @@ fn download_verified_zip(
             emit_progress(
                 app,
                 "downloading",
-                format!("Downloading VODKA v{}…", info.latest_version),
+                format!("Downloading Beddie v{}…", info.latest_version),
                 downloaded,
                 total,
             );
@@ -480,11 +457,18 @@ fn update_shader_name(name: &str) -> bool {
         )
 }
 
-/// Relative path allowed to be extracted from a VODKA release archive.
+/// A member's path inside the package's own folder.
+fn package_path(raw: &str) -> String {
+    let name = raw.replace('\\', "/");
+    let name = name.trim_start_matches("./");
+    name.strip_prefix(PACKAGE_ROOT).unwrap_or(name).to_owned()
+}
+
+/// Relative path allowed to be extracted from a Beddie release archive.
 /// Never touches `data/`, `cache/`, runtime DLL folders, `launcher-config.json`, or game files.
 fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
-    let normalized = raw.replace('\\', "/");
-    let trimmed = normalized.trim_start_matches("./");
+    let normalized = package_path(raw);
+    let trimmed = normalized.as_str();
     if trimmed.is_empty() || trimmed.ends_with('/') {
         return None;
     }
@@ -539,8 +523,8 @@ fn shader_inventory(file: File) -> Result<BTreeSet<PathBuf>> {
     let mut names = BTreeSet::new();
     for i in 0..archive.len() {
         let member = archive.by_index_raw(i)?;
-        let name = member.name().replace('\\', "/");
-        let name = name.trim_start_matches("./");
+        let name = package_path(member.name());
+        let name = name.as_str();
         if member.is_dir() || !name.starts_with("shader-replace/") {
             continue;
         }
@@ -745,14 +729,14 @@ impl UpdateTarget<'_> {
     }
 }
 
-/// Resolve the selected tag again. Only the official release hosts determine what to install.
+/// Resolve the selected tag again. Only Beddie's releases determine what to install.
 pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, version: Option<&str>) -> Result<UpdateInfo> {
-    let mut info = match version {
+    let info = match version {
         Some(tag) => history::rollback(tag)?,
         None => check()?,
     };
     if version.is_none() && !info.update_available {
-        bail!("VODKA v{} is already up to date", info.current_version);
+        bail!("Beddie v{} is already up to date", info.current_version);
     }
 
     let current_exe = std::env::current_exe().context("Locating current launcher executable")?;
@@ -769,34 +753,17 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
         let temp = download_verified_zip(app, &client, info, &install_dir)?;
         let shaders = shader_inventory(temp.reopen()?)?;
         let archive = temp.reopen().context("Reopening downloaded update archive")?;
-        Ok((install::unpack(archive, version)?, shaders))
+        // Forward too: a package that reports another version than its tag
+        // would be offered again after every restart.
+        Ok((install::unpack(archive, Some(&format!("v{}", info.latest_version)))?, shaders))
     };
-    let (package, shaders) = match download(&info) {
-        Ok(package) => package,
-        // GitHub answered the check but the download failed: take the same
-        // version from the mirror, verified against the mirror's checksums.
-        Err(github) if info.source == Source::GitHub.name() => {
-            let mirror = history::release(Source::Mirror, Some(&format!("v{}", info.latest_version))).map_err(|e| {
-                anyhow!("Download from GitHub failed ({github:#}); the mirror could not be reached either ({e:#})")
-            })?;
-            ensure!(
-                mirror.latest_version == info.latest_version,
-                "Download from GitHub failed ({github:#}); the mirror does not have v{} yet",
-                info.latest_version
-            );
-            let package = download(&mirror)
-                .with_context(|| format!("GitHub download failed ({github:#}), then mirror download failed"))?;
-            info = mirror;
-            package
-        }
-        Err(error) => return Err(error),
-    };
+    let (package, shaders) = download(&info)?;
 
     let transaction = begin_file_transaction()?;
     emit_progress(
         app,
         "installing",
-        format!("Installing VODKA v{}…", info.latest_version),
+        format!("Installing Beddie v{}…", info.latest_version),
         0,
         None,
     );
@@ -806,7 +773,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
         emit_progress(
             app,
             "restarting",
-            format!("Installed v{} - restarting VODKA...", info.latest_version),
+            format!("Installed v{} - restarting Beddie...", info.latest_version),
             0,
             None,
         );
@@ -1115,11 +1082,11 @@ mod tests {
     #[test]
     fn parses_sha256sums_lines() {
         let hash = "6d8e088e9e26c112fccf49f4655b974637f537947412da59fe8942ec71a720ae";
-        let text = format!("# release sums\n{hash}  vodka-win64.zip\n");
+        let text = format!("# release sums\n{hash}  Beddie-win64.zip\n");
         assert_eq!(parse_checksum(&text, ASSET_NAME).as_deref(), Some(hash));
-        let star = format!("{} *dist/vodka-win64.zip\n", hash.to_uppercase());
+        let star = format!("{} *dist/Beddie-win64.zip\n", hash.to_uppercase());
         assert_eq!(parse_checksum(&star, ASSET_NAME).as_deref(), Some(hash));
-        assert_eq!(parse_checksum("badhash  vodka-win64.zip", ASSET_NAME), None);
+        assert_eq!(parse_checksum("badhash  Beddie-win64.zip", ASSET_NAME), None);
     }
 
     #[test]
@@ -1432,27 +1399,30 @@ mod tests {
     #[test]
     fn allowed_github_hosts_rejects_untrusted_urls() {
         assert!(allowed_update_url(
-            "https://github.com/skuza-oss/vodka/releases/download/v0.2.0/vodka-win64.zip"
+            "https://github.com/faernn/beddie-port/releases/download/v1.0.1/Beddie-win64.zip"
         ));
         assert!(allowed_update_url(
-            "https://objects.githubusercontent.com/abc/vodka-win64.zip"
+            "https://objects.githubusercontent.com/abc/Beddie-win64.zip"
         ));
-        assert!(!allowed_update_url("http://github.com/skuza-oss/vodka"));
-        assert!(allowed_update_url(
-            "https://git.gtahub.st/attachments/0b5a598c-ceb8-453a-b96b-795148bcf850"
-        ));
-        assert!(!allowed_update_url("https://git.gtahub.st.evil.example/x.zip"));
-        assert!(!allowed_update_url("https://evil.example.com/vodka-win64.zip"));
+        assert!(!allowed_update_url("http://github.com/faernn/beddie-port"));
+        assert!(!allowed_update_url("https://git.gtahub.st/skuza/vodka/releases"));
+        assert!(!allowed_update_url("https://github.com.evil.example/x.zip"));
+        assert!(!allowed_update_url("https://evil.example.com/Beddie-win64.zip"));
     }
 
-    /// Network: `cargo test -- --ignored mirror_release_is_usable`.
     #[test]
-    #[ignore]
-    fn mirror_release_is_usable() {
-        let info = check_source(Source::Mirror).expect("mirror answers");
-        assert_eq!(info.source, "git.gtahub.st");
-        assert!(info.asset_url.as_deref().is_some_and(allowed_update_url));
-        assert!(info.checksums_url.as_deref().is_some_and(allowed_update_url));
-        println!("mirror latest v{} {:?}", info.latest_version, info.asset_url);
+    fn the_package_s_own_folder_is_looked_through_once() {
+        for (name, rel) in [
+            ("Beddie/vodka.exe", Some("vodka.exe")),
+            ("Beddie\\linux\\run.sh", Some("linux/run.sh")),
+            ("vodka.exe", Some("vodka.exe")),
+            ("Beddie/", None),
+            ("Beddie/Beddie/vodka.exe", None),
+            ("Beddie/../vodka.exe", None),
+            ("Beddie/data/save", None),
+            ("Other/vodka.exe", None),
+        ] {
+            assert_eq!(allowed_release_entry(name), rel.map(PathBuf::from), "{name}");
+        }
     }
 }

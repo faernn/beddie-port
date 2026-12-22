@@ -158,7 +158,7 @@ fn draw_list(s: &mut Sheet, page: usize, lines: &[Line], at: usize, top: usize, 
         let face = if on { Face::Title } else { Face::Medium };
         let end = s.text(x, 34.0, 20.0, face, if on { Ink::Accent } else { Ink::Muted }, t(name));
         if on {
-            s.fill([x, 50.0, end - x, 3.0], Ink::Accent);
+            s.fill([x, 50.0, end - x, 3.0], Ink::Neon);
         }
         x = end + 26.0;
     }
@@ -210,7 +210,7 @@ fn draw_detail(s: &mut Sheet, d: &Detail, editing: bool) {
     if let Some(filled) = d.slider {
         let wide = room - 150.0;
         s.fill([LEFT, y - 4.0, wide, 8.0], Ink::Surface);
-        s.fill([LEFT, y - 4.0, wide * filled, 8.0], Ink::Accent);
+        s.fill([LEFT, y - 4.0, wide * filled, 8.0], Ink::Neon);
         s.fill([LEFT + wide * filled - 5.0, y - 14.0, 10.0, 28.0], Ink::Text);
         let reset = [RIGHT - 120.0, y - 20.0, 120.0, 40.0];
         s.fill(reset, Ink::Surface);
@@ -300,7 +300,7 @@ pub(super) fn sheet(s: &State) -> Sheet {
     out.text(LEFT, HIGH - 25.0, 17.0, Face::Medium, Ink::Faint, &fit(t(keys), 17.0, Face::Medium, RIGHT - LEFT));
     // The theme's line around it, and its colour along the top.
     out.frame([0.0, 0.0, WIDE, HIGH], 1.0, Ink::Line);
-    out.fill([0.0, 0.0, WIDE, 3.0], Ink::Accent);
+    out.fill([0.0, 0.0, WIDE, 3.0], Ink::Neon);
     out
 }
 

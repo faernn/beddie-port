@@ -88,6 +88,15 @@ fn main() {
     println!("cargo:rerun-if-env-changed=VODKA_BUILD_ID");
     let id = env::var("VODKA_BUILD_ID").ok().filter(|v| !v.is_empty());
     println!("cargo:rustc-env=VODKA_BUILD_ID={}", id.as_deref().unwrap_or("dev"));
+    // Beddie's own version, apart from the engine's (Cargo.toml, VODKA's).
+    println!("cargo:rerun-if-changed=beddie-version");
+    let version = fs::read_to_string("beddie-version").expect("beddie-version");
+    let version = version.trim();
+    assert!(
+        version.split('.').count() == 3 && version.split('.').all(|n| n.parse::<u16>().is_ok_and(|v| v.to_string() == n)),
+        "beddie-version must read like 1.0.1"
+    );
+    println!("cargo:rustc-env=BEDDIE_VERSION={version}");
     println!("cargo:rerun-if-env-changed=VODKA_SOURCE_COMMIT");
     let commit = env::var("VODKA_SOURCE_COMMIT").unwrap_or_else(|_| "dev".into());
     println!("cargo:rustc-env=VODKA_SOURCE_COMMIT={commit}");

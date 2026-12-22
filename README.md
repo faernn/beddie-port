@@ -15,7 +15,7 @@
 
 ## Türkçe
 
-**Beddie**, [VODKA](https://github.com/skuza-oss/vodka) 0.7.6 üzerine kurulu bir Windows D3D12 uyumluluk katmanı ve launcher'dır. Tek bir hedefi var: **6 ve 8 GB ekran kartlarında oyunu olabildiğince akıcı oynatmak.** Ekran kartını, işlemcini ve ekranını tanır, sana uygun ayarları kendisi seçer. Oyunu kendi kopyanla çalıştırır.
+**Beddie**, [VODKA](https://github.com/skuza-oss/vodka) 0.7.6 üzerine kurulu (0.9.0'dan seçilmiş eklemelerle) bir Windows D3D12 uyumluluk katmanı ve launcher'dır. Tek bir hedefi var: **6 ve 8 GB ekran kartlarında oyunu olabildiğince akıcı oynatmak.** Ekran kartını, işlemcini ve ekranını tanır, sana uygun ayarları kendisi seçer. Oyunu kendi kopyanla çalıştırır.
 
 ### Kurulum
 
@@ -23,22 +23,26 @@
 2. ZIP'i SSD'de yeni bir klasöre çıkar.
 3. `beddie-launcher.exe` dosyasını aç, oyun klasörünü seç, görünümünü seç ve **Oyna**'ya bas. Eksik bileşenler (D3D12, DLSS) kendiliğinden iner.
 
-### Beddie 2.0 geliyor
+### Beddie 2.0 çıktı
 
 <p align="center"><img src=".github/assets/beddie-2-launcher.png" width="860" alt="Beddie 2.0 launcher"></p>
 
-> **Test aşamasında, henüz indirilemez.** Testler bitince [Releases](https://github.com/faernn/beddie-port/releases) sayfasına gelecek.
+> **[2.0'ı indir](https://github.com/faernn/beddie-port/releases/latest).** 1.0'dan geçiyorsan bir kez elle indirmen gerekiyor; sonraki güncellemeler launcher'ın içinden gelir.
 
 - **Yeni görünüm:** timsah logo ve neon tasarım. F9, F10 ve shader hazırlama ekranları da aynı renklerde.
-- **Güncelleme launcher'ın içinden:** yeni sürüm çıkınca ⋯ menüsünde pembe bir nokta belirir, oradan indirip kurarsın. 1.0'dan 2.0'a bir kez elle geçmek gerekecek, sonrası kendiliğinden gelir.
+- **Güncelleme launcher'ın içinden:** yeni sürüm çıkınca ⋯ menüsünde pembe bir nokta belirir, oradan indirip kurarsın.
 - **Grafik modları yeniden ayarlandı:** VODKA kullanıcılarının 6, 8, 12 ve 16 GB kartlardaki paylaşımlarına göre. Kartlarda artık sadece modun ne işe yaradığı yazar.
+- **Düzenli kare aralığı:** oyun FPS sınırının altında kalınca bir kısa bir uzun kare gelmez; FPS sınırı daha hassas bir zamanlayıcıyla tutulur (VODKA 0.9.0). F10'dan açılıp kapanır.
 - **İşlemci yükü için:** Intel işlemcilerde oyunun bir konsol komutu (`insertq`) artık her çalıştığında hata yakalanarak değil, doğrudan çalışır. Çizim listelerini oyunun kendi iş parçacıkları çevirir. P ve E çekirdekli işlemcilerde E çekirdekleri de kullanılır.
-- **8 GB kartlarda:** VRAM bütçesi kendiliğinden 6400 MB'a tutulur.
-- **F9 göstergesi:** her şey yolundaysa beyaz, yüksekse sarı, doluysa pembe.
+- **Bellek için:** 8 GB kartlarda VRAM bütçesi kendiliğinden 6400 MB'a tutulur. Kare oluşturma kapanınca DLSS-G'nin belleği geri verilir. RAM azken açılışta NVIDIA sürücü önbelleği zorla belleğe alınmaz.
+- **Overlay'leri oyuna sokma (isteğe bağlı):** Steam, Discord, NVIDIA, AMD, Epic, EA ve Overwolf overlay'leri oyuna yüklenmez; programlar çalışmaya devam eder.
+- **Windows Defender:** Sistem sekmesinden tek tıkla oyun klasörünü taramadan çıkarır, "Geri al" ile eski haline döner.
+- **Fare:** bir overlay fareyi kısa süre alınca nişanın kesik kesik kalması düzeldi.
+- **F9 göstergesi:** her şey yolundaysa beyaz, yüksekse sarı, doluysa pembe; sağ üstte kare süresi (ms).
 
-Bu değişiklikler test sürümünde ölçülüyor; sonuçlar sürüm notlarında olacak.
+Her değişiklik tek bir ayarla kapatılabilir: [BEDDIE-CHANGES.md](BEDDIE-CHANGES.md).
 
-### Şu anki sürüm: 1.0
+### Önceki sürüm: 1.0
 
 <details>
 <summary><b>1.0'da neler var</b> (açmak için tıkla)</summary>
@@ -95,7 +99,7 @@ Hazır sürüm [Releases](https://github.com/faernn/beddie-port/releases/latest)
 
 ## English
 
-**Beddie** is a Windows D3D12 compatibility layer and launcher built on [VODKA](https://github.com/skuza-oss/vodka) 0.7.6. It has one goal: **to run the game as smoothly as possible on 6 and 8 GB graphics cards.** It reads your graphics card, processor and screen, and picks the settings that suit them. It runs the game from your own copy.
+**Beddie** is a Windows D3D12 compatibility layer and launcher built on [VODKA](https://github.com/skuza-oss/vodka) 0.7.6 (with picked additions from 0.9.0). It has one goal: **to run the game as smoothly as possible on 6 and 8 GB graphics cards.** It reads your graphics card, processor and screen, and picks the settings that suit them. It runs the game from your own copy.
 
 ### Setup
 
@@ -103,22 +107,26 @@ Hazır sürüm [Releases](https://github.com/faernn/beddie-port/releases/latest)
 2. Extract the ZIP to a new folder on an SSD.
 3. Open `beddie-launcher.exe`, choose your game folder, pick a look and press **Play**. Missing components (D3D12, DLSS) are downloaded for you.
 
-### Beddie 2.0 is coming
+### Beddie 2.0 is out
 
 <p align="center"><img src=".github/assets/beddie-2-launcher-en.png" width="860" alt="Beddie 2.0 launcher"></p>
 
-> **In testing, not yet available.** It will be on the [Releases](https://github.com/faernn/beddie-port/releases) page once testing is done.
+> **[Download 2.0](https://github.com/faernn/beddie-port/releases/latest).** Coming from 1.0, download it once by hand; later updates come from inside the launcher.
 
 - **A new look:** the crocodile logo and a neon design. The F9, F10 and shader preparation screens use the same colours.
-- **Updates from inside the launcher:** when a new version is out, a pink dot appears on the ⋯ menu, and you download and install it from there. Moving from 1.0 to 2.0 is a one-time manual download; after that, updates come by themselves.
+- **Updates from inside the launcher:** when a new version is out, a pink dot appears on the ⋯ menu, and you download and install it from there.
 - **Graphics looks retuned:** after what VODKA players reported on 6, 8, 12 and 16 GB cards. The cards now only say what each look is for.
+- **Smooth frame pacing:** when the game runs below the frame rate limit, a short frame no longer follows a long one, and the limit is held by a finer timer (VODKA 0.9.0). Toggle it in F10.
 - **For processor load:** on Intel processors, one of the game's console instructions (`insertq`) now runs directly instead of being caught as a fault every time. Draw lists are translated by the game's own threads. On processors with P and E cores, the E cores are used too.
-- **On 8 GB cards:** the VRAM budget is held to 6400 MB by default.
-- **F9 meters:** white when all is well, yellow when high, pink when full.
+- **For memory:** on 8 GB cards the VRAM budget is held to 6400 MB by default. DLSS-G's memory is given back when frame generation is turned off. When RAM is short, the NVIDIA driver cache is not forced into memory at start.
+- **Keep overlays out of the game (optional):** Steam, Discord, NVIDIA, AMD, Epic, EA and Overwolf overlays are not loaded into the game; the programs keep running.
+- **Windows Defender:** one click in the System tab leaves the game folder out of scans; "Undo" puts it back.
+- **Mouse:** aiming no longer stays choppy after an overlay briefly takes the mouse.
+- **F9 meters:** white when all is well, yellow when high, pink when full; frame time (ms) in the top right.
 
-These changes are being measured in the test build; results will be in the release notes.
+Each change can be turned off with a single setting: [BEDDIE-CHANGES.md](BEDDIE-CHANGES.md).
 
-### Current version: 1.0
+### Previous version: 1.0
 
 <details>
 <summary><b>What 1.0 has</b> (click to open)</summary>

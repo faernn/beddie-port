@@ -299,20 +299,22 @@ fn parse_hex_rgb(value: &str) -> Option<[u8; 3]> {
 }
 
 impl OverlayPalette {
+    /// Beddie 2.0: the launcher's night purple with neon, so F9, F10 and the shader screen match it.
     const EMBER: Self = Self {
-        bg: [0x05, 0x08, 0x0e],
-        bg_elevated: [0x0b, 0x12, 0x1c],
-        surface: [0x13, 0x1c, 0x28],
-        surface_hover: [0x1d, 0x2a, 0x3a],
-        border: [0x1f, 0x2c, 0x3b],
-        border_strong: [0x3a, 0x52, 0x68],
-        fg: [0xee, 0xf7, 0xfc],
-        fg_muted: [0xa9, 0xbf, 0xce],
-        fg_subtle: [0x71, 0x8a, 0x9b],
-        accent: [0x19, 0xb4, 0xf5],
+        bg: [0x12, 0x0a, 0x18],
+        bg_elevated: [0x1b, 0x11, 0x22],
+        surface: [0x25, 0x18, 0x2e],
+        surface_hover: [0x30, 0x20, 0x3b],
+        border: [0x2e, 0x20, 0x38],
+        border_strong: [0x4a, 0x35, 0x57],
+        fg: [0xf5, 0xf3, 0xf8],
+        fg_muted: [0xc6, 0xb4, 0xd0],
+        fg_subtle: [0x8f, 0x7c, 0x99],
+        accent: [0xff, 0x2d, 0x95],
         ok: [0x5f, 0xe0, 0xb0],
-        warn: [0xff, 0xb6, 0x5c],
-        danger: [0xff, 0x82, 0x7c],
+        // On F9: white is well, the logo's yellow is high, its pink is full.
+        warn: [0xff, 0xd2, 0x1a],
+        danger: [0xff, 0x2d, 0x95],
     };
 
     const OBSIDIAN: Self = Self {
@@ -441,6 +443,11 @@ impl OverlayPalette {
         p
     }
 
+    /// Beddie's own theme, whose bars are drawn in the logo's neon.
+    fn is_beddie(&self) -> bool {
+        self.accent == Self::EMBER.accent
+    }
+
     fn selected_band(&self) -> [u8; 3] {
         blend(self.surface, self.accent, 0.20)
     }
@@ -532,6 +539,9 @@ fn scale(panel: &Panel, width: u32, height: u32) -> u32 {
     s
 }
 
+/// The F10 menu's size against one for each 1080 rows of the output.
+const MENU_SIZE: f32 = 0.9;
+
 /// The look of the panel in the middle: a grid's at [`scale`], a sheet's at
 /// one for each 1080 rows, at least one where that fits. `None` where not
 /// even half the size does.
@@ -542,7 +552,8 @@ fn middle_look(panel: &Panel, width: u32, height: u32) -> Option<Look> {
     }
     let (w, h) = size(panel, &Look::menu(1));
     let most = (width as f32 * 0.97 / w as f32).min(height as f32 * 0.97 / h as f32);
-    let scale = (height as f32 / 1080.0).max(1.0).min(most);
+    // Beddie 2.0: F10 at 90%, so it and F9 in its corner do not meet.
+    let scale = ((height as f32 / 1080.0).max(1.0) * MENU_SIZE).min(most);
     (scale >= 0.5).then(|| Look { scale, ..Look::menu(1) })
 }
 

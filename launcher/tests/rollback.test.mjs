@@ -7,7 +7,7 @@ import { launcherScript, statements } from './launcher-source.mjs'
 
 // Run the actual event handlers without booting Tauri, making network calls,
 // opening native dialogs, or starting a process. Replace only their host APIs.
-const names = ['drawUpdateUi', 'showCheckResult', 'releaseSummary', 'showUpdate', 'dismissUpdate', 'guardRepeat', 'updateBusy', 'showPreviousVersions', 'installUpdate', 'isBusyProcess', 'checkForUpdates', 'updateLocksClose',
+const names = ['drawUpdateUi', 'showCheckResult', 'plainNotes', 'releaseSummary', 'showUpdate', 'dismissUpdate', 'guardRepeat', 'updateBusy', 'showPreviousVersions', 'installUpdate', 'isBusyProcess', 'checkForUpdates', 'updateLocksClose',
   'setUpdateEditingLocked', 'pickPath', 'changePath', 'savePath', 'flushPendingWrites', 'saveConfig', 'reportSaveFailure']
 const handlers = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
 assert.equal(handlers.length, names.length)
@@ -284,8 +284,8 @@ test('forward review guards double clicks, held keys, concurrent work and repeat
 test('manual checking keeps the trigger focusable, ignores duplicates and shows both versions', async () => {
   const s = fixture(true)
   const button = () => ({ classList: { toggle() {} }, setAttribute(key, value) { this[key] = value } })
-  const rail = button(), check = button()
-  const elements = { 'menu-check': check, 'rail-update-btn': rail, 'update-result': button(), 'update-menu': { matches: () => true } }
+  const more = button(), check = button()
+  const elements = { 'menu-check': check, 'more-btn': more, 'update-result': button(), 'more-menu': { matches: () => true } }
   s.boot = { appVersion: '0.7.1' }
   s.icons.download = '<svg/>'
   s.el = id => elements[id]
@@ -301,8 +301,7 @@ test('manual checking keeps the trigger focusable, ignores duplicates and shows 
     await pending
     assert.equal(check['aria-disabled'], 'false')
     assert.ok(!check.disabled)
-    assert.match(rail['aria-label'], /0\.7\.1.*0\.7\.2/)
-    assert.match(rail.innerHTML, /compact-update.*<svg\/>.*0\.7\.2/)
+    assert.match(more['aria-label'], /0\.7\.2/)
   }
 })
 

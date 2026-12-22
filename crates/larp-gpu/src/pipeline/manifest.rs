@@ -128,6 +128,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_CARD_HEAP_AHEAD",
     "LARP_CARD_RESERVE",
     "LARP_MATCH_REFRESH",
+    "LARP_BLOCK_OVERLAYS",
     "LARP_SPARSE_HURRY",
     "LARP_GAME_VRS",
     "LARP_OVERLAY_LANG",
@@ -190,6 +191,13 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_XESS_FG",
     // Frame pacing and memory reporting do not change pipeline descriptions.
     "LARP_FRAME_RATE",
+    // VODKA 0.9.0 frame pacing (Beddie 2.0).
+    "LARP_FRAME_PACING",
+    "LARP_FRAME_WAITABLE_TIMER",
+    "LARP_FRAME_CATCH_UP",
+    "LARP_FLIP_REBASE",
+    "LARP_FRAME_FLIP_CAP_ONLY",
+    "LARP_DRIVER_CACHE_WARM",
     "LARP_MEM_LOG",
     // Input and prompts. Keep these exact so an unrelated new switch
     // still participates in the identity by default.

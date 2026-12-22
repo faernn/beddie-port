@@ -579,7 +579,7 @@ mod tests {
             .start_file("larp.exe", zip::write::SimpleFileOptions::default())
             .unwrap();
         writer.write_all(b"legacy").unwrap();
-        assert!(unpack(writer.finish().unwrap(), Some("v0.5.0")).is_err());
+        assert!(unpack(writer.finish().unwrap(), Some("v1.0.2")).is_err());
     }
 
     #[cfg(windows)]

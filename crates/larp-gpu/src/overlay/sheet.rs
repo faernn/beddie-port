@@ -42,6 +42,21 @@ pub enum Ink {
     Good,
     Warn,
     Bad,
+    /// The logo's neon, purple through pink and orange to yellow along the
+    /// longer side of a fill; the accent in another theme, and in text.
+    Neon,
+}
+
+/// The stops of [`Ink::Neon`], as the launcher's `--neon`.
+const NEON: [(f32, [u8; 3]); 4] =
+    [(0.0, [0xb1, 0x3c, 0xff]), (0.36, [0xff, 0x2d, 0x95]), (0.72, [0xff, 0x8a, 0x3d]), (1.0, [0xff, 0xd2, 0x1a])];
+
+/// The neon's colour `along` (0 to 1) its fill.
+fn neon(along: f32) -> [u8; 3] {
+    let along = along.clamp(0.0, 1.0);
+    let i = NEON.iter().rposition(|&(at, _)| at <= along).unwrap_or(0).min(NEON.len() - 2);
+    let ((a, from), (b, to)) = (NEON[i], NEON[i + 1]);
+    super::blend(from, to, (along - a) / (b - a))
 }
 
 impl Ink {
@@ -61,6 +76,7 @@ impl Ink {
             Ink::Good => p.ok,
             Ink::Warn => p.warn,
             Ink::Bad => p.danger,
+            Ink::Neon => p.accent,
         }
     }
 }
@@ -223,9 +239,19 @@ pub(super) fn draw(sheet: &Sheet, scale: f32) -> Picture {
                 // What has a size at all is at least a pixel of it.
                 let x1 = px(x + w).max(x0 + u32::from(*w > 0.0)).min(width);
                 let y1 = px(y + h).max(y0 + u32::from(*h > 0.0)).min(height);
+                let neon_fill = *ink == Ink::Neon && palette().is_beddie();
+                // The gradient runs along the fill's longer side, all of it in
+                // every fill: a bar half full shows all the colours, closer.
+                let (long, start) = if w >= h { (px(*w).max(1), x0) } else { (px(*h).max(1), y0) };
                 for y in y0..y1 {
                     for x in x0..x1 {
-                        lay(x, y, ink.rgb(), 1.0);
+                        let colour = if neon_fill {
+                            let at = if w >= h { x } else { y };
+                            neon((at - start) as f32 / long.saturating_sub(1).max(1) as f32)
+                        } else {
+                            ink.rgb()
+                        };
+                        lay(x, y, colour, 1.0);
                     }
                 }
             }
@@ -283,6 +309,15 @@ pub(super) fn draw(sheet: &Sheet, scale: f32) -> Picture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_neon_runs_from_purple_to_yellow_through_pink() {
+        assert_eq!(neon(0.0), [0xb1, 0x3c, 0xff]);
+        assert_eq!(neon(0.36), [0xff, 0x2d, 0x95]);
+        assert_eq!(neon(1.0), [0xff, 0xd2, 0x1a]);
+        assert_eq!(neon(-1.0), neon(0.0));
+        assert_eq!(neon(2.0), neon(1.0));
+    }
 
     #[test]
     fn the_fonts_have_every_letter_of_the_panels() {

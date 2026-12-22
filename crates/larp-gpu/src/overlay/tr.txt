@@ -446,3 +446,7 @@ Passes by itself. Preparing the game in the launcher avoids it	Kendiliğinden ge
 {0}: hide	{0}: gizle
 (unbound)	(atanmamış)
 none	yok
+Smooth frame pacing	Düzenli kare aralığı
+Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.	Oyun FPS sınırının altında kaldığında kareleri eşit aralıklarla gösterir. Girişe biraz gecikme ekleyebilir.
+Keep overlays out of the game	Overlay'leri oyuna sokma
+Steam, Discord, NVIDIA App, AMD Software, Epic, EA and Overwolf overlays are not loaded into the game: they sit on every frame's path. The programs keep running (voice chat too); their in-game overlay, screenshots and recording are off.	Steam, Discord, NVIDIA App, AMD Software, Epic, EA ve Overwolf overlay'leri oyuna yüklenmez. Programlar ve sesli sohbet çalışmaya devam eder; yalnızca oyun içi overlay, ekran görüntüsü ve kayıt kapanır.

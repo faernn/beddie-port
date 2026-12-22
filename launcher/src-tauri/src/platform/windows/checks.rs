@@ -518,6 +518,7 @@ pub(crate) fn run_checks(config: &Config, root: &Path, console: &str, texture: &
     checks.push(check_shader_replace(config, root));
     checks.push(check_controllers(&procs));
     checks.extend(check_overlays(&procs));
+    checks.push(super::defender::check(root));
     checks.push(check_memory(&facts, &config.paths.cache_dir));
     checks
 }
@@ -528,6 +529,9 @@ pub(crate) enum SetupFix<'a> {
     NvProfile(&'a Path),
     GpuPref(&'a Path),
     Shaders,
+    /// Beddie 2.0: the game kept out of Defender's scans, and back.
+    Defender,
+    DefenderUndo,
 }
 
 // An explicit fix can arrive independently of the last automatic check.
@@ -538,6 +542,8 @@ pub(crate) fn setup_fix<'a>(id: &str, exe: &'a Path) -> Result<SetupFix<'a>> {
         "nvprofile" => Ok(SetupFix::NvProfile(setup_runner(exe)?)),
         "gpupref" => Ok(SetupFix::GpuPref(setup_runner(exe)?)),
         "shaders" => Ok(SetupFix::Shaders),
+        "defender" => Ok(SetupFix::Defender),
+        "defender-undo" => Ok(SetupFix::DefenderUndo),
         other => bail!("Nothing to apply for {other}"),
     }
 }
@@ -584,6 +590,8 @@ pub(crate) fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
             Ok("vodka.exe now runs on the High performance GPU.".into())
         }
         SetupFix::Shaders => crate::pcsetup::shaders::clean_shaders(config, root),
+        SetupFix::Defender => super::defender::exclude(config, root),
+        SetupFix::DefenderUndo => super::defender::undo(root),
     }
 }
 

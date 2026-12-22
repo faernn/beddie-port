@@ -4,6 +4,7 @@ pub(crate) mod shortcut;
 mod desktop;
 pub(crate) use desktop::{open, startup_error};
 pub(crate) mod checks;
+mod defender;
 mod launch;
 mod pagefile;
 mod paths;

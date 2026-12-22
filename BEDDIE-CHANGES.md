@@ -2,6 +2,68 @@
 
 Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 
+## 2.0: Beddie 1.0 ve VODKA 0.7.6 üstüne
+
+Taban Beddie 1.0.0 (`17954c3`), motor VODKA 0.7.6. 1.1'in VODKA 0.7.7 dalı (`beddie-077`) taban alınmadı. Değişiklik tarihi: 22 Aralık 2026. **Hiçbiri oyunda ölçülmedi.**
+
+| Ne | Varsayılan | Anahtar | Nereden |
+|---|---|---|---|
+| Çizim listelerini oyunun kendi iş parçacıkları çevirir, ertelenmez (`list/thin.rs` `asked_on`) | kapalı erteleme | `LARP_DEFER_LISTS=1` ya da `auto` eskisi gibi | Tequila 0.5.1 bulgusu: `thin_wait` takılmaları bitti, dakikada 29,8'den 11,9 takılma, ortalama FPS aynı. Bizim loglarda en büyük bekleme `thin_wait`. |
+| 8 GB kart, başlatıcı bütçe vermediyse 6400 MB'a tutulur (`cardmem.rs` `budget_for`) | açık | `LARP_EIGHT_GB_BUDGET=0` kapatır; `--card-budget` her zaman önce gelir | AMER v5.2.8 8 GB VRAM Optimizer fikri, kod yeniden yazıldı |
+| Bütçe aşıldıktan sonra kullanım 128 MB altına inince kartın blokları yeniden "High" önceliğe alınır, en çok 5 saniyede bir, ayrı iş parçacığında (`cardmem.rs` `repromote`, `heaps.rs` `card_heaps`) | kapalı | `LARP_CARD_REPROMOTE=1` | AMER v5.2.8 fikri, kod yeniden yazıldı |
+| Oyunun kendi kilidi ve iş kuyruğu beklerken duraklar (`apps/larp/src/spinfix.rs`) | kapalı | `LARP_TTAS_SPINFIX=1` | larp-more-better af6892c, GPL-3.0; kare yığını ayırıcısı alınmadı |
+| Kimsenin beklemediği çeviri iş parçacıkları yavaş çekirdekleri tercih eder (`list/thin/slow.rs`) | kapalı | `LARP_XLATE_PLACE=slow-first` | bandaid a0dd1ec, GPL-3.0. Yalnızca liste ertelemesi açıkken bir şey yapar. |
+| Intel işlemcide oyunun `insertq` komutu (SSE4a, Intel'de yok) bir yerde ilk hata verdiğinde o yer kalıcı olarak SSE2 koduna atlar; her çalışmada hata yakalanıp yazılımla yapılmaz (`larp-loader/src/console_insn/insertq_native.rs`) | açık | `LARP_PATCH_INSERTQ=0` kapatır | Fikir larp-more-better ve Tequila'dan; kodları LarpCity kaynaklı göründüğü için alınmadı, Beddie için baştan yazıldı. Wine'da gerçek kodla sınandı (8 ve 16 baytlık iki yazma yolu) |
+| Heap pass yardımcı iş parçacıkları normalin üstü öncelikte (`heappass.rs` `above_normal`) | açık | `LARP_HEAP_PASS_HELPER_PRIORITY=normal` | Tequila 0.5.1 29c6767, GPL-3.0. EcoQoS kapatma 0.7.6'da zaten vardı |
+| Hibrit işlemcide (P+E) gölge işçileri E çekirdeklerini de sayar; asıl işçiler P çekirdeklerinde kalır, ek olanlar serbest (`shadow.rs` `wide_worker_counts`, `host.rs` `WorkerCpus`) | açık | | VODKA 0.9 6c649490 (#4905), GPL-3.0. Çeviri havuzu kısmı alınmadı: 2.0'da ertelenmiş listeler kapalı |
+
+VODKA 0.9.0'dan alınanlar (22 Aralık 2026, oyunda ölçülmedi):
+
+| Ne | Varsayılan | Anahtar | Nereden |
+|---|---|---|---|
+| **Düzenli kare aralığı (Smooth frame pacing)**: oyun FPS sınırının altında kalınca bir kısa bir uzun kare gelmesin diye flip beklemesini uyarlamalı tutar; 250 ms'den uzun boşluktan sonra ve kare oluşturma açıkken çekilir (`frame.rs`, `frame/framepace.rs`). F10 → Görüntü ve Ayarlar → Ekran'da anlık açılıp kapanır | açık | `LARP_FRAME_PACING=0` | VODKA 0.9.0, @MiB119 #2566 ve 58237bee, GPL-3.0. Beddie 1.0'ın kendi `LARP_EVEN_PACING`/`LARP_SMOOTH_PACING` karesi bunun yerine çıkarıldı (ikisi aynı işi yapıyor, birlikte çalışmamalı) |
+| FPS sınırında iş parçacığı başına yüksek çözünürlüklü Windows zamanlayıcısı; son bekleme 1,5 ms yerine 0,6 ms dönerek | açık | `LARP_FRAME_WAITABLE_TIMER=0` | VODKA 0.9.0 `frame.rs`. 0.7.6'da olmayan kısımlar çıkarıldı: oluşturulan kare sayımı, Reflex'in pacing sınırı, residency tikleri |
+| DLSS-G'den çıkınca ya da FSR'ye geçince Streamline kaynaklarını bırakır; kısa duraklamalarda tutar (`dlssfg.rs` `streamline_off`, `streamline.rs` `dlssg`) | açık | | VODKA fabbe24d (#4814) |
+| Bir overlay fareyi bırakınca ham fare girişi geri alınır; kesik kesik nişan bitti (`mouselook.rs` `ReclaimState`) | açık | | VODKA ff08ad60 (#4069, @Gaetarra) |
+| Boş RAM, NVIDIA sürücü önbelleği + 512 MB'tan azsa açılışta önbelleği zorla belleğe almaz, derlemeler işçilerde kalır (`drivercache.rs` `WarmMode`) | auto | `LARP_DRIVER_CACHE_WARM=0` hiç, `=1` her zaman | VODKA 0.9.0 (#4708, #4984, @fromthemoonx), yalnızca karar kısmı |
+
+Alınmayanlar: Reflex otomatik uyku ayarları (0.7.6'dan sonra yeniden yazılan Reflex koduna bağlı), Ray Reconstruction menü geçişi ve boşta SR bırakma (0.7.8 sonrası RR tutma koduna bağlı; 6 GB'de RR zaten önerilmiyor), doku keskinliği/16x AF ve kıyafet titremesi (shader'ları yeniden hazırlatır, sonraya). Kaynağı yasaklı ya da belirsiz olduğu için: ultrawide ışık (Kelvaroq), köşe yuvarlama (JAXE), gece cam titremesi (larp-ultimate), kare grubu havuzu (Vilocity).
+
+Görünüm ve güncelleme:
+
+- Launcher yeni logo ve neon tasarıma geçti (`launcher/src/beddie.css`, `palette.ts`, `theme.css`): koyu mor zemin, altta hafif gün batımı geçişi, neon yalnız seçilende, simgeli yuvarlak sekmeler, başlık görünümlerin solunda, kartlarda ayar etiketi yok yalnız kısa tanım, alt çubuk tek kutu, Oyna düğmesi neon çerçeveli. Sayfa 1280×760 için çizilir, pencere ilk açılışta bu boyda.
+- F9, F10 ve shader hazırlama ekranları aynı renklerde (`overlay.rs` `EMBER`, `overlay/sheet.rs` `Ink::Neon`); şeritler ve shader çubuğu mordan sarıya neon. Bu ekranlarda logo yok.
+- F10 menüsü %90 boyutta çizilir (`overlay.rs` `MENU_SIZE`), F9 ile çakışmasın diye. F9'un sağ üst köşesinde oyunun kare süresi (ms) yazar.
+- Launcher içinden güncelleme 1.1'den alındı (`47c734cf`): `faernn/beddie-port` sürümlerine bakar, SHA256 denetler, ⋯ menüsünden indirip kurar ya da başka sürüme döner. Yeni sürüm varken ⋯ üstünde ve menüdeki satırda pembe nokta çıkar; Oyna sayfasında afiş yok (`brand.ts` `updateBanner`). 1.0.0'da güncelleyici olmadığı için 1.0 kullananlar 2.0'ı elle indirmeli; 2.0'dan sonrası launcher'dan gelir.
+
+Grafik modları (`launcher/src/pc-looks.ts` `PLAN`), VODKA kullanıcılarının X'teki Aralık 2026 paylaşımlarına göre (H4NK, Goosly, MatrixPov ve diğerleri; kullanıcının derlemesi, Beddie ölçmedi):
+
+| | Akıcı | Dengeli | Net |
+|---|---|---|---|
+| 6 GB | S, Performance, doku −2, kalabalık %40 | S, Balanced, doku −2, %50 | S, Balanced, doku −2, %50, görüş %100 |
+| 8 GB | S, Performance, doku −2, %50 | S, Balanced, doku −1, %65 | S, Quality, doku −1, %65 |
+| 12 GB | S, Balanced, doku −1, %65 | S, Quality, tam doku, %75 | güçlü kartta X, Quality, tam, %100 |
+| 16 GB+ | S, Balanced, tam, %75 | güçlü kartta X, Quality, tam, %100 | X, en güçlü kartlarda DLAA, %100 |
+
+Hepsinde 2× kare oluşturma. Önerilen: 6 GB Akıcı, 8 GB Dengeli, 12 GB güçlü kartta Net, 16 GB+ en güçlü kartlarda Konsol. FPS sınırı oyunun kendi kareleri: zayıf kartlarda ve 6 GB'de 30, diğerlerinde 40, 16 GB+ en güçlü kartlarda 60; Net bir adım aşağıda. Yazıdaki "8 ve 12 GB'de 60" kare oluşturmayla görülen sayı olarak alındı, çünkü RTX 4070 trafikte 42-52 tutuyor (@h4nkick ölçümü). 4K'da ve zayıf kartlarda yükseltici bir adım aşağı.
+
+Arka plan (ZeroHook fikri, kodu kullanılmadı; GS-ZeroHook, GPL-3.0):
+
+- **Overlay'leri oyuna sokma** (Ayarlar → Ekran, `LARP_BLOCK_OVERLAYS=1`, kapalı gelir): `vodka.exe` içinde `ntdll!LdrLoadDll` Steam, Discord, NVIDIA App/GeForce Experience yakalama, AMD Software, Epic, EA ve Overwolf overlay DLL'lerini yüklemez (`larp-loader/src/overlay_block.rs`). Yalnız oyunun süreci etkilenir, programlar çalışmaya devam eder; kapatınca bir sonraki açılışta eski haline döner. Listede olmayan overlay/hook/capture adlı DLL'ler günlüğe bir kez yazılır.
+- **Windows Defender** (Sistem → Bilgisayar önerileri): tek tıkla ve bir yönetici onayıyla oyun klasörü, Beddie'nin veri ve önbellek klasörleri ve `vodka.exe` Defender taramasının dışında bırakılır; "Geri al" yalnız Beddie'nin eklediklerini kaldırır (`launcher/src-tauri/src/platform/windows/defender.rs`, kayıt `defender-exclusions.json`). Gerçek zamanlı koruma açık kalır; sürücü kökü, Windows klasörü ve kullanıcı klasörünün kendisi asla eklenmez. "Hepsini uygula" bunu kendiliğinden yapmaz.
+
+İncelenip alınmayanlar (ayrıntı `dist/artifacts/INTEGRATION-REPORT.md`):
+
+- PengVIn shader ısıtma ve uyarlanabilir VRAM: VODKA 0.7.6 oyunun bütün pipeline'larını kaydedip menüdeyken hazırlıyor (`pipeline/created.rs`). Loglarda 219 takılmanın hiçbiri pipeline beklemesi değil (`pso_wait_ms=0`). PengVIn'in uyarlanabilir VRAM'i Linux AMD sürücüsünün sayfalayıcısına bağlı.
+- Clancy PSO sonrası RAM boşaltma: 0.7.6'da var ve açık (`pipeline.rs` `shed_dxil`, `LARP_SHED_DXIL`), loglarda 0-3 MB boşaltıyor. Clancy'nin eki LarpCity koduna dayanıyor.
+- Clancy oyun içinde yükseltici değiştirme: 0.7.6'da var (`settings.rs` `upscaler`, `upscaler_mode`: `When::Reset`, `dlss.rs`).
+- Clancy küçük kart blokları ve takma ad havuzu: küçük bloklar 1.0'dan önce bu tabanda denendi ve geri alındı; takma ad kuralı Clancy'nin kendi bütçe sistemine bağlı.
+- VODKA 0.8.1 ve 0.9 RC: kare akışı (#2566), hızlı sürüşte doku okuma (#2796), LMB'nin "en dolu bloğa yerleştir" yaklaşımı 0.7.6'da olmayan ya da çok değişmiş koda dayanıyor (`texevents.rs` arada 1.865 satır değişti, `directslab.rs` 0.7.6'da yok).
+- AMER hazır pipeline listesi ve 5.2.8'in küçük motor değişiklikleri: LarpCity alt sistemlerine yazılmış, ölçüm yok.
+- Darner, LarpCity, Victory Bogdy, jaxe kaynaklı hiçbir kod alınmadı.
+
+## 1.0
+
 - Launcher: logo, simge, renkler, görünüm görselleri, Exo 2 yazı tipi (OFL, `launcher/src/fonts/Exo2-OFL.txt`).
 - Bilgisayara göre üç görünüm: `launcher/src/pc-looks.ts` (kurallar, kart sınıfları clancy-larp 1.9.2'den uyarlandı) ve `graphics-presets.ts`. Yeni kurulumda önerilen görünüm kendiliğinden seçilir (`chooseFirstLook`). Ayarlardaki RTX/FSR hazır ayar düğmesi kaldırıldı.
 - Dördüncü görünüm **Konsol** (`console-look.ts`, `pc-looks.ts` `planConsole`): PS5 Pro'ya yakın 46 ayar, @h4nkick'in VODKA 0.7.6 için yayımladığı listeden (çoğu larp-more-better'ın PS5 Pro hazır ayarıyla aynı). Herkeste görünür. 16 GB'tan az VRAM'de kartın üstünde "Bu PC için önerilmez" yazar (`consoleTooHeavy`). RTX olmayan kartta DLSS yerine FSR kullanır. Oyunun okumadığı üç ayar alınmadı. Başka görünüme geçince bu 46 ayar eski değerine döner, oyuncunun sonradan değiştirdikleri kalır.

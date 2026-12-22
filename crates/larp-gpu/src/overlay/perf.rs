@@ -674,15 +674,15 @@ mod sampler {
         if bytes >= 1 << 30 { format!("{:.1} GB", gb(bytes)) } else { format!("{} MB", bytes >> 20) }
     }
 
-    /// A pool's colour. Beddie: the logo's evening sky, from the electric
-    /// blue through violet and pink to the sun, so neighbours in the stacked
-    /// bar differ in lightness too and none is the colour of a warning.
+    /// A pool's colour. Beddie 2.0: the logo's neon, purple through pink to
+    /// the sunset orange, so neighbours in the stacked bar differ in lightness
+    /// too and none is the yellow of a warning.
     fn colour(pool: Pool) -> [u8; 3] {
         match pool {
-            Pool::Geometry => [0x19, 0xb4, 0xf5],   // Electric blue
-            Pool::Copies => [0x8e, 0x7c, 0xff],     // Violet
-            Pool::Streamed => [0x7d, 0xe3, 0xff],   // Ice
-            Pool::Textures => [0xe0, 0x6b, 0xd8],   // Magenta
+            Pool::Geometry => [0xb1, 0x3c, 0xff],   // Neon purple
+            Pool::Copies => [0xd6, 0xb8, 0xff],     // Pale lilac
+            Pool::Streamed => [0xff, 0x9a, 0x52],   // Sunset orange
+            Pool::Textures => [0xff, 0x2d, 0x95],   // Neon pink
             Pool::AliasPool => [0x5c, 0x92, 0xf2],  // Cornflower
             Pool::RayTracing => [0xff, 0x9f, 0xcf], // Pink
             Pool::FedHeap => [0x2f, 0xd0, 0xc8],    // Lagoon
@@ -783,6 +783,10 @@ mod sampler {
         };
         let rate = f.frame_ms.map_or("-".into(), |ms| format!("{:.0}", 1000.0 / ms.max(0.001)));
         let end = s.text(LEFT - 3.0, 50.0, 68.0, Face::Title, Ink::Text, &rate);
+        // Beddie 2.0: the game's own frame time, small in the top right corner.
+        if let Some(ms) = f.frame_ms {
+            s.right(RIGHT, 24.0, 18.0, Face::Medium, Ink::Muted, &format!("{} ms", number(f64::from(ms), 1)));
+        }
         let mut room = RIGHT;
         if let Some((shown, by)) = &f.shown {
             let at = s.right(RIGHT, 62.0, 19.0, Face::Medium, Ink::Muted, by);
@@ -796,7 +800,8 @@ mod sampler {
         // usual one, so an even run is a flat line low in its place.
         let longest = f.times.iter().copied().fold(0.0f32, f32::max).max(2.0 * f.median).max(1.0);
         let points = f.times.iter().map(|ms| ms / longest).collect();
-        s.items.push(Item::Curve { at: [LEFT, 88.0, RIGHT - LEFT, 56.0], points, line: Ink::Accent, under: Ink::Chosen });
+        // White while all is well, as the meters: pink and yellow say something.
+        s.items.push(Item::Curve { at: [LEFT, 88.0, RIGHT - LEFT, 56.0], points, line: Ink::Text, under: Ink::Surface });
         s.fill([LEFT, 144.0, RIGHT - LEFT, 1.0], Ink::Line);
         let mut y = 168.0;
         s.text(LEFT, y, BODY, Face::Medium, Ink::Muted, t("Lowest 1%"));
@@ -814,11 +819,11 @@ mod sampler {
         };
         if let Some(busy) = f.busy {
             // A busy card is what one wants: no colour of its own.
-            meter(&mut s, t("Graphics card"), percent(busy), f64::from(busy) / 100.0, Ink::Text, Ink::Accent);
+            meter(&mut s, t("Graphics card"), percent(busy), f64::from(busy) / 100.0, Ink::Text, Ink::Text);
         }
         if let Some(cpu) = f.cpu {
             let warn = cpu >= 90.0;
-            let (ink, bar) = if warn { (Ink::Warn, Ink::Warn) } else { (Ink::Text, Ink::Accent) };
+            let (ink, bar) = if warn { (Ink::Warn, Ink::Warn) } else { (Ink::Text, Ink::Text) };
             meter(&mut s, t("Processor"), percent(cpu), f64::from(cpu) / 100.0, ink, bar);
         }
         if let Some((used, target, budget)) = f.vram {
@@ -828,14 +833,14 @@ mod sampler {
             } else if target.is_some_and(|target| used > target) {
                 (Ink::Warn, Ink::Warn)
             } else {
-                (Ink::Text, Ink::Accent)
+                (Ink::Text, Ink::Text)
             };
             meter(&mut s, "VRAM", value, used as f64 / budget.max(1) as f64, ink, bar);
         }
         if let Some((used, all)) = f.ram {
             let share = used as f64 / all as f64;
             let value = format!("{} / {:.0} GB", number(gb(used), 1), gb(all).ceil());
-            let (ink, bar) = if share >= 0.93 { (Ink::Warn, Ink::Warn) } else { (Ink::Text, Ink::Accent) };
+            let (ink, bar) = if share >= 0.93 { (Ink::Warn, Ink::Warn) } else { (Ink::Text, Ink::Text) };
             meter(&mut s, "RAM", value, share, ink, bar);
         }
         if let Some([w, h, out_w, out_h]) = f.render {
@@ -862,7 +867,7 @@ mod sampler {
             _ => {}
         }
         s.height = y + 24.0;
-        s.items.insert(0, Item::Fill { at: [0.0, 0.0, 5.0, s.height], ink: Ink::Accent });
+        s.items.insert(0, Item::Fill { at: [0.0, 0.0, 5.0, s.height], ink: Ink::Neon });
         s
     }
 
@@ -1164,7 +1169,7 @@ mod sampler {
                 compiling: 0,
             };
             let small = card(&figures(Some((62.0, "(DLSS 2×)")), false));
-            assert_eq!(small.words(), ["31", "(DLSS 2×)", "62", "FPS", "Lowest 1%", "7 FPS"]);
+            assert_eq!(small.words(), ["31", "32.0 ms", "(DLSS 2×)", "62", "FPS", "Lowest 1%", "7 FPS"]);
             let all = card(&figures(None, true));
             let words = all.words();
             for said in ["98%", "95%", "6.0 / 5.0 GB", "11.0 / 16 GB"] {

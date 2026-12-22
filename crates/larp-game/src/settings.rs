@@ -95,6 +95,12 @@ pub enum Target {
     RainFix,
     /// Beddie: the screen's refresh fitted to the pictures shown (`larp_gpu::refresh`).
     MatchRefresh,
+    /// Beddie 2.0: overlay DLLs kept out of the game (`larp_loader::overlay_block`),
+    /// read from its environment variable at the start.
+    BlockOverlays,
+    /// Adaptive pacing of the title's blocking flips
+    /// (`larp_gpu::frame::set_frame_pacing`): 0 off, 1 on (default). VODKA 0.9.0.
+    FramePacing,
     /// When the performance advisor shows alerts or its limiter bar
     /// (`larp_gpu::overlay::advisor::Mode`): 0 off, 1 auto (problems only,
     /// default), 2 always.
@@ -118,6 +124,7 @@ impl Target {
             Target::Reflex => Some("on"),
             Target::FrameWarp => Some("off"),
             Target::FrameWarpReach => Some("1.9"),
+            Target::FramePacing => Some("on"),
             Target::FrameGeneration => Some("off"),
             Target::FrameGenerator => Some("DLSS where the card has it, else FSR"),
             Target::TextureDetail => Some("full"),
@@ -126,7 +133,7 @@ impl Target {
             Target::ScreenEffect(ScreenEffect::RayDetail) => Some("full"),
             Target::ScreenEffect(_) => Some("on"),
             Target::DisplayMode => Some("borderless"),
-            Target::Hdr | Target::MatchRefresh => Some("off"),
+            Target::Hdr | Target::MatchRefresh | Target::BlockOverlays => Some("off"),
             Target::HdrPaperWhite => Some("150"),
             Target::RainFix => Some("launcher"),
             Target::PerfAlerts => Some("off"),
@@ -163,6 +170,8 @@ impl Target {
             | Target::PanelScale
             | Target::RainFix
             | Target::MatchRefresh
+            | Target::BlockOverlays
+            | Target::FramePacing
             | Target::PerfAlerts => false,
         }
     }
@@ -696,6 +705,16 @@ pub const SETTINGS: &[Setting] = &[
         env: Some("LARP_FRAME_WARP_MAX_DEG"),
     },
     Setting {
+        key: "frame_pacing",
+        page: Page::Picture,
+        label: "Smooth frame pacing",
+        about: "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.",
+        target: Target::FramePacing,
+        choices: SWITCH,
+        when: When::Now,
+        env: Some("LARP_FRAME_PACING"),
+    },
+    Setting {
         key: "match_refresh",
         page: Page::Picture,
         label: "Match screen refresh",
@@ -704,6 +723,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: SWITCH,
         when: When::Start("the screen is set before the first picture"),
         env: Some("LARP_MATCH_REFRESH"),
+    },
+    Setting {
+        key: "block_overlays",
+        page: Page::Picture,
+        label: "Keep overlays out of the game",
+        about: "Steam, Discord, NVIDIA App, AMD Software, Epic, EA and Overwolf overlays are not loaded into the game: they sit on every frame's path. The programs keep running (voice chat too); their in-game overlay, screenshots and recording are off.",
+        target: Target::BlockOverlays,
+        choices: SWITCH,
+        when: When::Start("overlays load as the game starts"),
+        env: Some("LARP_BLOCK_OVERLAYS"),
     },
     Setting {
         key: "texture_detail",

@@ -17,6 +17,7 @@ mod pieces;
 mod rain;
 mod run;
 mod shader;
+mod spinfix;
 mod subrender;
 mod translate;
 mod weather;
@@ -252,6 +253,9 @@ fn main() -> Result<()> {
     #[cfg(windows)]
     tune_allocator();
     larp_core::logging::init();
+    // Beddie 2.0: before any thread of ours, so the loader is changed alone.
+    #[cfg(windows)]
+    larp_loader::overlay_block::install();
     struct LogFlushGuard;
     impl Drop for LogFlushGuard {
         fn drop(&mut self) {

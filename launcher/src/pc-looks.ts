@@ -1,4 +1,5 @@
 // Works out three looks for one PC. Pure: everything it knows comes in through `Pc`.
+// Beddie 2.0 plans them after VODKA players' reports (`PLAN`).
 //
 // The card tiers and the upscaler steps by tier and output are adapted from
 // `gpu_tier` and `recommendation` of ka1qux/clancy-larp 1.9.2 (GPL-3.0).
@@ -64,58 +65,104 @@ export function gpuTier(gpu: string): 0 | 1 | 2 | 3 {
 
 const modes = ['ultra performance', 'performance', 'balanced', 'quality', 'native']
 
-/** The middle look's upscaler step. A third of the size only pays at 4K. */
-function middleStep(tier: number, lines: number): number {
-  if (lines <= 1200) return [1, 2, 3, 3][tier]
-  if (lines <= 1600) return [1, 1, 2, 3][tier]
-  return [0, 0, 1, 2][tier]
+/**
+ * The card's memory in the four groups players compare (6, 8, 12 and 16 GB
+ * and up). Unknown memory is planned as 8 GB, the safe guess.
+ */
+type Size = 'six' | 'eight' | 'twelve' | 'sixteen'
+function sizeOf(vramGb: number | null): Size {
+  const vram = vramGb ?? 8
+  return vram < 7 ? 'six' : vram < 11 ? 'eight' : vram < 15 ? 'twelve' : 'sixteen'
 }
 
+/**
+ * Beddie 2.0: the looks after what VODKA players reported on X in December
+ * 2026 (H4NK, Goosly, MatrixPov and others, gathered by the user; not measured
+ * by Beddie). In short: Series S on 6 and 8 GB, Series X tried from 12 GB on a
+ * strong card and used from 16 GB; DLSS Performance on 6 GB, Balanced or
+ * Quality on 8 GB, Quality from 12 GB; textures two levels down on 6 GB, one
+ * on 8 GB, full from 12 GB; crowds and traffic 40-50% on 6 GB, 50-70% on 8 GB,
+ * 70-100% on 12 GB, 100% from 16 GB; 2x frame generation everywhere.
+ * Each row is [smooth, balanced, sharp].
+ */
+const PLAN: Record<Size, {
+  mode: [number, number, number]
+  texture: [LookPlan['texture'], LookPlan['texture'], LookPlan['texture']]
+  population: [number, number, number]
+  draw: [number, number, number]
+}> = {
+  // "Textures two levels down or it does not start" on 6 GB, in every look.
+  six: { mode: [1, 2, 2], texture: ['2 levels down', '2 levels down', '2 levels down'], population: [40, 50, 50], draw: [70, 80, 100] },
+  // Most 8 GB players call Balanced the steadiest; Sharp on 8 GB is where
+  // "it stutters after 30 minutes" is heard, so its textures stay a level down.
+  eight: { mode: [1, 2, 3], texture: ['2 levels down', '1 level down', '1 level down'], population: [50, 65, 65], draw: [80, 80, 100] },
+  twelve: { mode: [2, 3, 3], texture: ['1 level down', 'full', 'full'], population: [65, 75, 100], draw: [80, 100, 100] },
+  sixteen: { mode: [2, 3, 3], texture: ['full', 'full', 'full'], population: [75, 100, 100], draw: [100, 100, 125] },
+}
+
+/**
+ * The look advised for this PC: Smooth on 6 GB, Balanced on 8 GB, Sharp from
+ * 12 GB on a card strong enough, the console look from 16 GB on the strongest.
+ * A weak card stays on Smooth whatever its memory.
+ */
 export function recommendedLook(pc: Pc): LookId {
-  return (pc.vramGb !== null && pc.vramGb < 7) || gpuTier(pc.gpu) === 0 ? 'smooth' : 'balanced'
+  const tier = gpuTier(pc.gpu)
+  if (tier === 0) return 'smooth'
+  switch (sizeOf(pc.vramGb)) {
+    case 'six': return 'smooth'
+    case 'eight': return 'balanced'
+    case 'twelve': return tier >= 2 ? 'sharp' : 'balanced'
+    case 'sixteen': return tier === 3 ? 'console' : tier === 2 ? 'sharp' : 'balanced'
+  }
 }
 
 const providerFor = (pc: Pc): 'dlss' | 'fsr' => pc.nvidia && !/GTX/i.test(pc.gpu) ? 'dlss' : 'fsr'
 
 export function planLooks(pc: Pc): LookPlan[] {
   const tier = gpuTier(pc.gpu)
-  const vram = pc.vramGb ?? 8
-  const six = vram < 7
-  const eight = !six && vram < 9
-  // Every look shows a generated frame for each real one. Those keep textures
-  // of their own in video memory, so smaller cards give up detail for them.
-  const roomy = vram >= 9
-  const large = vram >= 11
+  const size = sizeOf(pc.vramGb)
+  const row = PLAN[size]
   const provider = providerFor(pc)
+  // Every look shows a generated frame for each real one. Those keep textures
+  // of their own in video memory, so the cards under 9 GB keep ray
+  // reconstruction off.
+  const roomy = (pc.vramGb ?? 8) >= 9
+  const rayReconstruction = roomy ? 'default' : 'off'
+  // A larger picture costs a step of the upscaler: one at 4K, and one at
+  // 1440p on a card of the lowest two tiers. A weak card gives up one more
+  // but in Sharp, which stays the step above.
+  const shift = (i: number): number => (pc.lines > 1600 ? 1 : pc.lines > 1200 && tier <= 1 ? 1 : 0) + (tier === 0 && i < 2 ? 1 : 0)
   const floor = pc.lines > 1600 ? 0 : 1
-  const middle = Math.min(middleStep(tier, pc.lines), large ? 3 : 2)
-  const step = (n: number): string => modes[Math.max(floor, Math.min(n, large && tier === 3 && pc.lines <= 1200 ? 4 : 3))]
   // People and cars cost processor time, and their models video memory.
   const crowd = !pc.cores || pc.cores > 8 ? 100 : pc.cores > 4 ? 75 : 50
-  const population = (most: number): string => Math.min(crowd, most) + '%'
-  const rayReconstruction = roomy ? 'default' : 'off'
-  // An RTX 4070 with a fast processor holds 42-52 (Series S) or 39-49 (Series X)
-  // in traffic at 1440p and DLSS Quality, and 30-40 in the heaviest fights
-  // (VODKA 0.7.5, measured by @h4nkick). A cap above what is held is uneven.
-  const fast = roomy && tier === 3
-  const shared = { provider, rayReconstruction, frameGeneration: '2x' } as const
-  return [
-    {
-      ...shared, id: 'smooth', console: 'series-s', mode: step(middle - 1), fps: fast ? '40' : '30',
-      texture: six ? '2 levels down' : large ? 'full' : '1 level down',
-      draw: six ? '70%' : '80%', population: population(50), rays: six || tier <= 1 ? 'light' : 'default', blur: 'off',
-    },
-    {
-      ...shared, id: 'balanced', console: large && tier >= 2 ? 'series-x' : 'series-s', mode: step(middle), fps: fast && vram >= 15 ? '40' : '30',
-      texture: six ? '2 levels down' : eight ? '1 level down' : 'full',
-      draw: six || tier <= 1 ? '80%' : '100%', population: population(six ? 65 : eight ? 75 : 100), rays: 'default', blur: 'default',
-    },
-    {
-      ...shared, id: 'sharp', console: large ? 'series-x' : 'series-s', mode: step(middle + 1), fps: '30',
-      texture: six || eight ? '1 level down' : 'full',
-      draw: large && tier >= 2 ? '125%' : '100%', population: population(six ? 75 : 100), rays: 'default', blur: 'default',
-    },
-  ]
+  const listed = [40, 50, 65, 75, 85, 100]
+  const population = (want: number): string => Math.max(...listed.filter(n => n <= Math.min(want, crowd))) + '%'
+  // Series X from 12 GB on a strong card, Series S everywhere else.
+  const seriesX = (i: number): boolean => i > 0 && tier >= 2 && (size === 'sixteen' || (size === 'twelve' && i === 2))
+  // The cap the game's own frames are held to, under what a card of its kind
+  // was seen to keep in traffic (an RTX 4070 kept 42-52 on Series S and 39-49
+  // on Series X at 1440p, VODKA 0.7.5, @h4nkick): reports of 60 on 8 and 12 GB
+  // were taken as the frame rate shown with frame generation.
+  // Sharp is held one step lower than the other two.
+  const fps = (i: number): LookPlan['fps'] => {
+    if (size === 'six' || tier <= 1) return '30'
+    if (size === 'sixteen' && tier === 3) return i < 2 ? '60' : '40'
+    return i < 2 ? '40' : '30'
+  }
+  // A card of the lowest two tiers keeps the shorter draw distance but in Sharp.
+  const draw = (i: number): string => (tier <= 1 && i < 2 ? Math.min(row.draw[i], 80) : tier < 3 ? Math.min(row.draw[i], 100) : row.draw[i]) + '%'
+  return (['smooth', 'balanced', 'sharp'] as const).map((id, i) => {
+    const console = seriesX(i) ? 'series-x' : 'series-s'
+    // DLAA (native) only on Series X with the strongest cards from 16 GB.
+    const most = console === 'series-x' && size === 'sixteen' && tier === 3 && pc.lines <= 1440 ? 4 : 3
+    const step = Math.max(floor, Math.min(row.mode[i] - shift(i) + (i === 2 && most === 4 ? 1 : 0), most))
+    return {
+      id, console, provider, mode: modes[step], fps: fps(i), frameGeneration: '2x' as const,
+      texture: row.texture[i], draw: draw(i), population: population(row.population[i]),
+      rays: i === 0 && (size === 'six' || tier <= 1) ? 'light' as const : 'default' as const,
+      blur: i === 0 ? 'off' as const : 'default' as const, rayReconstruction,
+    }
+  })
 }
 
 /** A 16 GB card reports a little less than 16. */

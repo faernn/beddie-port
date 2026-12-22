@@ -70,6 +70,8 @@ struct Bootstrap {
     platform: platform::Capabilities,
     first_run: bool,
     app_version: String,
+    /// The version of VODKA underneath.
+    engine_version: &'static str,
     system_language: Option<String>,
     config: Config,
     config_path: PathBuf,
@@ -113,6 +115,7 @@ fn load_when_available(state: &Launcher, waiting: impl FnOnce()) -> Reply<Bootst
         platform: platform::capabilities(&state.base, &config),
         first_run: first_run && notice.is_none(),
         app_version: updater::CURRENT_VERSION.to_owned(),
+        engine_version: updater::ENGINE_VERSION,
         system_language: config::system_language(),
         config,
         config_path,

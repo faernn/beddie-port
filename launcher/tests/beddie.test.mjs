@@ -10,14 +10,26 @@ import { consoleTooHeavy, gpuTier, outputFor, planConsole, planLooks, recommende
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 
-test('the updater inherited from VODKA stays unreachable until Beddie has its own feed', () => {
-  assert.equal(BRAND.updates, false)
+test("the updater asks for Beddie's own releases and never for VODKA's", () => {
+  assert.equal(BRAND.updates, true)
+  const updater = read('../src-tauri/src/updater.rs') + read('../src-tauri/src/updater/history.rs')
+  // The tests' own bad addresses are left out; Windows checks out with CRLF.
+  const code = updater.split(/#\[cfg\(test\)\]\r?\nmod tests/).map((part, i) => i ? '' : part).join('')
+  assert.match(code, /pub const REPO: &str = "faernn\/beddie-port"/)
+  assert.match(code, /api\.github\.com\/repos\/faernn\/beddie-port\/releases/)
+  assert.doesNotMatch(code, /skuza-oss|gtahub/)
+  // The release workflow refuses a tag the launcher would not report.
+  const version = read('../src-tauri/beddie-version').trim()
+  assert.match(version, /^\d+\.\d+\.\d+$/)
+  assert.match(read('../../.github/workflows/release.yml'), /version="v\$\(cat launcher\/src-tauri\/beddie-version\)"/)
+  assert.match(read('../../.github/workflows/release.yml'), /Beddie-win64\.zip SHA256SUMS\.txt/)
+})
+
+test('release notes are shown without their Markdown', () => {
   const source = read('../src/updates.ts')
-  const menu = source.slice(source.indexOf('function updateMenu()'), source.indexOf('function drawUpdateUi()'))
-  const s = { BRAND, boot: { appVersion: '1', platform: { updateMode: 'automatic' } }, tx: String, icons: {} }
-  runInNewContext(launcherScript(menu), s)
-  assert.doesNotMatch(s.updateMenu(), /check-update|previous-versions|data-link/)
-  assert.match(read('../src/main.ts'), /if \(!BRAND\.updates && state\.boot\.platform\) state\.boot\.platform\.updateMode = 'manual'/)
+  const s = {}
+  runInNewContext(launcherScript(source.slice(source.indexOf('function plainNotes'), source.indexOf('function releaseSummary'))), s)
+  assert.equal(s.plainNotes('## Yeni\n\n\n- **Hazırla** [burada](https://x.y) `a`\n<!-- gizli -->\n  * iki'), 'Yeni\n\n• Hazırla burada a\n\n  • iki')
 })
 
 const pc = (gpu, vramGb, more = {}) => ({ gpu, vramGb, nvidia: /NVIDIA/.test(gpu), cores: 12, lines: 1080, ...more })
@@ -37,12 +49,17 @@ test('every look shows two frames for each real one, and small cards give up det
     for (const gb of [4, 6, 8, 10, 12, 24, null]) for (const look of planLooks(pc(gpu, gb))) {
       assert.equal(look.frameGeneration, '2x')
       if (gb !== null && gb >= 9) continue
-      assert.deepEqual([look.rayReconstruction, look.console, look.fps], ['off', 'series-s', '30'], gpu)
+      assert.deepEqual([look.rayReconstruction, look.console], ['off', 'series-s'], gpu)
+      assert.ok(['30', '40'].includes(look.fps), gpu)
       assert.notEqual(look.texture, 'full')
     }
+  // Players: textures two levels down on 6 GB or it does not start, one level on 8 GB, full from 12 GB.
   const six = looks('NVIDIA GeForce RTX 2060', 6)
   const eight = looks('NVIDIA GeForce RTX 4060', 8)
-  assert.deepEqual([six.smooth, six.balanced, six.sharp].map(look => look.texture), ['2 levels down', '2 levels down', '1 level down'])
+  assert.deepEqual([six.smooth, six.balanced, six.sharp].map(look => look.texture), ['2 levels down', '2 levels down', '2 levels down'])
+  assert.deepEqual([eight.smooth, eight.balanced, eight.sharp].map(look => look.texture), ['2 levels down', '1 level down', '1 level down'])
+  assert.deepEqual([six.smooth, six.balanced, six.sharp].map(look => look.population), ['40%', '50%', '50%'])
+  assert.equal(looks('NVIDIA GeForce RTX 4070', 12).balanced.texture, 'full')
   assert.deepEqual([eight.smooth, eight.balanced, eight.sharp].map(look => look.mode), ['performance', 'balanced', 'quality'])
 })
 
@@ -54,15 +71,23 @@ test('the recommendation agrees with the PC check, which asks 6 GB cards for tex
   assert.equal(planLooks(card).find(look => look.id === 'smooth').texture, '2 levels down')
   assert.equal(recommendedLook(pc('NVIDIA GeForce RTX 4060', 8)), 'balanced')
   assert.equal(recommendedLook(pc('NVIDIA GeForce GTX 1080 Ti', 11)), 'smooth')
-  assert.equal(recommendedLook(pc('NVIDIA GeForce RTX 4090', 24)), 'balanced')
+  assert.equal(recommendedLook(pc('NVIDIA GeForce RTX 3060', 12)), 'balanced')
+  assert.equal(recommendedLook(pc('NVIDIA GeForce RTX 4070', 12)), 'sharp')
+  assert.equal(recommendedLook(pc('NVIDIA GeForce RTX 4060 Ti', 16)), 'sharp')
+  assert.equal(recommendedLook(pc('NVIDIA GeForce RTX 4090', 24)), 'console')
+  assert.equal(recommendedLook(pc('NVIDIA GeForce RTX 4050 Laptop GPU', 6)), 'smooth')
 })
 
 test('a large memory does not make a modest card strong, and GTX cards get FSR', () => {
   const modest = looks('NVIDIA GeForce RTX 3060', 12)
-  assert.deepEqual([modest.balanced.console, modest.balanced.fps, modest.balanced.mode], ['series-s', '30', 'balanced'])
+  assert.deepEqual([modest.balanced.console, modest.balanced.fps, modest.balanced.mode], ['series-s', '30', 'quality'])
+  assert.equal(modest.sharp.console, 'series-s')
   const strong = looks('NVIDIA GeForce RTX 4080', 16, { lines: 1440 })
-  assert.deepEqual([strong.balanced.console, strong.balanced.fps, strong.balanced.mode], ['series-x', '40', 'quality'])
-  assert.equal(looks('NVIDIA GeForce RTX 4070', 12, { lines: 1440 }).balanced.fps, '30')
+  assert.deepEqual([strong.balanced.console, strong.balanced.fps, strong.balanced.mode], ['series-x', '60', 'quality'])
+  assert.deepEqual([strong.sharp.mode, strong.sharp.fps], ['native', '40'])
+  // Series X is tried from 12 GB on a strong card, in Sharp only; it is held lower than the rest.
+  const twelve = looks('NVIDIA GeForce RTX 4070', 12, { lines: 1440 })
+  assert.deepEqual([twelve.balanced.console, twelve.sharp.console, twelve.sharp.fps], ['series-s', 'series-x', '30'])
   assert.equal(looks('NVIDIA GeForce GTX 1660', 6).smooth.provider, 'fsr')
 })
 

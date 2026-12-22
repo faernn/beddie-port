@@ -25,6 +25,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: The tag is the version the launcher reports
+        run: |
+          version="v$(cat launcher/src-tauri/beddie-version)"
+          if [ "$TAG" != "$version" ]; then
+            echo "::error::The tag is $TAG, but launcher/src-tauri/beddie-version says $version. The launcher would refuse this release."
+            exit 1
+          fi
       - name: Find the build of this source
         id: build
         run: |

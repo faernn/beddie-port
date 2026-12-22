@@ -340,12 +340,87 @@ fn probe() -> &'static str {
     }
 }
 
+// From VODKA 0.9.0 (#4708, #4984, credit @fromthemoonx): `LARP_DRIVER_CACHE_WARM`
+// 0 never forces the driver to map its cache at the start, 1 always does,
+// and auto (the default) does only when the cache fits in free RAM with
+// 512 MB to spare. Otherwise the probe reads gigabytes into a short memory
+// and the start waits on it; compiles then stay on the workers instead.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum WarmMode {
+    Off,
+    On,
+    Auto,
+}
+
+impl WarmMode {
+    fn parse(value: Option<&str>) -> Self {
+        match value.unwrap_or_default().trim().to_ascii_lowercase().as_str() {
+            "0" | "off" | "false" => Self::Off,
+            "1" | "on" | "true" => Self::On,
+            _ => Self::Auto,
+        }
+    }
+}
+
+const RAM_MARGIN: u64 = 512 << 20;
+
+fn fits_in_ram(available: Option<u64>, cache: Option<u64>) -> bool {
+    let required = cache.and_then(|n| n.checked_add(RAM_MARGIN));
+    matches!((available, required), (Some(avail), Some(needed)) if avail >= needed)
+}
+
+fn nvidia_cache_dir() -> Option<std::path::PathBuf> {
+    Some(std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("NVIDIA").join("DXCache"))
+}
+
+/// Total size of the cache's top-level files, without opening them.
+fn cache_bytes(dir: &std::path::Path) -> Option<u64> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(0),
+        Err(_) => return None,
+    };
+    let mut sum = 0u64;
+    for (i, entry) in entries.enumerate() {
+        if i >= 65_536 {
+            return None;
+        }
+        let metadata = entry.ok()?.metadata().ok()?;
+        if metadata.is_file() {
+            sum = sum.checked_add(metadata.len())?;
+        }
+    }
+    Some(sum)
+}
+
+fn probe_fits(mode: WarmMode, available: Option<u64>, cache: Option<u64>) -> bool {
+    match mode {
+        WarmMode::On => true,
+        WarmMode::Off => false,
+        WarmMode::Auto => fits_in_ram(available, cache),
+    }
+}
+
 pub(crate) fn warm_at_startup() {
     let started = Instant::now();
     let mut done = DONE.lock().unwrap_or_else(|e| e.into_inner());
     let mut views = find();
-    let forced = needs_probe(&views);
+    let mut forced = needs_probe(&views);
     let mut status = "already mapped";
+    if forced {
+        let mode = WarmMode::parse(std::env::var("LARP_DRIVER_CACHE_WARM").ok().as_deref());
+        let available = crate::pipeline::avail_memory_headroom().map(|(_, ram)| ram);
+        let cache = nvidia_cache_dir().and_then(|dir| cache_bytes(&dir));
+        if !probe_fits(mode, available, cache) {
+            forced = false;
+            status = if mode == WarmMode::Off { "disabled" } else { "skipped_low_ram" };
+            let mb = |n: Option<u64>| n.map_or_else(|| "unknown".to_owned(), |n| (n >> 20).to_string());
+            tracing::info!(
+                ?mode, avail_phys_mb = %mb(available), cache_mb = %mb(cache), margin_mb = RAM_MARGIN >> 20,
+                "driver shader cache: not mapped at the start (LARP_DRIVER_CACHE_WARM), compiles stay on workers"
+            );
+        }
+    }
     if forced {
         drop(done);
         status = probe();
@@ -1125,5 +1200,24 @@ mod tests {
         assert!(!is_driver_cache(
             r"\Device\HarddiskVolume3\Users\x\AppData\Local\D3DSCache\31ef\a.dxcache-shm"
         ));
+    }
+}
+
+#[cfg(test)]
+mod warm_mode_tests {
+    use super::*;
+
+    #[test]
+    fn the_probe_runs_only_where_the_cache_fits_with_room_to_spare() {
+        assert_eq!(WarmMode::parse(None), WarmMode::Auto);
+        assert_eq!(WarmMode::parse(Some(" OFF ")), WarmMode::Off);
+        assert_eq!(WarmMode::parse(Some("1")), WarmMode::On);
+        let gb = |n: u64| Some(n << 30);
+        assert!(probe_fits(WarmMode::Auto, gb(4), gb(3)));
+        assert!(!probe_fits(WarmMode::Auto, Some((3 << 30) + (511 << 20)), gb(3)));
+        assert!(!probe_fits(WarmMode::Auto, None, gb(1)));
+        assert!(!probe_fits(WarmMode::Auto, gb(8), None));
+        assert!(probe_fits(WarmMode::On, Some(0), gb(9)));
+        assert!(!probe_fits(WarmMode::Off, gb(64), gb(1)));
     }
 }

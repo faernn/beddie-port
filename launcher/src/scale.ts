@@ -35,7 +35,8 @@ async function autoUiZoom(): Promise<number> {
   try {
     const win = getCurrentWindow()
     const [size, factor] = await Promise.all([win.innerSize(), win.scaleFactor()])
-    const fit = Math.min(size.width / factor / 1040, size.height / factor / 700)
+    // Beddie 2.0's page is drawn for 1280×760, the window's first size.
+    const fit = Math.min(size.width / factor / 1280, size.height / factor / 760)
     return Math.min(1.5, Math.max(0.85, Math.round(fit * 20) / 20))
   } catch {
     return 1

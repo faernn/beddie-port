@@ -278,7 +278,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
         },
         Target::ScreenEffect(ScreenEffect::RayDetail)
             if let Some(c) = s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(text.trim())) => Some(c.value),
-        Target::RayReconstruction | Target::ScreenEffect(_) | Target::Hdr | Target::MatchRefresh => {
+        Target::RayReconstruction | Target::ScreenEffect(_) | Target::Hdr | Target::MatchRefresh | Target::BlockOverlays | Target::FramePacing => {
             match text.trim().to_ascii_lowercase().as_str() {
                 "0" | "off" | "false" | "no" => Some(0.0),
                 "1" | "on" | "true" | "yes" => Some(1.0),
@@ -362,6 +362,9 @@ fn ours(target: Target, value: Option<f64>) {
         // Borderless fullscreen by default unless windowed is chosen.
         Target::DisplayMode => larp_gpu::ask_display_mode(value.is_none_or(|v| v >= 0.5)),
         Target::MatchRefresh => larp_gpu::refresh::ask(value.is_some_and(|v| v >= 0.5)),
+        // Read from LARP_BLOCK_OVERLAYS at the start (`larp_loader::overlay_block`).
+        Target::BlockOverlays => {}
+        Target::FramePacing => larp_gpu::frame::set_frame_pacing(value.is_none_or(|v| v != 0.0)),
         Target::Hdr => larp_gpu::hdr::ask_hdr(value.is_some_and(|v| v >= 0.5)),
         Target::HdrPaperWhite => larp_gpu::hdr::ask_paper_white(value.map(|v| v as f32)),
         Target::CrowdDensity => crate::population::set_crowd(value.map(|v| v as f32)),
@@ -412,6 +415,8 @@ fn ours_status(def: &Setting) -> String {
         | Target::FirstPersonFov
         | Target::ScreenEffect(_)
         | Target::MatchRefresh
+        | Target::BlockOverlays
+        | Target::FramePacing
         | Target::DrawScale
         | Target::PanelScale
         | Target::Field { .. }
@@ -829,6 +834,8 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::FirstPersonFov
             | Target::ScreenEffect(_)
             | Target::MatchRefresh
+            | Target::BlockOverlays
+            | Target::FramePacing
             | Target::DisplayMode
             | Target::Hdr
             | Target::HdrPaperWhite
@@ -874,6 +881,8 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::FirstPersonFov
             | Target::ScreenEffect(_)
             | Target::MatchRefresh
+            | Target::BlockOverlays
+            | Target::FramePacing
             | Target::DisplayMode
             | Target::Hdr
             | Target::HdrPaperWhite

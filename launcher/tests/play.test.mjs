@@ -339,7 +339,7 @@ test('a suggestion stays with its look, can be undone, and never follows to anot
   assert.deepEqual([s.values.frame_rate, s.values.texture_detail, selected().tuned], ['30', '1 level down', false])
   s.applyTuning({ fps: '20' })
   s.hardware = { ...s.hardware, gpu: 'NVIDIA GeForce RTX 5060' }
-  assert.ok(s.graphicsPresets().every(look => !look.tuned && look.settings.frame_rate === '30'))
+  assert.ok(s.graphicsPresets().every(look => !look.tuned && look.settings.frame_rate !== '20'))
   // A player's own mix gets only the suggested settings.
   s.values = { upscaler_mode: 'quality', frame_rate: '60' }
   s.applyTuning({ fps: '30' })

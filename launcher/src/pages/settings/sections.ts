@@ -27,13 +27,13 @@ export function settingsSections(definitions: Iterable<Definition>, overrides: r
 // settings can also take effect when the game recreates its renderer.
 export const startOnly = new Set([
   'resolution', 'hdr', 'depth_of_field', 'vignette', 'aim_vignette', 'dark_edges',
-  'heat_haze', 'ray_detail', 'match_refresh', 'reflection_quality', 'prompts',
+  'heat_haze', 'ray_detail', 'match_refresh', 'block_overlays', 'reflection_quality', 'prompts',
 ])
 
 // What an everyday player changes. Everything else waits behind "Advanced settings" and still turns up in search.
 export const everydayTabs: ReadonlySet<SettingsTab> = new Set(['graphics', 'upscaling', 'quality', 'keybinds', 'controller', 'game'])
 const everydayKeys = new Set([
-  'resolution', 'display_mode', 'hdr', 'vsync', 'match_refresh', 'frame_rate', 'perfOverlay',
+  'resolution', 'display_mode', 'hdr', 'vsync', 'match_refresh', 'block_overlays', 'frame_rate', 'frame_pacing', 'perfOverlay',
   'upscaler', 'upscaler_mode', 'upscaler_sharpening', 'frame_generation',
   'texture_detail', 'draw_scale', 'crowd_density', 'traffic_density',
   'language', 'uiScale', 'desktopShortcut', 'gameLanguage', 'skipIntro', 'rainFix',

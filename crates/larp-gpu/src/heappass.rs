@@ -105,6 +105,23 @@ fn pool() -> &'static Pool {
     })
 }
 
+/// Beddie 2.0: the helpers run above normal priority, as Tequila 0.5.1's
+/// heap-pass workers do (29c6767, GPL-3.0): every thread recording a draw
+/// waits for the pass, so a helper put off by the title's busy threads holds
+/// them all. They wake only for a pass of 64 slots or more.
+/// `LARP_HEAP_PASS_HELPER_PRIORITY=normal` leaves them at normal.
+fn above_normal() {
+    if std::env::var("LARP_HEAP_PASS_HELPER_PRIORITY").is_ok_and(|v| v.trim().eq_ignore_ascii_case("normal")) {
+        return;
+    }
+    #[cfg(windows)]
+    // SAFETY: the calling thread's own pseudo-handle.
+    unsafe {
+        use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL};
+        let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+    }
+}
+
 fn start_helpers() {
     static STARTED: OnceLock<()> = OnceLock::new();
     STARTED.get_or_init(|| {
@@ -112,6 +129,7 @@ fn start_helpers() {
             let spawned = std::thread::Builder::new().name(format!("heap pass helper {n}")).spawn(|| {
                 larp_tracy::thread_name("heap pass helper");
                 crate::host::disable_thread_power_throttling();
+                above_normal();
                 let pool = pool();
                 loop {
                     let job = {

@@ -4,6 +4,23 @@
 
 use std::sync::OnceLock;
 
+/// A switch that is on unless set to `0`, `off`, `false` or `no` (VODKA 0.9.0).
+pub(crate) fn default_on_flag(asked: Option<&str>) -> bool {
+    !asked.map(str::trim).is_some_and(|v| {
+        v == "0"
+            || v.eq_ignore_ascii_case("off")
+            || v.eq_ignore_ascii_case("false")
+            || v.eq_ignore_ascii_case("no")
+    })
+}
+
+/// Read and log once inside the caller's process-wide initializer.
+pub(crate) fn env_default_on(var: &str, label: &str) -> bool {
+    let on = default_on_flag(std::env::var(var).ok().as_deref());
+    tracing::info!(on, "perf: {label} ({var})");
+    on
+}
+
 #[inline]
 pub(crate) fn env_bool(cell: &OnceLock<bool>, var: &str, label: &str) -> bool {
     *cell.get_or_init(|| {

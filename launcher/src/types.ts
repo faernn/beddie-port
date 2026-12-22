@@ -137,6 +137,8 @@ export interface Bootstrap {
   startupStatus: import('./api/diagnostics').DiagnosticStatus | null
   firstRun: boolean
   appVersion: string
+  /** The version of VODKA underneath. */
+  engineVersion: string
   systemLanguage: string | null
   config: Config
   configPath: string

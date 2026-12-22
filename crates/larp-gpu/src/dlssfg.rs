@@ -62,8 +62,8 @@
 //!   input copies are released; the title's presents go the plain way, as
 //!   in a run that never had frame generation;
 //! - DLSS on, off, or from one count to another: Streamline is given the
-//!   new options ([`crate::streamline::dlssg`]); it keeps its resources
-//!   while off;
+//!   new options ([`crate::streamline::dlssg`]). Only temporary pauses,
+//!   re-arms and resizes keep resources while off;
 //! - from one generator to the other: the one before goes off first, then
 //!   the other comes on as above; the generation starts anew.
 //!
@@ -387,6 +387,12 @@ pub(crate) fn dlss_wanted() -> bool {
 /// side exactly while they are not 0.
 static GENERATED_EACH: AtomicU32 = AtomicU32::new(0);
 static RUNNING: AtomicU32 = AtomicU32::new(0);
+
+/// Whether a generator runs or is asked for with upscaling on: adaptive
+/// frame pacing stands aside then (VODKA 0.9.0, #4946/#4954).
+pub(crate) fn generator_effective() -> bool {
+    running().is_some() || (wanted().1 != 0 && crate::dlss::on())
+}
 
 /// The frames generated to each of the title's now (0: off).
 pub fn generated_each() -> u32 {
@@ -1616,7 +1622,7 @@ pub(crate) fn present(
     }
     // FSR, shown by the layer; Streamline's goes off first.
     if SL_EACH.load(Relaxed) != 0 {
-        streamline_off();
+        streamline_off(Some(Generator::Fsr));
     } else if crate::streamline::active() && let Some(side) = held(&SL_SIDE).as_mut() {
         side.reap();
     }
@@ -1895,9 +1901,16 @@ fn dlss_status(asked: u32, most: u32, recent: Option<u64>) -> String {
     said
 }
 
-/// Streamline's frame generation off, its resources kept.
-fn streamline_off() {
-    crate::streamline::dlssg(false, 1);
+/// A paused frame keeps DLSS-G selected. Switching generators or turning
+/// generation off ends its ownership and releases Streamline's resources
+/// (VODKA 0.9.0, #4814).
+fn retain_when_off(next: Option<Generator>) -> bool {
+    next == Some(Generator::Dlss)
+}
+
+/// Leave DLSS-G; its resources are released unless `next` is DLSS again.
+fn streamline_off(next: Option<Generator>) {
+    crate::streamline::dlssg(false, 1, retain_when_off(next));
     SL_PRESENTS.store(0, Relaxed);
     SL_EACH.store(0, Relaxed);
     GENERATED_EACH.store(0, Relaxed);
@@ -1974,7 +1987,7 @@ fn streamline_frame(
     let changed = count != SL_EACH.load(Relaxed);
     if changed {
         if count == 0 {
-            streamline_off();
+            streamline_off(None);
             return false;
         }
         SL_PRESENTS.store(0, Relaxed);
@@ -2007,7 +2020,7 @@ fn streamline_frame(
         if SL_WAS_ON.swap(false, Relaxed) {
             tracing::info!(reason, "DLSS frame generation: paused for frame");
         }
-        crate::streamline::dlssg(false, count);
+        crate::streamline::dlssg(false, count, retain_when_off(Some(Generator::Dlss)));
         false
     };
     if plain {
@@ -2246,7 +2259,7 @@ fn streamline_frame(
         );
         rearmed
     } else {
-        let Some(active) = crate::streamline::dlssg(true, count) else {
+        let Some(active) = crate::streamline::dlssg(true, count, true) else {
             return off(&mut earlier, &FAILED[Generator::Dlss.index()], "dlssg_on_failed");
         };
         active
@@ -2474,6 +2487,14 @@ pub(crate) fn report(frames: f64) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_pausing_dlss_keeps_streamline_resources() {
+        use super::{Generator, retain_when_off};
+        assert!(retain_when_off(Some(Generator::Dlss)));
+        assert!(!retain_when_off(Some(Generator::Fsr)));
+        assert!(!retain_when_off(None));
+    }
+
     use super::{Arc, AtomicBool, COPY_SLOTS, CopySlot, continuous_interval, copy_slot, dlss_status, recent_presents};
 
     #[test]

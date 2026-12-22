@@ -22,6 +22,11 @@
 //!
 //! The decoding, the bit-field arithmetic and the loop's arithmetic touch no
 //! Windows interface; the rest is compiled for Windows only.
+//!
+//! Beddie 2.0: an `insertq` with immediates is emulated once per place; the
+//! place then jumps to native code ([`insertq_native`]).
+
+mod insertq_native;
 
 use iced_x86::{Code, Decoder, DecoderError, DecoderOptions, OpKind, Register};
 #[cfg(windows)]
@@ -517,7 +522,10 @@ pub(crate) unsafe fn emulate(ctx: &mut CONTEXT) -> i32 {
         unsafe { std::ptr::copy_nonoverlapping(rip as *const u8, bytes.as_mut_ptr(), WINDOW) };
         decoded = classify(&bytes, rip);
     }
-    let Some(op) = decoded.op else { return 0 };
+    let Some(op) = decoded.op else {
+        // The place changed into a jump after this thread faulted on it.
+        return if insertq_native::patched(rip) { -1 } else { 0 };
+    };
     // SAFETY: forwarded from the caller.
     if !unsafe { apply(ctx, op, decoded.next) } {
         return 0;
@@ -626,6 +634,12 @@ unsafe fn apply(ctx: &mut CONTEXT, op: Op, next: u64) -> bool {
             };
         }
         Op::Insertq { dst, src, field } => {
+            if let Field::Immediate { len, index } = field {
+                let bytes = next.saturating_sub(ctx.Rip) as usize;
+                // SAFETY: the instruction the faulting thread ran; it is
+                // emulated below this once either way.
+                unsafe { insertq_native::patch(ctx.Rip, bytes, dst, src, len, index) };
+            }
             // SAFETY: as above.
             let xmm = unsafe { &mut ctx.Anonymous.FltSave.XmmRegisters };
             let Some(&s) = xmm.get(src) else { return false };
@@ -952,6 +966,7 @@ fn maybe_start_clzero_stats_reporter() {
                         unaligned_fallbacks = unaligned,
                         aligned_pct = format_args!("{aligned_pct:.4}%"),
                         veh_emulated = emulated,
+                        insertq_native = insertq_native::count(),
                         veh_queries = QUERIES.load(Relaxed),
                         "clzero thunk stats"
                     );

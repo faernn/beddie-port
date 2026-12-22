@@ -234,6 +234,7 @@ fn refresh_look(l: &mut Look) {
     l.figures = fresh_figures();
     if let Some(f) = l.figures {
         share::looked(f.system, f.target());
+        repromote::look(f);
     }
     l.heaps = crate::texheap::bytes().map_or(0, |[heaps, _]| heaps);
     l.placed = 0;
@@ -241,6 +242,92 @@ fn refresh_look(l: &mut Look) {
     add(LOOKS, 1);
     if pressure_figures(l.figures).is_some_and(|f| f.used > f.target()) {
         add(LOOKS_OVER, 1);
+    }
+}
+
+/// The card's heaps given their priority again once the use comes back
+/// under the budget after going past it (`LARP_CARD_REPROMOTE=1`, off as
+/// delivered): past the budget the system moves some of their memory to the
+/// PC's, and the card then reads it over the bus. An idea from AMER
+/// (MorizBrasco/amer v5.2.8, `cardmem.rs`), written anew here: AMER gives its
+/// card heaps their creation priority again 128 MB under the budget. Not
+/// measured on this layer.
+mod repromote {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+
+    use super::Figures;
+
+    /// How far under the budget the use comes back before the heaps are
+    /// given their priority again.
+    pub(super) const ROOM: u64 = 128 << 20;
+    /// The least time between two passes.
+    const BETWEEN_MS: u64 = 5_000;
+
+    fn on() -> bool {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ON.get_or_init(|| {
+            let asked = std::env::var("LARP_CARD_REPROMOTE").ok();
+            let on = asked.as_deref().map(str::trim).is_some_and(|v| ["1", "on", "true", "yes"].iter().any(|w| v.eq_ignore_ascii_case(w)));
+            tracing::info!(on, "card memory: the card's heaps given their priority again after the use was past the budget (LARP_CARD_REPROMOTE)");
+            on
+        })
+    }
+
+    /// Whether the use was past the budget since the last pass.
+    static PAST: AtomicBool = AtomicBool::new(false);
+    static LAST_MS: AtomicU64 = AtomicU64::new(0);
+    static PASSES: Mutex<u64> = Mutex::new(0);
+
+    /// Whether `f` ends a time past the budget: the use comes back
+    /// [`ROOM`] under it. `past` holds whether one began.
+    pub(super) fn due(past: &mut bool, f: Figures) -> bool {
+        if f.budget == 0 {
+            return false;
+        }
+        if f.used > f.budget {
+            *past = true;
+            false
+        } else if *past && f.used.saturating_add(ROOM) <= f.budget {
+            *past = false;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// A look at the card's figures (once a frame).
+    pub(super) fn look(f: Figures) {
+        if !on() {
+            return;
+        }
+        let mut past = PAST.load(Relaxed);
+        let fire = due(&mut past, f);
+        PAST.store(past, Relaxed);
+        let now = crate::host::now_ms();
+        let last = LAST_MS.load(Relaxed);
+        if !fire || (last != 0 && now.saturating_sub(last) < BETWEEN_MS) || LAST_MS.compare_exchange(last, now, Relaxed, Relaxed).is_err() {
+            return;
+        }
+        // Off the frame: a call for each heap.
+        let spawned = std::thread::Builder::new().name("larp-repromote".into()).spawn(move || {
+            let heaps = crate::heaps::card_heaps();
+            for heap in &heaps {
+                crate::residency::prioritize(heap, crate::residency::Priority::High);
+            }
+            let mut passes = PASSES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            *passes += 1;
+            tracing::info!(
+                heaps = heaps.len(),
+                card_mb = f.used >> 20,
+                budget_mb = f.budget >> 20,
+                passes = *passes,
+                "card memory: back under the budget; the card's heaps given their priority again"
+            );
+        });
+        if let Err(e) = spawned {
+            tracing::warn!(error = %e, "card memory: the heaps' priority not given again");
+        }
     }
 }
 
@@ -253,10 +340,43 @@ fn pressure_figures(card: Option<Figures>) -> Option<Figures> {
 pub(crate) fn fresh_figures() -> Option<Figures> {
     let asked = ASKED.load(Relaxed);
     crate::host::host().and_then(|h| h.video_memory()).map(|[system, used, ..]| Figures {
-        budget: if asked == 0 { system } else { system.min(asked) },
+        budget: budget_for(system, asked, eight_gb_cap()),
         system,
         used,
     })
+}
+
+/// The budget an 8 GB card is held to where the launch names none
+/// (`LARP_EIGHT_GB_BUDGET=0` leaves the system's): from AMER's 8 GB VRAM
+/// optimizer (MorizBrasco/amer v5.2.8, `--card-budget 6400`), written anew
+/// here, which keeps DLSS and frame generation clear of the system paging
+/// an 8 GB card's memory near 7 GB. Not measured on this layer.
+const EIGHT_GB_BUDGET: u64 = 6400 << 20;
+/// The largest system budget taken for an 8 GB card's: a 10 GB card's
+/// starts above it.
+const EIGHT_GB_SYSTEM_MOST: u64 = 9216 << 20;
+
+fn eight_gb_cap() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let asked = std::env::var("LARP_EIGHT_GB_BUDGET").ok();
+        let on = !asked.as_deref().map(str::trim).is_some_and(|v| ["0", "off", "false", "no"].iter().any(|w| v.eq_ignore_ascii_case(w)));
+        tracing::info!(on, budget_mb = EIGHT_GB_BUDGET >> 20, "card memory: an 8 GB card held to its own budget where the launch names none (LARP_EIGHT_GB_BUDGET)");
+        on
+    })
+}
+
+/// The budget of a card whose system budget is `system`: the launch's
+/// (`asked`, 0 for none) where lower, else [`EIGHT_GB_BUDGET`] on an
+/// 8 GB card when `eight` holds.
+fn budget_for(system: u64, asked: u64, eight: bool) -> u64 {
+    if asked != 0 {
+        system.min(asked)
+    } else if eight && system <= EIGHT_GB_SYSTEM_MOST {
+        system.min(EIGHT_GB_BUDGET)
+    } else {
+        system
+    }
 }
 
 /// The card's memory as the layer goes by it this frame; `None`: the
@@ -924,6 +1044,40 @@ pub(crate) fn line(a: &crate::hostmem::Account, kept: u64) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_heaps_are_given_their_priority_again_only_after_a_time_past_the_budget() {
+        let mb = |m: u64| m << 20;
+        let f = |used: u64| super::Figures { budget: mb(6400), system: mb(7300), used: mb(used) };
+        let mut past = false;
+        // Under the budget all along: nothing.
+        assert!(!super::repromote::due(&mut past, f(6000)));
+        // Past it, then just under it: not yet.
+        assert!(!super::repromote::due(&mut past, f(6500)));
+        assert!(!super::repromote::due(&mut past, f(6350)));
+        // ROOM under it: once.
+        assert!(super::repromote::due(&mut past, f(6400 - 128)));
+        assert!(!super::repromote::due(&mut past, f(6000)));
+        // No budget reported: never.
+        let none = super::Figures { budget: 0, system: 0, used: mb(9000) };
+        assert!(!super::repromote::due(&mut past, none));
+    }
+
+    #[test]
+    fn an_eight_gb_card_is_held_to_6400_mb_unless_the_launch_names_a_budget() {
+        let mb = |m: u64| m << 20;
+        // RTX 4060 / RX 6650 XT: the system's budget sits near 7.1 to 7.4 GB.
+        assert_eq!(super::budget_for(mb(7300), 0, true), mb(6400));
+        assert_eq!(super::budget_for(mb(9216), 0, true), mb(6400));
+        // Off, or a budget the launch named: as before.
+        assert_eq!(super::budget_for(mb(7300), 0, false), mb(7300));
+        assert_eq!(super::budget_for(mb(7300), mb(5000), true), mb(5000));
+        assert_eq!(super::budget_for(mb(7300), mb(8000), true), mb(7300));
+        // 6 GB cards are under it already; 10 GB and up keep the system's.
+        assert_eq!(super::budget_for(mb(5400), 0, true), mb(5400));
+        assert_eq!(super::budget_for(mb(9400), 0, true), mb(9400));
+        assert_eq!(super::budget_for(mb(11800), 0, true), mb(11800));
+    }
+
     use super::*;
 
     const GIB: u64 = 1 << 30;

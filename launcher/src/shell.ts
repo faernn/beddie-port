@@ -70,8 +70,8 @@ const pages: Record<Exclude<Tab, 'Logs'>, { label: string; icon: string; page: P
   Play: { label: 'Play', icon: icons.play, page: playPage },
   Settings: { label: 'Settings', icon: icons.settings, page: settingsPage },
   Saves: { label: 'Saves', icon: icons.folder, page: savesPage },
-  Mods: { label: 'Mods', icon: icons.mods, page: modsPage },
-  System: { label: 'System', icon: icons.setup, page: systemPage },
+  Mods: { label: 'Mods', icon: icons.home, page: modsPage },
+  System: { label: 'System', icon: icons.shieldCheck, page: systemPage },
 }
 
 const app = document.querySelector<HTMLDivElement>('#app')!
@@ -700,11 +700,11 @@ function mountShell(): void {
             </button>`).join('')}
         </nav>
         <div class="top-right">
-          ${BRAND.updates ? updateMenu() : ''}
           <button type="button" class="top-more" id="more-btn" popovertarget="more-menu" title="${tx('More options')}" aria-label="${tx('More options')}">⋯</button>
           <div class="action-menu" popover id="more-menu" role="group" aria-label="${tx('More options')}">
+            ${updateMenu()}
             <button type="button" data-action="open-logs">${icons.console}${tx('Open Logs Folder')}</button>
-            <p>Beddie · VODKA <bdi dir="ltr">${esc(state.boot.appVersion)}</bdi> · GPL-3.0</p>
+            <p>Beddie <bdi dir="ltr">${esc(state.boot.appVersion)}</bdi> · VODKA <bdi dir="ltr">${esc(state.boot.engineVersion)}</bdi> · GPL-3.0</p>
           </div>
         </div>
         <div class="win-controls" role="group" aria-label="${tx('Window controls')}">
@@ -754,19 +754,19 @@ function mountShell(): void {
     setPlayWhenDone((event.target as HTMLInputElement).checked)
     updateChrome()
   }
-  el('update-menu')?.addEventListener('beforetoggle', drawUpdateUi)
+  el('more-menu')?.addEventListener('beforetoggle', drawUpdateUi)
   for (const menu of app.querySelectorAll<HTMLElement>('.action-menu')) {
     menu.onclick = event => {
       const button = (event.target as Element).closest('button')
       if (button && button.id !== 'menu-check') {
         menu.hidePopover()
         if (button.id === 'prepare-play' && event.detail === 0) requestPlayAfterFocus()
-        el(menu.id === 'update-menu' ? 'rail-update-btn' : menu.id === 'more-menu' ? 'more-btn' : 'launch-more')?.focus({ preventScroll: true })
+        el(menu.id === 'more-menu' ? 'more-btn' : 'launch-more')?.focus({ preventScroll: true })
       }
     }
   }
   app.onkeydown = event => {
-    if ((event.target as Element).closest('#update-menu, #rail-update-btn, #update-banner, [data-action="previous-versions"]')) guardRepeat(event)
+    if ((event.target as Element).closest('#more-menu, #update-banner, [data-action="previous-versions"]')) guardRepeat(event)
   }
 }
 

@@ -2399,13 +2399,13 @@ fn progress_panel(made: u64, of: u64, pressure: Option<Pressure>) -> crate::over
     const RIGHT: f32 = WIDE - 24.0;
     let share = if of == 0 { 1.0 } else { (made as f32 / of as f32).clamp(0.0, 1.0) };
     let mut s = Sheet::new(WIDE, 106.0);
-    s.fill([0.0, 0.0, 5.0, 106.0], Ink::Accent);
+    s.fill([0.0, 0.0, 5.0, 106.0], Ink::Neon);
     // The last one is not done at 99.6%.
     let share_said = percent(if made < of { (share * 100.0).floor() } else { 100.0 });
     let end = s.right(RIGHT, 32.0, 32.0, Face::Title, Ink::Accent, &share_said);
     s.text(LEFT, 32.0, 25.0, Face::Title, Ink::Text, &fit(t("Preparing shaders"), 25.0, Face::Title, end - LEFT - 16.0));
     s.fill([LEFT, 55.0, RIGHT - LEFT, 8.0], Ink::Surface);
-    s.fill([LEFT, 55.0, (RIGHT - LEFT) * share, 8.0], Ink::Accent);
+    s.fill([LEFT, 55.0, (RIGHT - LEFT) * share, 8.0], Ink::Neon);
     let end = s.right(RIGHT, 84.0, 18.0, Face::Medium, Ink::Muted, &format!("{made} / {of}"));
     let (note, ink) = match pressure {
         Some(Pressure { resource, slots }) => {
