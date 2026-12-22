@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/faernn/beddie-port/releases/latest"><b>⬇ İndir / Download</b></a>
+  <a href="https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip"><b>⬇ Beddie 2.0 İndir / Download</b></a>
   &nbsp;·&nbsp; <a href="#türkçe">Türkçe</a> &nbsp;·&nbsp; <a href="#english">English</a>
 </p>
 
@@ -19,7 +19,7 @@
 
 ### Kurulum
 
-1. **[Son sürümü indir](https://github.com/faernn/beddie-port/releases/latest)** (`Beddie-win64.zip`). VODKA'nın kurulu olması gerekmez.
+1. **[Beddie 2.0'ı indir](https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip)** (`Beddie-win64.zip`). VODKA'nın kurulu olması gerekmez.
 2. ZIP'i SSD'de yeni bir klasöre çıkar.
 3. `beddie-launcher.exe` dosyasını aç, oyun klasörünü seç, görünümünü seç ve **Oyna**'ya bas. Eksik bileşenler (D3D12, DLSS) kendiliğinden iner.
 
@@ -27,7 +27,7 @@
 
 <p align="center"><img src=".github/assets/beddie-2-launcher.png" width="860" alt="Beddie 2.0 launcher"></p>
 
-> **[2.0'ı indir](https://github.com/faernn/beddie-port/releases/latest).** 1.0'dan geçiyorsan bir kez elle indirmen gerekiyor; sonraki güncellemeler launcher'ın içinden gelir.
+> **[2.0'ı indir](https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip).** 1.0'dan geçiyorsan bir kez elle indirmen gerekiyor; sonraki güncellemeler launcher'ın içinden gelir.
 
 - **Yeni görünüm:** timsah logo ve neon tasarım. F9, F10 ve shader hazırlama ekranları da aynı renklerde.
 - **Güncelleme launcher'ın içinden:** yeni sürüm çıkınca ⋯ menüsünde pembe bir nokta belirir, oradan indirip kurarsın.
@@ -93,7 +93,7 @@ Beddie, [VODKA](https://github.com/skuza-oss/vodka) (skuza-oss) üzerine kurulud
 
 ### Derleme
 
-Hazır sürüm [Releases](https://github.com/faernn/beddie-port/releases/latest) sayfasında. Kendin derlemek için Rust (MSVC), LLVM, Windows SDK, Node ve pnpm gerekir; adımlar [VODKA README](UPSTREAM-README.md#build-from-source) dosyasında.
+Hazır sürüm: [Beddie 2.0](https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip). Kendin derlemek için Rust (MSVC), LLVM, Windows SDK, Node ve pnpm gerekir; adımlar [VODKA README](UPSTREAM-README.md#build-from-source) dosyasında.
 
 ---
 
@@ -103,7 +103,7 @@ Hazır sürüm [Releases](https://github.com/faernn/beddie-port/releases/latest)
 
 ### Setup
 
-1. **[Get the latest release](https://github.com/faernn/beddie-port/releases/latest)** (`Beddie-win64.zip`). VODKA does not need to be installed.
+1. **[Download Beddie 2.0](https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip)** (`Beddie-win64.zip`). VODKA does not need to be installed.
 2. Extract the ZIP to a new folder on an SSD.
 3. Open `beddie-launcher.exe`, choose your game folder, pick a look and press **Play**. Missing components (D3D12, DLSS) are downloaded for you.
 
@@ -111,7 +111,7 @@ Hazır sürüm [Releases](https://github.com/faernn/beddie-port/releases/latest)
 
 <p align="center"><img src=".github/assets/beddie-2-launcher-en.png" width="860" alt="Beddie 2.0 launcher"></p>
 
-> **[Download 2.0](https://github.com/faernn/beddie-port/releases/latest).** Coming from 1.0, download it once by hand; later updates come from inside the launcher.
+> **[Download 2.0](https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip).** Coming from 1.0, download it once by hand; later updates come from inside the launcher.
 
 - **A new look:** the crocodile logo and a neon design. The F9, F10 and shader preparation screens use the same colours.
 - **Updates from inside the launcher:** when a new version is out, a pink dot appears on the ⋯ menu, and you download and install it from there.
@@ -177,4 +177,4 @@ Beddie is built on [VODKA](https://github.com/skuza-oss/vodka) (skuza-oss) and d
 
 ### Building
 
-The ready-made release is on the [Releases](https://github.com/faernn/beddie-port/releases/latest) page. To build it yourself you need Rust (MSVC), LLVM, the Windows SDK, Node and pnpm; the steps are in the [VODKA README](UPSTREAM-README.md#build-from-source).
+The ready-made release: [Beddie 2.0](https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip). To build it yourself you need Rust (MSVC), LLVM, the Windows SDK, Node and pnpm; the steps are in the [VODKA README](UPSTREAM-README.md#build-from-source).
