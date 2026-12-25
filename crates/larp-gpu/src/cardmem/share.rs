@@ -13,15 +13,25 @@
 //! larpcity/larpcity-neo (GPL-3.0).
 
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 /// Windows' budget when the reservation was last set; 0: never.
 static SET_AT: AtomicU64 = AtomicU64::new(0);
-static REFUSED: AtomicBool = AtomicBool::new(false);
+/// Refusals in a row; the reservation is not asked again after five
+/// (LarpCity's `LARP_VRAM_RESERVE` gives up on the fifth refusal; a single
+/// transient refusal — a budget that moved while we asked — should not end
+/// the reservation for the run).
+static REFUSED: AtomicU64 = AtomicU64::new(0);
+/// The most refusals in a row before the reservation is left alone.
+const REFUSALS_MOST: u64 = 5;
 
 fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| !std::env::var("LARP_CARD_RESERVE").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false")))
+}
+
+fn refused_out() -> bool {
+    REFUSED.load(Relaxed) >= REFUSALS_MOST
 }
 
 fn moved(at_last: u64, budget: u64) -> bool {
@@ -36,7 +46,7 @@ fn amount(target: u64, free: u64, ours: u64, budget: u64) -> u64 {
 
 /// The frame's look at the card's memory: Windows' budget and our target.
 pub(super) fn looked(system: u64, target: u64) {
-    if system == 0 || !moved(SET_AT.load(Relaxed), system) || REFUSED.load(Relaxed) || !on() {
+    if system == 0 || !moved(SET_AT.load(Relaxed), system) || refused_out() || !on() {
         return;
     }
     SET_AT.store(system, Relaxed);
@@ -47,14 +57,21 @@ pub(super) fn looked(system: u64, target: u64) {
         return;
     }
     match host.reserve_video_memory(bytes) {
-        Some(Ok(())) => tracing::info!(
-            mb = bytes >> 20,
-            budget_mb = budget >> 20,
-            "card memory: reserved with the system (LARP_CARD_RESERVE)"
-        ),
+        Some(Ok(())) => {
+            REFUSED.store(0, Relaxed);
+            tracing::info!(
+                mb = bytes >> 20,
+                budget_mb = budget >> 20,
+                "card memory: reserved with the system (LARP_CARD_RESERVE)"
+            );
+        }
         Some(Err(error)) => {
-            REFUSED.store(true, Relaxed);
-            tracing::warn!(%error, mb = bytes >> 20, "card memory: the system refused the reservation; not asked again");
+            let refused = REFUSED.fetch_add(1, Relaxed) + 1;
+            if refused >= REFUSALS_MOST {
+                tracing::warn!(%error, mb = bytes >> 20, refused, "card memory: the system refused the reservation five times; not asked again this run");
+            } else {
+                tracing::info!(%error, mb = bytes >> 20, refused, "card memory: the system refused the reservation; asked again when the budget moves");
+            }
         }
         None => {}
     }
