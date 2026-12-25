@@ -132,6 +132,10 @@ Kaynak: PengVIn 0.3.2 `pager_vram.rs` (`Pressure`, `Growth`; GPL-3.0-or-later), 
 
 Okunacak yer: günlükte durum değişince bir satır — `card memory: pressure Tight (was Open, card_mb …, target_mb …, budget_mb …, low_ram …)`.
 
+## Hazırlığa gerçek-kullanım sırası (2.0 ve dallar üstünde)
+
+Beddie'nin hazırlığı önceki oturumların çizdiği pipeline listesini zaten okur (Balanced kipindeki `drawn_shaders_to_prepare`); yenilik **sıra**da: o shader'lar hazırlık kuyruğunun öncelik şeridine girer, keşif sırasından önce derlenir. Kısa ya da yarıda kesilen hazırlıkta oyunun kendi çizecekleri hazır olur. Kuyruğun `priority` şeridi ve `push_front`'i (`apps/larp/src/translate/prepare.rs`). Fikir PengVIn'in ilk-kullanım sayımından (`d3d12x/first_use.rs`); sayım sürümle gömme ayrı bir iş. **Oyunda ölçülmedi.**
+
 ## 1.0
 
 - Launcher: logo, simge, renkler, görünüm görselleri, Exo 2 yazı tipi (OFL, `launcher/src/fonts/Exo2-OFL.txt`).

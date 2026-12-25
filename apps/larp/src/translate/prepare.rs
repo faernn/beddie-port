@@ -75,6 +75,10 @@ fn byte_budget(slots: usize) -> usize {
 #[derive(Default)]
 struct State {
     waiting: VecDeque<(Vec<u8>, blake3::Hash)>,
+    /// The drawn pipelines' shaders, taken before `waiting`: the gameplay's
+    /// own shaders finish first, so a short or interrupted preparation has
+    /// already warmed what the game draws.
+    priority: VecDeque<(Vec<u8>, blake3::Hash)>,
     // Includes containers being processed. Admit a single oversized item alone.
     bytes: usize,
     active: usize,
@@ -99,16 +103,41 @@ impl Queue {
         limit: impl FnMut() -> usize,
         on_wait: impl FnMut(),
     ) -> Result<()> {
-        self.push_with(bytes, hash, limit, LIMIT_INTERVAL, on_wait)
+        self.push_side(bytes, hash, limit, LIMIT_INTERVAL, on_wait, false)
     }
 
+    /// The tests' name for a push with an explicit wait interval.
     fn push_with(
+        &self,
+        bytes: Vec<u8>,
+        hash: blake3::Hash,
+        limit: impl FnMut() -> usize,
+        interval: Duration,
+        on_wait: impl FnMut(),
+    ) -> Result<()> {
+        self.push_side(bytes, hash, limit, interval, on_wait, false)
+    }
+
+    /// Pushes to the priority side, taken first: for the shaders of the
+    /// pipelines an earlier session drew.
+    fn push_front(
+        &self,
+        bytes: Vec<u8>,
+        hash: blake3::Hash,
+        limit: impl FnMut() -> usize,
+        on_wait: impl FnMut(),
+    ) -> Result<()> {
+        self.push_side(bytes, hash, limit, LIMIT_INTERVAL, on_wait, true)
+    }
+
+    fn push_side(
         &self,
         bytes: Vec<u8>,
         hash: blake3::Hash,
         mut limit: impl FnMut() -> usize,
         interval: Duration,
         mut on_wait: impl FnMut(),
+        front: bool,
     ) -> Result<()> {
         let size = bytes.capacity();
         let interval = interval.max(Duration::from_millis(1));
@@ -138,7 +167,11 @@ impl Queue {
                 .0;
         }
         q.bytes += size;
-        q.waiting.push_back((bytes, hash));
+        if front {
+            q.priority.push_back((bytes, hash));
+        } else {
+            q.waiting.push_back((bytes, hash));
+        }
         self.ready.notify_one();
         Ok(())
     }
@@ -146,7 +179,7 @@ impl Queue {
     fn take(&self, budget: &impl Fn() -> (usize, Option<MemoryLimit>)) -> Option<(Vec<u8>, blake3::Hash)> {
         let mut q = lock(&self.state);
         loop {
-            if q.waiting.is_empty() {
+            if q.priority.is_empty() && q.waiting.is_empty() {
                 if q.closed {
                     return None;
                 }
@@ -171,7 +204,7 @@ impl Queue {
                 .unwrap_or_else(|e| e.into_inner())
                 .0;
         }
-        let bytes = q.waiting.pop_front()?;
+        let bytes = q.priority.pop_front().or_else(|| q.waiting.pop_front())?;
         q.active += 1;
         Some(bytes)
     }
@@ -191,7 +224,7 @@ impl Queue {
         let mut q = lock(&self.state);
         loop {
             let now = Instant::now();
-            let drained = q.closed && q.waiting.is_empty();
+            let drained = q.closed && q.priority.is_empty() && q.waiting.is_empty();
             if q.limit != reported && (drained || now >= next_limit) {
                 let limit = q.limit;
                 drop(q);
@@ -235,7 +268,7 @@ impl Queue {
         let mut q = lock(&self.state);
         q.bytes -= size;
         q.active -= 1;
-        if q.closed && q.active == 0 && q.waiting.is_empty() {
+        if q.closed && q.active == 0 && q.priority.is_empty() && q.waiting.is_empty() {
             self.limit_changed.notify_one();
         }
         self.space.notify_one();
@@ -254,6 +287,7 @@ impl Drop for Close<'_> {
         q.closed = true;
         if std::thread::panicking() {
             q.aborted = true;
+            q.priority.clear();
             q.waiting.clear();
         }
         self.0.ready.notify_all();
@@ -609,7 +643,15 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
             &paths,
             |bytes, hash, on_wait| {
                 let before = Instant::now();
-                queue.push(bytes, hash, || byte_budget(slots().0), on_wait)?;
+                // The pipelines an earlier session drew go to the priority
+                // side: the gameplay's own shaders finish first, so a short
+                // or interrupted preparation has already warmed them.
+                let name = hash.to_hex();
+                if !drawn.is_empty() && drawn.contains(&name[..16]) {
+                    queue.push_front(bytes, hash, || byte_budget(slots().0), on_wait)?;
+                } else {
+                    queue.push(bytes, hash, || byte_budget(slots().0), on_wait)?;
+                }
                 blocked += before.elapsed();
                 Ok(())
             },
@@ -754,6 +796,21 @@ mod tests {
         stats.record(None, PipelineCheck::NotRequested);
         stats.report_completion(emit);
         assert_eq!(lines, ["PROGRESS 0/1", "PROGRESS 1/1"]);
+    }
+
+    #[test]
+    fn the_priority_side_is_taken_before_the_scan_order() {
+        let queue = Queue::default();
+        // Discovery's own order first, then a drawn shader pushed to the
+        // priority side: it comes back first.
+        queue.push(vec![1], blake3::hash(&[1]), || 1024, || {}).unwrap();
+        queue.push_front(vec![2], blake3::hash(&[2]), || 1024, || {}).unwrap();
+        let (job, _) = queue.take(&|| (1024, None)).unwrap();
+        assert_eq!(job, vec![2]);
+        let (job, _) = queue.take(&|| (1024, None)).unwrap();
+        assert_eq!(job, vec![1]);
+        // Both sides count against the byte budget: a drained queue is empty.
+        assert!(queue.take(&|| (0, None)).is_none());
     }
 
     #[test]
