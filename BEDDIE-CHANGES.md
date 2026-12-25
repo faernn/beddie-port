@@ -89,6 +89,21 @@ Kaynak: clancy-larp 2.1.0 (`hitch.rs` `DriverCall`, `stall.rs` örnekleyici, GPL
 
 Ölçülmeyen (bilinçli): tek koşuda A/B (`LARP_AB`) — Beddie'nin anahtarları ilk kullanımda `OnceLock`'a yazılır, koşu içinde çevirmek dürüst sonuç vermez; iki koşullu karşılaştırma launcher'ın iki ayrı açılışıyla yapılmalı. Takılma "olayı" kümeleme (PengVIn `incidents.rs`) ayrı bir iş: günlük son işlemesi olarak düşünülecek.
 
+## Dal B: VRAM paketi, birinci bölüm (2.0, Dal A ve Dal D üstünde)
+
+Kaynaklar: VODKA 0.9.1, Tequila 2fa71e6, LarpCity. **Hiçbiri oyunda ölçülmedi.**
+
+| Ne | Varsayılan | Anahtar | Nereden |
+|---|---|---|---|
+| RAM azken yükleme heap'leri kırpma iş parçacığında yok edilmez: bırakma iş parçacığı onları teker teker alır, yeri olmayan kalır (`heaps.rs` `SHARED_SHORT`, `defers`, `defer_heap`; `reserve_release` artık yalnız paylaşılan video belleği kıtken reddeder) | açık | `LARP_UPLOAD_ARENA_SHARED` aynen | VODKA 0.9.1 f1a64c91 + 5c40aa0c, Tequila 2fa71e6, GPL-3.0 |
+| Duran kare oluşturmanın komut listeleri kilitten sonra bırakılır (`dlssfg.rs` `drop_finished` listeleri döndürür, `switch` `(u32, Vec<OwnList>)`) | her zaman | — | VODKA 0.9.1 f68af5a0 + cb6da9f, Tequila 2fa71e6, GPL-3.0 |
+| Kart kopyalarının ölü kayıtları, serbest pencere yokken de budanır (`shadow.rs` `let_go_idle_with`) | her zaman | — | VODKA 0.9.1 4f04a5e (#5432), Tequila 2fa71e6, GPL-3.0 |
+| Kart bellek rezervasyonu reddedilince bir daha sorulmaz; beş reddedilmeden sonra vazgeçilir, başarıda sayaç sıfırlanır (`cardmem/share.rs`) | açık | `LARP_CARD_RESERVE` aynen | LarpCity `LARP_VRAM_RESERVE`'in beş-red kuralı |
+
+İncelenip zaten bu tabanda olanlar: elastik akış bütçesi (`pager.rs` `elastic_*`, LarpCity `LARP_STREAM_ELASTIC` ile aynı düzen; Dal A'daki RAM kilidiyle birleşti), bütçe sorgusu önbelleği (`cardmem.rs` `look()` 50 ms'lik `HELD`, PengVIn'in TTL'iyle aynı iş), VRAM rezervasyonu (`cardmem/share.rs`, LarpCity durum makinesinin sadeleştirilmişi), paylaşılan bellek bütçe koruması (`upload_spares`, Tequila'nın ayırdığı `SHARED_SHORT` hâli).
+
+Dal B'nin kalanı (ayrı iş): LMB'nin yaş-kademeli proaktif kırpıcısı (`cardmem/trim.rs`, WDDM spill guard ile; Beddie kırpma koduna bağlanmalı), Clancy'nin yükleme yeniden denemesi (`uploadretry.rs`, 323 satır), LarpCity #786'nın soğuk doku heap'lerine WDDM LOW önceliği (Beddie'nin `larp_d3d12ma` shim'ine heap listesi + son kullanım API'si eklemek gerekir), VODKA #5186/#5237 (sığ klon 0.9.0'ın öncesiyle gelmedi; tam klon istenir), Tequila 2fa71e6'nın shadow/texevents kısımları (0.9 ağacına yazılı, Beddie'nin `texevents.rs`'i arada 1.865 satır sapmış).
+
 ## 1.0
 
 - Launcher: logo, simge, renkler, görünüm görselleri, Exo 2 yazı tipi (OFL, `launcher/src/fonts/Exo2-OFL.txt`).
