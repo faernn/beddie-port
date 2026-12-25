@@ -66,8 +66,8 @@ Tamamlananlar (dal `3.0-rebase`, commit `3a002204`):
 - ✅ Tüm test failure'ları giderildi: larp-gpu 2823/2823, larp-hle 922/922, larp-game 107/107, larp-loader 65/65.
 
 Kalanlar:
-- `larp-gpu/overlay`: Beddie Türkçe words.rs/tr.txt + ember teması yeni `larp-overlay` crate'ine taşınacak; `fov.rs` F10 slider'ı yeni menu sistemine uyarlacak
-- `bufahead.rs` + `descriptor/host.rs` `ahead_range` çağrısı: upstream `submitahead` ile entegre edilecek
 - `heaps.rs` `card_ahead`×pressure: upstream `should_prefill_upload` Card'exclusive'unu Beddie ölçümüyle tekrar değerlendir
 - `cardmem.rs` `pressure_floor_capped`/`over_budget_floor`: upstream `kept_budget` sistemiyle birleştir
+- Launcher: 0.9.2'nin yeni sayfaları (benchmark, remap, PC-setup incelemesi, mod profilleri arayüzü) 3.1'de Beddie menüsüne bağlanacak — backend komutları birleşti, frontend Beddie 2.1
+- F10 menü metinlerinin Türkçesi (3.1)
 - Oyunda ölçüm: 2.1 taban vs 3.0-rebase aynı sahnede (karar: 3.0 damgası)
