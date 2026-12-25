@@ -1,4 +1,4 @@
-//! Validate the whole package before moving any installed files. Keep backups
+﻿//! Validate the whole package before moving any installed files. Keep backups
 //! until the new launcher starts successfully, including a separate running exe.
 use super::*;
 

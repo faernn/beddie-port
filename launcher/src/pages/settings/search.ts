@@ -1,5 +1,4 @@
-import { friendlyDescriptions, keybindGroups, launchFields, padActionOf, pathFields, segmentedTitleControls } from '../../controls'
-import { settingCopy } from './copy'
+import { friendlyDescriptions, keybindGroups, launchFields, pathFields, segmentedTitleControls } from '../../controls'
 import { t } from '../../i18n'
 import type { Definition } from '../../types'
 import { esc } from '../../ui'
@@ -29,14 +28,13 @@ export function searchAliases(key: string, def?: Definition): string[] {
   const path = pathFields.find(f => f.key === key)
   const action = actions.find(a => a.key === key)
   const parts = [
-    settingCopy[key]?.label, settingCopy[key]?.description, def?.label, friendlyDescriptions[key], def?.description, launch?.label, launch?.description,
-    action?.label, action?.description, path?.label, path?.help, padActionOf(key)?.label, padActionOf(key)?.about,
+    def?.label, friendlyDescriptions[key], def?.description, launch?.label, launch?.description,
+    action?.label, action?.description, path?.label, path?.help,
     ...(def?.choices ?? []), ...(launch?.choices?.flat() ?? []),
     ...(segmentedTitleControls[key] ?? []).map(o => o.label),
   ]
   if (key.startsWith('runner-')) parts.push('Launch overrides', 'Inherit')
-  if (key.startsWith('neural_rendering')) parts.push('DLSS5', 'DLSS 5')
-  if (key === 'gameDisplay') parts.push('Monitor')
+  if (key === 'neural_rendering' || key === 'neural_rendering_scale') parts.push('DLSS5', 'DLSS 5')
   if (key === 'importSaves') parts.push('Import saves')
   if (key === 'version') parts.push('Other versions', 'Previous versions')
   if (key === 'desktopShortcut') parts.push('Desktop shortcut', 'Create shortcut', 'Remove shortcut')

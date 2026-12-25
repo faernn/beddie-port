@@ -8,7 +8,6 @@ import {
   type Bootstrap,
   type Config,
   type Definition,
-  type GameDisplay,
   type Hardware,
   type LiveTelemetry,
   type LogFilter,
@@ -33,32 +32,21 @@ type NoticeAction = { label: string; action: string; primary?: boolean }
 class LauncherState {
   boot!: Bootstrap
   config!: Config
-  tab: Tab = 'Settings'
-  subTab = ''
+  tab: Tab = 'Play'
   hardware: Hardware | undefined
   hardwarePending = true
-  /** Connected displays, once listed. */
-  displays: GameDisplay[] | undefined
   settingsLoaded = false
-  vramObserved?: import('./budget').VramObserved
   values: Values = {}
   definitions = new Map<string, Definition>()
   process: DiagnosticStatus | undefined
   starting = false
   stopping = false
-  editingProfile = false
-  runtimeAuto?: ReturnType<typeof import('./runtime-auto').createRuntimeAuto>
-  coreMismatch?: import('./types').CoreMismatch
-  keptCorePair = ''
-  pairingBusy = false
   runtimeBusy = false
   runtimeLoading = false
   runtimeProgress: RuntimeProgress | undefined
   updateInfo: UpdateInfo | undefined
   updateChecking = false
   updateInstalling = false
-  /** A VIrage benchmark owns the game until it finishes. */
-  benchmarkActive = false
   updateRevision = 0
   updateProgress: UpdateProgress | undefined
   dismissedVersion = ''
@@ -68,7 +56,6 @@ class LauncherState {
   runtimesOpen = false
   runtimeRequest = 0
   settingsRequest = 0
-  pendingPaths: Set<Promise<boolean>> | undefined
   cacheEdit: CacheEdit | undefined
   cacheWrite: { value: string; done: Promise<void> } | undefined
   configQueue: Promise<void> = Promise.resolve()
@@ -112,8 +99,6 @@ class LauncherState {
   lastSaveFailure: { error: unknown } | undefined
   capturedButton: number | null = null
   capturingBind: { action: string; index: number | null } | null = null
-  /** The controller button row waiting for the button it is to press. */
-  capturingRemap: string | null = null
   lookKeysOpen = false
   telemetry: LiveTelemetry = { startedAt: null, fps: null, frameMs: null }
   shaderStats = new ShaderStats()
@@ -122,7 +107,6 @@ class LauncherState {
   modsBusy = false
   modsRequest = 0
   setupChecks: SetupCheck[] = []
-  recheckCore = false
   setupLoading = false
   setupRevision = 0
   passedChecksOpen = false

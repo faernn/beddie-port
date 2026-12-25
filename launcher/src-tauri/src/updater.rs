@@ -210,10 +210,12 @@ fn parse_semver(raw: &str) -> Option<SemVer> {
 }
 
 pub fn is_newer(current: &str, latest: &str) -> bool {
-    match (parse_semver(current), parse_semver(latest)) {
-        (Some(cur), Some(lat)) => lat > cur,
-        _ => false,
-    }
+    // Upstream 0.9.2's shape, used by the mod update check too.
+    compare_versions(current, latest).is_some_and(|ordering| ordering.is_lt())
+}
+
+pub(crate) fn compare_versions(current: &str, latest: &str) -> Option<Ordering> {
+    Some(parse_semver(current)?.cmp(&parse_semver(latest)?))
 }
 
 fn parse_checksum(contents: &str, filename: &str) -> Option<String> {
@@ -662,6 +664,12 @@ impl CloseGate {
 }
 
 static CLOSE_GATE: CloseGate = CloseGate(std::sync::Mutex::new(false));
+
+/// Whether an install holds the gate (upstream 0.9.2's shape, used by the
+/// window's close handler).
+pub fn busy() -> bool {
+    matches!(CLOSE_GATE.0.try_lock(), Err(std::sync::TryLockError::WouldBlock))
+}
 
 pub(crate) fn begin_file_transaction() -> Result<std::sync::MutexGuard<'static, bool>> {
     CLOSE_GATE.begin_install()
