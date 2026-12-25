@@ -77,6 +77,18 @@ Dokuz portun kaynağı (`_research/`) Karşılaştırma raporu `_research/PORT-R
 
 İncelenip zaten bu tabanda olanlar (ekleme gerekmedi): takma ad havuzu rezidans önceliği (`poolheap.rs` `alias_pool_high`, larpcity #3789/#4650), RT `PREFER_FAST_TRACE` (`rt.rs` `LARP_RT_FAST_TRACE`, TLAS-only varsayılan), DLSS preset K varsayılanı (`dlss.rs` `preset`), Oyna düğmesinin oyunda "durdur"a dönmesi ve ikinci başlatışın kilidi (`actionbar.ts`/`render.ts` `isBusyProcess`).
 
+## Dal D: ölçüm araçları (2.0 ve Dal A üstünde)
+
+Kaynak: clancy-larp 2.1.0 (`hitch.rs` `DriverCall`, `stall.rs` örnekleyici, GPL-3.0-or-later). Kart zaman dilimleri (`LARP_CARD_TIMES`), çökme anı yığın dökümü (`larp_loader::dump_stacks`), `LARP_STACKS` zamanlı döküm ve F9'un ayrıntı kâğıdı bu tabanda zaten vardı. **Hiçbiri oyunda ölçülmedi.**
+
+| Ne | Varsayılan | Anahtar | Nereden |
+|---|---|---|---|
+| Hitch satırı, çerçevedeki yavaş sürücü çağrılarını da yazar: zamanlanan çağrılar (gönderim, bellek önceliği, yerleşmiş doku) arasından 1 ms'yi aşanlar, en uzundan kısaya en çok beşi (`larp-gpu/src/drivercall.rs`; zamanlama yalnız `LARP_HITCH_MS` açıkken) | `LARP_HITCH_MS` kapalı gelir | hitch eşiği 0'a çekilince hiçbir çağrı zamanlanmaz | Clancy `DriverCall`, GPL-3.0; sarma noktaları Beddie'nin kendi gönderim/öncelik/doku yollarına yazıldı |
+| `LARP_HITCH_STACKS=<ms>`: bir kare bu kadar sürdüğünde her iş parçacığının yığını alınır, aynı karede 50 ms'de bir (karede en çok 20, koşuda 400 örnek), karenin sonunda ya da son örnekten sonra günlüğe yazılır; bir örnekten öbürüne yerinde duran iş parçacığı yalnız numarasıyla anılır (`stall.rs` `start_hitch_stacks`, `larp_loader::stacks.rs` `sample_stacks`) | kapalı | `LARP_HITCH_STACKS=90` gibi | Clancy `CLANCY_HITCH_STACKS`, GPL-3.0; yığın yürüyüşü bu tabanın `crash.rs` `walk_frames`'iyledir (kopyasız, kernel korumalı okuma) |
+| "Times between presents" satırına 1% ve 99.9% eklendi (`host.rs` `intervals_line`); launcher'ın satır okuyan regex'leri değişmedi | her zaman | — | Bogdy'nin `frame-stats` 1%/0.1% kuralı |
+
+Ölçülmeyen (bilinçli): tek koşuda A/B (`LARP_AB`) — Beddie'nin anahtarları ilk kullanımda `OnceLock`'a yazılır, koşu içinde çevirmek dürüst sonuç vermez; iki koşullu karşılaştırma launcher'ın iki ayrı açılışıyla yapılmalı. Takılma "olayı" kümeleme (PengVIn `incidents.rs`) ayrı bir iş: günlük son işlemesi olarak düşünülecek.
+
 ## 1.0
 
 - Launcher: logo, simge, renkler, görünüm görselleri, Exo 2 yazı tipi (OFL, `launcher/src/fonts/Exo2-OFL.txt`).
