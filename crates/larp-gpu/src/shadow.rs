@@ -2137,6 +2137,12 @@ fn let_go_idle_with<T>(
     let have_windows = !loose.read().unwrap_or_else(|e| e.into_inner()).is_empty();
     let available = sample(have_windows);
     if !have_windows {
+        // Registered buffers also add weak entries to CARDED: those go even
+        // where there is no loose window to look at (VODKA v0.9.1 #5432 via
+        // Tequila 2fa71e6).
+        if let Ok(mut carded) = carded.try_lock() {
+            carded.retain(|weak| weak.strong_count() > 0);
+        }
         return;
     }
     let idle_ms = crate::host::ram_idle_ms(available);
@@ -6480,6 +6486,34 @@ mod idle_sweep_tests {
         );
         assert!(carded.lock().unwrap().is_empty());
         assert_eq!(loose.read().unwrap().len(), 1);
+    }
+
+    // VODKA v0.9.1 #5432: the carded list is pruned with no loose window
+    // either, and a live entry stays.
+    #[test]
+    fn empty_window_sweep_still_prunes_dead_carded_entries() {
+        let loose = RwLock::new(BTreeMap::<(u64, u64), Arc<i32>>::new());
+        let live = Arc::new(7);
+        let dead = Arc::new(0);
+        let carded = Mutex::new(vec![Arc::downgrade(&dead), Arc::downgrade(&live)]);
+        drop(dead);
+        let sampled = std::sync::atomic::AtomicBool::new(false);
+        let_go_idle_with(
+            &loose,
+            &carded,
+            |have_windows| {
+                assert!(!have_windows);
+                sampled.store(true, Ordering::Relaxed);
+                None
+            },
+            |_, _| panic!("pre-filter ran with no windows"),
+            |_, _| panic!("idle check ran with no windows"),
+            |_| panic!("retired an empty batch"),
+        );
+        assert!(sampled.load(Ordering::Relaxed));
+        let cards = carded.lock().unwrap();
+        assert_eq!(cards.len(), 1);
+        assert!(cards[0].ptr_eq(&Arc::downgrade(&live)));
     }
 
     #[test]
