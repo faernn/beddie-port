@@ -338,8 +338,8 @@ fn selection() -> u64 {
 }
 
 /// DLSS or FSR answers as the title was last told, or as asked before it
-/// was told anything (for the settings menu).
-pub(crate) fn on() -> bool {
+/// was told anything (for the settings menu and the settings layer's holds).
+pub fn on() -> bool {
     upscaler() != OWN
 }
 

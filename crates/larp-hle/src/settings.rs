@@ -900,6 +900,17 @@ fn is_draw_scale_controlled(key: &str) -> bool {
     matches!(key, "lod_scale" | "grass_lod" | "small_cull_threshold")
 }
 
+/// Whether the title's own hand sharpness of textures (`manual_mip_bias`:
+/// −1.5 levels on Series S, 0 on Series X) is held at 0. It is made for the
+/// title's own upscaler; under ours it draws fine patterns too sharp, as
+/// stripes and dots that change with every frame. A value of the player's
+/// (in the file or the environment) always stands; `LARP_TITLE_MIP_BIAS=1`
+/// keeps the title's (Tequila e314476, GPL-3.0-or-later).
+fn title_mip_bias_held() -> bool {
+    !std::env::var("LARP_TITLE_MIP_BIAS").is_ok_and(|v| v.trim() == "1")
+        && larp_gpu::dlss::on()
+}
+
 fn draw_scale_value(opts: &[Opt]) -> Option<f64> {
     opts.iter()
         .find(|o| o.def.target == Target::DrawScale)
@@ -996,6 +1007,27 @@ pub unsafe fn applying(block: *mut u8) {
                     || !(draw_scale.is_some() && is_draw_scale_controlled(o.def.key))
                 {
                     o.title = Some(was);
+                }
+                // The title's hand sharpness under our upscaler is held at 0
+                // (the Series S's −1.5 draws fine patterns as stripes and
+                // dots that change with every frame); a value of the
+                // player's lands in the other arm and always stands.
+                if o.def.key == "manual_mip_bias"
+                    && let Some(t) = o.title
+                    && t < 0.0
+                {
+                    let want = if title_mip_bias_held() { 0.0 } else { t };
+                    if (was - want).abs() > 1e-4 {
+                        // SAFETY: as above, and writable (the caller).
+                        unsafe { put(block, o.def.target, want) };
+                        static SAID: std::sync::Once = std::sync::Once::new();
+                        SAID.call_once(|| {
+                            tracing::info!(
+                                title = t,
+                                "settings: manual_mip_bias held at 0 under our upscaler (LARP_TITLE_MIP_BIAS=1 keeps the title's)"
+                            )
+                        });
+                    }
                 }
             }
             Some(v) => {
