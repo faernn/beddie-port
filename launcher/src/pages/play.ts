@@ -133,6 +133,11 @@ function renderFactsBarInner(): string {
   const problems = state.setupChecks.filter(check => check.status === 'bad' || check.status === 'warn').length
   const gameProblem = state.setupChecks.some(check => check.id === 'gamefiles' && check.status === 'bad')
   const facts: string[] = []
+  if (state.process?.crash && !state.config.launch.safeStart) {
+    facts.push(fact('safe', 'warn', t('The game crashed. Play the next start safe'), 'data-action="safe-start"'))
+  } else if (state.config.launch.safeStart) {
+    facts.push(fact('safe', 'ok', t('Playing safe: frame generation and ray tracing are off — Undo'), 'data-action="safe-start"'))
+  }
   if (gameProblem) facts.push(fact('game', 'warn', t('Game folder'), `data-jump-settings="game" data-focus-path="gameDir" title="${esc(state.config.paths.gameDir)}"`))
   if (state.saveOffer) facts.push(fact('saves', 'ok', t('Saves found: {0}. Bring them over', t(state.saveOffer.label)), 'data-tab="Saves"'))
   if (state.runtimesChecked && pending.length) facts.push(fact('runtimes', 'warn', t('Runtimes · {0} pending', pending.length), 'data-tab="Runtimes"'))

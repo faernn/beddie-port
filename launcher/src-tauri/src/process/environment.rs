@@ -364,6 +364,16 @@ pub(super) fn build(
     child
         .env("LARP_RT", "hardware")
         .env("LARP_ULTRAWIDE", if launch.ultrawide { "1" } else { "0" });
+    // Safe start (Bogdy's safemode): after a crash the next start keeps to
+    // what rarely fails — frame generation and ray tracing off, streamed
+    // textures one band below. It stays until a session ends without a
+    // crash, or the player turns it off on the Play page.
+    if kind == Kind::Play && launch.safe_start {
+        child
+            .env("LARP_FRAME_GENERATION", "0")
+            .env("LARP_RT", "off")
+            .env("LARP_TEXTURE_DETAIL", "1");
+    }
     // Optional mods never block shader preparation or Play. A missing
     // custom folder is reported in Mods and can be cleared there.
     if kind == Kind::Play || !crate::platform::WRAPPED {

@@ -116,6 +116,10 @@ pub struct LaunchOptions {
     pub dstorage_cache_gb: Option<u64>,
     pub use_mfg_unlocker: bool,
     pub mfg_unlocker: PathBuf,
+    /// Beddie: after a crash, the next start keeps frame generation and ray
+    /// tracing off and the streamed textures a band below, until a session
+    /// ends without one. Set from the Play page.
+    pub safe_start: bool,
 }
 
 impl Default for LaunchOptions {
@@ -156,6 +160,7 @@ impl Default for LaunchOptions {
             dstorage_cache_gb: None,
             use_mfg_unlocker: true,
             mfg_unlocker: PathBuf::new(),
+            safe_start: false,
         }
     }
 }

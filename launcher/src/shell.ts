@@ -556,6 +556,15 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'advice-undo':
       undoPlayTuning()
       break
+    case 'safe-start': {
+      // Bogdy's safemode: after a crash the next start keeps to what rarely
+      // fails, until a session ends without one or the player undoes it.
+      const on = !state.config.launch.safeStart
+      state.config.launch.safeStart = on
+      await saveConfig(on ? t('Safe start') : t('Safe start off'))
+      updateFactsBar()
+      break
+    }
     case 'graphics-preset':
       applyGraphicsPreset(triggerBtn?.dataset.profile ?? '')
       break

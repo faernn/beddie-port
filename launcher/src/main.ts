@@ -464,6 +464,11 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
     if (!hasSummary) showProcessResult(state.process)
     if (state.process.kind === 'play') {
       playtimeFlush()
+      // Safe start: a session that ended of its own turns it back off.
+      if (!state.process.crash && state.config.launch.safeStart) {
+        state.config.launch.safeStart = false
+        void saveConfig(t('Safe start off'))
+      }
       if (state.tab === 'Saves') void refreshSaveSources()
       void finishPlaySession(state.process)
       void refreshBindings()
