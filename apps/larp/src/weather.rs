@@ -10,9 +10,9 @@
 //! at runtime from the title's own loaded in-memory `SetEntry` / `CycleEntry` /
 //! `DayPattern` tables — no title data tables or asset strings are embedded.
 //!
-//! Opt-in: the fixes are installed only when `LARP_WEATHER_FIX=1` and this
-//! build has a weather hook table (`larp_game::hooks::Hooks::weather`). They
-//! are not installed, and no state of theirs is armed, otherwise.
+//! On unless `LARP_WEATHER_FIX=0`: the fixes are installed when this build
+//! has a weather hook table (`larp_game::hooks::Hooks::weather`). With the
+//! variable at `0` they are not installed, and no state of theirs is armed.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -1092,12 +1092,13 @@ extern "system" fn hook_update_dynamic() {
 // Installation
 // ---------------------------------------------------------------------------
 
-/// Whether `LARP_WEATHER_FIX` asks for the fixes: opt-in, only when it is `1`.
+/// Whether `LARP_WEATHER_FIX` asks for the fixes: on unless it is `0` or
+/// `off` (Tequila 0.5.0 made them the default).
 ///
-/// The fixes patch a module of the title in memory and arm a season sync and a
-/// watchdog of their own, so they stay off until the user asks for them.
+/// The fixes patch a module of the title in memory and arm a season sync and
+/// a watchdog of their own; `LARP_WEATHER_FIX=0` keeps the title as it is.
 fn parse_enabled(value: Option<&str>) -> bool {
-    value.is_some_and(|v| v.trim() == "1")
+    !matches!(value.map(str::trim), Some("0" | "off"))
 }
 
 fn env_enabled() -> bool {
@@ -1162,7 +1163,7 @@ unsafe fn restore_code_bytes(target: usize, orig: &[u8]) {
 /// Call before the title runs.
 pub fn install(blake3_hex: &str, base: usize) {
     if !env_enabled() {
-        tracing::debug!("weather: not installed (LARP_WEATHER_FIX=1 installs the fixes)");
+        tracing::debug!("weather: not installed (LARP_WEATHER_FIX=0 keeps the fixes out)");
         return;
     }
     let Some(w) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.weather) else {
@@ -1290,17 +1291,17 @@ pub fn install(blake3_hex: &str, base: usize) {
 mod tests {
     use super::{AT, AtomicUsize, Ordering, install_all_atomic, parse_enabled};
 
-    /// The fixes are opt-in: unset, and everything but `1`, leaves the title
-    /// exactly as it is.
+    /// The fixes are on unless the variable says `0` or `off`.
     #[test]
-    fn weather_fix_is_opt_in() {
-        assert!(!parse_enabled(None));
-        assert!(!parse_enabled(Some("")));
-        assert!(!parse_enabled(Some("0")));
-        assert!(!parse_enabled(Some("off")));
-        assert!(!parse_enabled(Some("true")));
+    fn weather_fix_is_on_by_default() {
+        assert!(parse_enabled(None));
+        assert!(parse_enabled(Some("")));
         assert!(parse_enabled(Some("1")));
         assert!(parse_enabled(Some(" 1 ")));
+        assert!(parse_enabled(Some("true")));
+        assert!(!parse_enabled(Some("0")));
+        assert!(!parse_enabled(Some("off")));
+        assert!(!parse_enabled(Some(" 0 ")));
     }
 
     /// If any detour fails mid-install, every previously placed patch/detour

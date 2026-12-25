@@ -445,6 +445,9 @@ pub(super) fn build(
     }
     if launch.weather_fix {
         child.env("LARP_WEATHER_FIX", "1");
+    } else {
+        // The engine's own default is on (Tequila 0.5.0); say so explicitly.
+        child.env("LARP_WEATHER_FIX", "0");
     }
     if kind == Kind::Play && launch.rain_fix {
         child.env("LARP_RAIN_FIX", "1");
