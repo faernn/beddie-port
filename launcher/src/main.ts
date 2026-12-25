@@ -9,6 +9,7 @@ import { type ModChange } from './mods'
 import { firstRunProcessChanged, runFirstRunAction } from './pages/first-run'
 import { chooseFirstLook } from './graphics-presets'
 import { finishPlaySession } from './play-coach'
+import { playtimeFlush, playtimeTick } from './playtime'
 import { editShortcut, setWindowPreference } from './pages/settings-launcher-rows'
 import {
   commitCapturedKey,
@@ -422,6 +423,7 @@ function wireEvents(): void {
 
   window.setInterval(() => {
     if (!state.process?.active || !state.telemetry.startedAt) return
+    playtimeTick()
     updateTopbarLiveChip()
     updateShaderDrawer()
   }, 1000)
@@ -461,6 +463,7 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
       !state.process.failed && !state.process.cancelled && state.shaderStats.newlyTranslated != null
     if (!hasSummary) showProcessResult(state.process)
     if (state.process.kind === 'play') {
+      playtimeFlush()
       if (state.tab === 'Saves') void refreshSaveSources()
       void finishPlaySession(state.process)
       void refreshBindings()

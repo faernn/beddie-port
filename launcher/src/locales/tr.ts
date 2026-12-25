@@ -137,6 +137,7 @@ export default {
   "System": "Sistem",
   "Logs": "Günlükler",
   "Changes here apply the next time you start the game. Press F10 in game to change settings now.": "Değişiklikler oyunu bir sonraki başlatışınızda uygulanır. Ayarları hemen değiştirmek için oyunda F10'a basın.",
+  "In the game so far: {0}": "Bu bilgisayarda şu ana dek oyunda: {0}",
   "The game closed unexpectedly": "Oyun beklenmedik şekilde kapandı",
   "Problems": "Sorunlar",
   "Copy diagnostics": "Tanılama verilerini kopyala",

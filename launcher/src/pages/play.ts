@@ -4,6 +4,7 @@ import { updateFrameMetrics } from '../frameMetrics'
 import { graphicsPresets, matchesPreset, presetOverrides } from '../graphics-presets'
 import { getLanguage, t } from '../i18n'
 import { beginPlaySession, readPlaySession, updatePlayAdvice } from '../play-coach'
+import { playtimeText } from '../playtime'
 import {
   compactGpuName,
   displayChoice,
@@ -108,7 +109,11 @@ function isPlaying(): boolean {
 }
 
 function playHeading(): [string, string] {
-  if (isPlaying()) return [t('Playing'), t('Changes here apply the next time you start the game. Press F10 in game to change settings now.')]
+  if (isPlaying()) {
+    const total = playtimeText()
+    const subtitle = t('Changes here apply the next time you start the game. Press F10 in game to change settings now.')
+    return [t('Playing'), total ? `${subtitle} · ${t('In the game so far: {0}', total)}` : subtitle]
+  }
   if (showFirstRun()) return [t('Set up Beddie'), firstRunSubtitle()]
   if (state.process?.crash) {
     return [t('The game closed unexpectedly'), '']
