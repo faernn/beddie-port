@@ -1321,10 +1321,12 @@ pub(crate) fn removal_note() -> String {
 }
 
 /// `dump` prints every thread's stack (`larp_loader::dump_stacks`); the
+/// `dump` logs every thread's stack (`larp_loader::dump_stacks`); the
 /// stall observer calls it once a run, at its second report of a stall
-/// (`crate::stall`).
-pub fn stacks_at_stall(dump: fn()) {
-    crate::stall::stacks_with(dump);
+/// (`crate::stall`). `sample` keeps them or logs the kept ones
+/// (`larp_loader::sample_stacks`), for a long frame (`LARP_HITCH_STACKS`).
+pub fn stacks_at_stall(dump: fn(), sample: fn(Option<String>)) {
+    crate::stall::stacks_with(dump, sample);
 }
 
 /// Keeps compiled host pipelines, and the list of the pipelines the title

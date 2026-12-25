@@ -15890,14 +15890,16 @@ impl Meter {
                 f64::from(sorted[((sorted.len() - 1) as f64 * share).round() as usize]) / 1e3
             };
             tracing::info!(
-                "times between presents over {} frames: shortest {:.1} ms, median {:.1}, 95th percentile {:.1}, 99th \
-                 {:.1}, longest {:.1}; change from one to the next: median {:.1} ms, 95th percentile {:.1}, largest {:.1}; \
+                "times between presents over {} frames: shortest {:.1} ms, 1% {:.1}, median {:.1}, 95th percentile {:.1}, 99th \
+                 {:.1}, 99.9th {:.1}, longest {:.1}; change from one to the next: median {:.1} ms, 95th percentile {:.1}, largest {:.1}; \
                  total interval {} us",
                 times.len(),
                 at(&times, 0.0),
+                at(&times, 0.01),
                 at(&times, 0.5),
                 at(&times, 0.95),
                 at(&times, 0.99),
+                at(&times, 0.999),
                 at(&times, 1.0),
                 at(&steps, 0.5),
                 at(&steps, 0.95),
@@ -15918,6 +15920,8 @@ impl Meter {
         let drawn_now = crate::draw::drawn();
         let frame_draws = drawn_now.saturating_sub(HITCH_DRAWN_PREV.swap(drawn_now, Ordering::Relaxed));
         let thresh = hitch_threshold_us();
+        crate::drivercall::set_on(thresh);
+        let slow_driver = if thresh != 0 { crate::drivercall::take_since_present() } else { Vec::new() };
         let [copies, back] = if thresh != 0 {
             [
                 self.prep_copies.sample(PREPARING.each_ref().map(|v| v.load(Ordering::Relaxed))),
@@ -15948,6 +15952,7 @@ impl Meter {
                     copies_mb = format_args!("{:.2}", copies[1] as f64 / 1e6),
                     copyback_ms = format_args!("{:.1}", back[0] as f64 / 1e3),
                     copyback_mb = format_args!("{:.2}", back[1] as f64 / 1e6),
+                    driver = crate::drivercall::part(&slow_driver),
                     draws = frame_draws,
                     making = crate::pipeline::making(),
                     "hitch: frame interval exceeded threshold"

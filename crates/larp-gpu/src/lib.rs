@@ -83,6 +83,7 @@ pub mod descriptor;
 pub mod device;
 mod draw;
 mod drivercache;
+mod drivercall;
 pub mod dxgi;
 pub mod fence;
 pub mod frame;

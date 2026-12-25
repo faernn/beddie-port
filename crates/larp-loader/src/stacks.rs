@@ -1,9 +1,12 @@
 //! Where every thread is: `LARP_STACKS=<seconds>[,<seconds>...]` prints
 //! each thread's unwound stack as `module+rva` that many seconds after
-//! [`dump_stacks_on_schedule`], to find what a title waits on.
+//! [`dump_stacks_on_schedule`], to find what a title waits on. For a long
+//! frame, [`sample_stacks`] keeps every thread's stack and prints the kept
+//! ones at the frame's end, a thread that stands where the sample before
+//! had it by its id alone (the sampler of the layer's hitch watcher;
+//! adapted from clancy-larp 2.1.0 `stacks.rs`, GPL-3.0-or-later).
 
 use std::ffi::c_void;
-use std::io::Write;
 
 use windows_sys::Wdk::System::Threading::{
     NtQueryInformationThread, ThreadBasicInformation, ThreadQuerySetWin32StartAddress,
@@ -58,10 +61,27 @@ struct BasicInfo {
 #[repr(C, align(16))]
 struct Aligned(CONTEXT);
 
-/// Prints every other thread's stack to stderr. Each thread is suspended
-/// only while its context is read and unwound into a buffer allocated
-/// beforehand (it may hold the heap lock).
+/// Logs every other thread's stack, each as soon as it is taken: the
+/// process may end before the last. Each thread is suspended only while
+/// its context is read and unwound into a buffer allocated beforehand (it
+/// may hold the heap lock).
 pub fn dump_stacks() {
+    walk(|count| tracing::info!("larp: stacks of {count} threads"), |stack| print(&stack));
+}
+
+/// A thread's stack as [`frames_of`] found it.
+struct Stack {
+    id: u32,
+    name: String,
+    start: usize,
+    /// Current and base.
+    priority: (i32, i32),
+    frames: Vec<u64>,
+}
+
+/// With a line that says how many: takes every other thread's stack and
+/// gives it to `each` as it is taken.
+fn walk(begin: impl FnOnce(usize), mut each: impl FnMut(Stack)) {
     // SAFETY: plain queries and a snapshot of this process's threads.
     let (me, process, snapshot) = unsafe {
         (
@@ -88,8 +108,7 @@ pub fn dump_stacks() {
     }
     // SAFETY: we opened it.
     unsafe { CloseHandle(snapshot) };
-    let mut stderr = std::io::stderr();
-    let _ = writeln!(stderr, "larp: stacks of {} threads", ids.len());
+    begin(ids.len());
     for id in ids {
         // SAFETY: opens a thread of our own process.
         let thread = unsafe {
@@ -102,18 +121,62 @@ pub fn dump_stacks() {
         if thread.is_null() {
             continue;
         }
-        let (frames, (priority, base)) = frames_of(thread);
-        let _ = writeln!(
-            stderr,
-            "  thread {id} \"{}\" start {} priority {priority} (base {base})",
-            name_of(thread),
-            locate(start_of(thread))
-        );
-        for (i, pc) in frames.into_iter().enumerate() {
-            let _ = writeln!(stderr, "    #{i:<2} {}", locate(pc as usize));
-        }
+        let (frames, priority) = frames_of(thread);
+        each(Stack {
+            id,
+            name: name_of(thread),
+            start: start_of(thread),
+            priority,
+            frames,
+        });
         // SAFETY: we opened it.
         unsafe { CloseHandle(thread) };
+    }
+}
+
+fn print(s: &Stack) {
+    let mut out = format!(
+        "  thread {} \"{}\" start {} priority {} (base {})",
+        s.id,
+        s.name,
+        locate(s.start),
+        s.priority.0,
+        s.priority.1
+    );
+    for (i, &pc) in s.frames.iter().enumerate() {
+        out.push_str(&format!("\n    #{i:<2} {}", locate(pc as usize)));
+    }
+    tracing::info!("{out}");
+}
+
+/// Whether thread `now` has the very stack it had in the sample `before`.
+fn stands(now: &Stack, before: &[Stack]) -> bool {
+    before.iter().any(|b| b.id == now.id && b.frames == now.frames)
+}
+
+/// With a line that says when: takes every other thread's stack and keeps
+/// it. With `None`: logs what was kept, each sample under its line, a
+/// thread that stands where the sample before had it by its id alone.
+/// Naming the places takes longer than the stop being looked at, so that
+/// part waits for the frame's end.
+pub fn sample_stacks(when: Option<String>) {
+    static KEPT: std::sync::Mutex<Vec<(String, Vec<Stack>)>> = std::sync::Mutex::new(Vec::new());
+    if let Some(when) = when {
+        let mut stacks = Vec::new();
+        walk(|_| (), |s| stacks.push(s));
+        KEPT.lock().unwrap_or_else(|e| e.into_inner()).push((when, stacks));
+        return;
+    }
+    let kept = std::mem::take(&mut *KEPT.lock().unwrap_or_else(|e| e.into_inner()));
+    for (i, (when, stacks)) in kept.iter().enumerate() {
+        tracing::info!("hitch stacks: {when}: stacks of {} threads", stacks.len());
+        let before = i.checked_sub(1).map(|b| &kept[b].1[..]).unwrap_or_default();
+        let (same, moved): (Vec<_>, Vec<_>) = stacks.iter().partition(|s| stands(s, before));
+        moved.into_iter().for_each(print);
+        if !same.is_empty() {
+            let ids: Vec<String> = same.iter().map(|s| s.id.to_string()).collect();
+            tracing::info!("  as before: {}", ids.join(" "));
+        }
     }
 }
 

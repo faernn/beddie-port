@@ -247,9 +247,11 @@ fn after_s() -> u64 {
     *S.get_or_init(|| std::env::var("LARP_STALL_S").ok().and_then(|v| v.parse().ok()).unwrap_or(20))
 }
 
-/// Starts the thread that watches for stalls, once.
+/// Starts the thread that watches for stalls, once, and the one that takes
+/// every thread's stack while a long frame lasts ([`start_hitch_stacks`]).
 pub(crate) fn start() {
     static ONCE: std::sync::Once = std::sync::Once::new();
+    start_hitch_stacks();
     if after_s() == 0 {
         return;
     }
@@ -291,12 +293,72 @@ pub(crate) fn start() {
 }
 
 /// What prints every thread's stack (`larp_loader::dump_stacks`,
-/// [`stacks_with`]).
+/// [`stacks_with`]), and what keeps a sample's stacks and logs the kept
+/// ones at the frame's end (`larp_loader::sample_stacks`).
 static STACKS: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+static SAMPLE: std::sync::OnceLock<fn(Option<String>)> = std::sync::OnceLock::new();
 
-/// Keeps `dump` for [`stacks`].
-pub(crate) fn stacks_with(dump: fn()) {
+/// Keeps `dump` for [`stacks`] and `sample` for [`start_hitch_stacks`].
+pub(crate) fn stacks_with(dump: fn(), sample: fn(Option<String>)) {
     let _ = STACKS.set(dump);
+    let _ = SAMPLE.set(sample);
+}
+
+/// `LARP_HITCH_STACKS=<ms>`: how long a frame may take before every
+/// thread's stack is taken; unset, `0` or not a number, none is.
+fn hitch_stacks_ms(value: Option<&str>) -> Option<u64> {
+    value.and_then(|v| v.trim().parse().ok()).filter(|&ms| ms > 0)
+}
+
+/// The most samples of a frame, [`HITCH_STACKS_EVERY_MS`] apart, and of a run.
+const HITCH_STACKS_A_FRAME: u64 = 20;
+const HITCH_STACKS_A_RUN: u32 = 400;
+const HITCH_STACKS_EVERY_MS: u64 = 50;
+
+/// Whether a frame that has taken `ms` is due sample `done + 1`, the first
+/// of them due at `from`.
+fn hitch_stacks_due(ms: u64, from: u64, done: u64) -> bool {
+    done < HITCH_STACKS_A_FRAME && ms >= from + done * HITCH_STACKS_EVERY_MS
+}
+
+/// Starts, once and only when asked ([`hitch_stacks_ms`]), the thread that
+/// takes every thread's stack while a long frame lasts and logs the kept
+/// ones after it (or after its last sample): the hitch line says how much
+/// of the PC a frame used, and not which code a thread of it stood in
+/// (clancy-larp 2.1.0's `stall.rs`, GPL-3.0-or-later).
+fn start_hitch_stacks() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let Some(from) = hitch_stacks_ms(std::env::var("LARP_HITCH_STACKS").ok().as_deref()) else {
+            return;
+        };
+        tracing::info!(from, "stall: every thread's stack is taken while a frame lasts longer, logged after it or its last sample (LARP_HITCH_STACKS)");
+        let _ = std::thread::Builder::new().name("larp-hitch-stacks".into()).spawn(move || {
+            let (mut frame, mut since) = (crate::frame::current(), std::time::Instant::now());
+            let (mut done, mut run) = (0, 0u32);
+            while run < HITCH_STACKS_A_RUN {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                let now = crate::frame::current();
+                let Some(sample) = SAMPLE.get() else { continue };
+                if now != frame {
+                    if done > 0 && done < HITCH_STACKS_A_FRAME {
+                        sample(None);
+                    }
+                    // Looked at again: logging takes longer than a frame.
+                    (frame, since, done) = (crate::frame::current(), std::time::Instant::now(), 0);
+                    continue;
+                }
+                let ms = since.elapsed().as_millis() as u64;
+                if hitch_stacks_due(ms, from, done) {
+                    (done, run) = (done + 1, run + 1);
+                    sample(Some(format!("frame {frame} has taken {ms} ms")));
+                    if done == HITCH_STACKS_A_FRAME || run == HITCH_STACKS_A_RUN {
+                        sample(None);
+                    }
+                }
+            }
+        });
+    });
 }
 
 /// Every thread's stack, once per run: where each thread waits during a

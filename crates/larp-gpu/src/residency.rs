@@ -61,6 +61,7 @@ fn priorities_on() -> bool {
 /// Sets the priority of a committed resource or a heap in the card's memory,
 /// never of a placed resource (its heap has one). A refusal changes nothing.
 pub(crate) fn prioritize(object: &ID3D12Pageable, priority: Priority) {
+    let _took = crate::drivercall::DriverCall::of("a memory priority");
     static REFUSED: AtomicBool = AtomicBool::new(false);
     if !priorities_on() {
         return;
@@ -244,6 +245,7 @@ fn prune(p: &mut Paging, retired: &mut Vec<ID3D12Resource>) {
 /// The lists must be closed, valid for this queue, and their resources
 /// kept alive until the GPU completes the batch.
 pub(crate) unsafe fn execute(queue: &ID3D12CommandQueue, lists: &[Option<ID3D12CommandList>]) {
+    let _took = crate::drivercall::DriverCall::of("a submission");
     gate(queue);
     // SAFETY: the caller meets ExecuteCommandLists' requirements.
     unsafe { queue.ExecuteCommandLists(lists) };

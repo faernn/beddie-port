@@ -273,8 +273,9 @@ pub fn run(
     larp_hle::modules::kernel::report_host_aborts();
     larp_hle::modules::kernel::save_pipelines_on_console_close();
     larp_hle::runtime::use_console_timers();
-    // Every thread's stack when the title stops for good (the stall observer).
-    larp_hle::modules::d3d12x::stacks_at_stall(larp_loader::dump_stacks);
+    // Every thread's stack when the title stops for good (the stall observer),
+    // and while a frame lasts longer (`LARP_HITCH_STACKS`).
+    larp_hle::modules::d3d12x::stacks_at_stall(larp_loader::dump_stacks, larp_loader::sample_stacks);
     #[cfg(feature = "diagnostics")]
     diagnostics();
     // Before any hook: it aims the title's instructions at moved arrays, and a detour's copy of some would not follow.

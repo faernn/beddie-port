@@ -2357,6 +2357,7 @@ fn host_texture(
             let made = match place {
                 crate::poolheap::Where::Placed(pool_heap, offset) => {
                     let _zone = larp_tracy::zone!("host texture: CreatePlacedResource2");
+                    let _took = crate::drivercall::DriverCall::of("a placed texture");
                     // SAFETY: as the committed creation below, in a live heap at
                     // an offset of its layout's.
                     unsafe {
