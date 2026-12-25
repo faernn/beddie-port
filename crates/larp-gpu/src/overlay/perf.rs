@@ -227,6 +227,11 @@ fn vram([budget, used, ..]: [u64; 4]) -> larp_overlay::Vram {
     }
 }
 
+/// Beddie: the panel's word for `english` in its language.
+fn w(english: &'static str) -> &'static str {
+    super::words::t(english)
+}
+
 /// Keep up to six entries, including all omitted bytes in one share.
 /// DXGI and the allocator are sampled separately, so either total can lead.
 fn pools(account: &crate::hostmem::Account, used: u64) -> Vec<larp_overlay::Pool> {
@@ -241,17 +246,18 @@ fn pools(account: &crate::hostmem::Account, used: u64) -> Vec<larp_overlay::Pool
             break;
         }
         let name = match pool {
-            Pool::Streamed => "Streamed",
-            Pool::Textures => "Textures",
-            Pool::Geometry => "Geometry",
-            Pool::RayTracing => "Ray tracing",
-            Pool::Copies => "Copies",
-            Pool::Bind => "Bindings",
-            Pool::FrameGen => "Frame generation",
-            Pool::Sharpen => "Sharpening",
-            Pool::RayReconstruction => "Ray Reconstruction",
-            Pool::Upload => "Upload",
-            Pool::ReadBack => "Readback",
+            // Beddie: the pools' names say themselves in the panels' language.
+            Pool::Streamed => w("Streamed"),
+            Pool::Textures => w("Textures"),
+            Pool::Geometry => w("Geometry"),
+            Pool::RayTracing => w("Ray tracing"),
+            Pool::Copies => w("Copies"),
+            Pool::Bind => w("Bindings"),
+            Pool::FrameGen => w("Frame generation"),
+            Pool::Sharpen => w("Sharpening"),
+            Pool::RayReconstruction => w("Ray Reconstruction"),
+            Pool::Upload => w("Upload"),
+            Pool::ReadBack => w("Readback"),
             Pool::FedHeap | Pool::Diagnostics | Pool::AliasPool => continue,
         };
         entries.push(larp_overlay::Pool { name: name.into(), bytes });
@@ -262,7 +268,7 @@ fn pools(account: &crate::hostmem::Account, used: u64) -> Vec<larp_overlay::Pool
             other += entries.pop().unwrap().bytes;
         }
         let at = entries.partition_point(|p| p.bytes >= other);
-        entries.insert(at, larp_overlay::Pool { name: "Other".into(), bytes: other });
+        entries.insert(at, larp_overlay::Pool { name: w("Other").into(), bytes: other });
     }
     entries
 }
@@ -813,16 +819,18 @@ mod sampler {
 
     fn frame_warp(fw: crate::framewarp::OverlayStats) -> FrameWarp {
         use crate::framewarp::WarpState;
+        // Beddie: the warp's notes say themselves in the panels' language.
+        use super::w;
         let (text, problem) = match fw.state {
-            WarpState::Ready => ("Ready", false),
-            WarpState::MissingDll => ("Missing Frame Warp library", true),
-            WarpState::NgxFailed => ("NVIDIA feature failed", true),
-            WarpState::BlockedByFg if !fw.with_fg => ("Off with frame generation", false),
-            WarpState::BlockedByFg => ("Incompatible frame generation", true),
-            WarpState::FieldRefused => ("Warp rejected", true),
-            WarpState::Stretched => ("Off while stretched", false),
-            WarpState::NoUiPlane => ("Off without UI plane", false),
-            WarpState::CalibratingMouse => ("Calibrating mouse", false),
+            WarpState::Ready => (w("Ready"), false),
+            WarpState::MissingDll => (w("Missing Frame Warp library"), true),
+            WarpState::NgxFailed => (w("NVIDIA feature failed"), true),
+            WarpState::BlockedByFg if !fw.with_fg => (w("Off with frame generation"), false),
+            WarpState::BlockedByFg => (w("Incompatible frame generation"), true),
+            WarpState::FieldRefused => (w("Warp rejected"), true),
+            WarpState::Stretched => (w("Off while stretched"), false),
+            WarpState::NoUiPlane => (w("Off without UI plane"), false),
+            WarpState::CalibratingMouse => (w("Calibrating mouse"), false),
             WarpState::Active => return FrameWarp::Active {
                 input_age_ms: fw.age_ms,
                 gpu_ms: fw.gpu_us as f32 / 1000.0,

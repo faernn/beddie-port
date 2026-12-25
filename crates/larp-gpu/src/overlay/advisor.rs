@@ -43,6 +43,8 @@ use std::time::{Duration, Instant};
 
 use larp_overlay::{KeyHint, Limiter, Notice};
 
+use super::words;
+
 use crate::console::Console;
 
 const VRAM_MODEL: &str = include_str!("../../../../launcher/src/vram-model.json");
@@ -302,11 +304,12 @@ pub enum VramFix {
 
 impl VramFix {
     fn advice(self) -> &'static str {
+        // Beddie: the tips say themselves in the panels' language.
         match self {
-            Self::NeuralRendering => "Turn off Neural Rendering or lower the texture quality",
-            Self::RayReconstruction => "Turn off Ray Reconstruction or lower the texture quality",
-            Self::EnableUpscaling => "Turn on upscaling or lower the texture quality",
-            Self::TextureDetail => "Lower the texture quality or upscaling mode",
+            Self::NeuralRendering => words::t("Turn off Neural Rendering or lower the texture quality"),
+            Self::RayReconstruction => words::t("Turn off Ray Reconstruction or lower the texture quality"),
+            Self::EnableUpscaling => words::t("Turn on upscaling or lower the texture quality"),
+            Self::TextureDetail => words::t("Lower the texture quality or upscaling mode"),
         }
     }
 }
@@ -605,42 +608,46 @@ impl Diagnosis {
     pub fn limiter(&self) -> Option<Limiter> {
         let (headline, figure, tip) = match *self {
             Self::Measuring => return None,
-            Self::VramFull { usage, fix } => ("VRAM is full".into(), usage.map(Usage::figure), fix.advice()),
+            Self::VramFull { usage, fix } => (words::t("VRAM is full").into(), usage.map(Usage::figure), fix.advice()),
             Self::LowMemory { left, shared } => {
-                let what = if shared { "Shared GPU memory is low" } else { "System memory is low" };
-                (what.into(), Some(format!("{:.1} GB left", gb(left))), "Close background apps")
+                let what = if shared { words::t("Shared GPU memory is low") } else { words::t("System memory is low") };
+                (what.into(), Some(words::say("{0} GB left", &[&words::number(gb(left), 1)])), words::t("Close background apps"))
             }
             Self::CompilingShaders { left } => (
-                "Preparing shaders".into(),
-                Some(format!("{} left", larp_overlay::count(left))),
-                "Stutters should ease when this finishes",
+                words::t("Preparing shaders").into(),
+                Some(format!("{} {}", larp_overlay::count(left), words::t("left"))),
+                words::t("Stutters should ease when this finishes"),
             ),
             Self::FrameCap { cap } => {
                 let tip = if cap < HIGHEST_CAP {
-                    "Raise the frame rate limit in Settings"
+                    words::t("Raise the frame rate limit in Settings")
                 } else {
-                    "Settings has no higher frame rate limit"
+                    words::t("Settings has no higher frame rate limit")
                 };
-                (format!("Capped at {cap} FPS"), None, tip)
+                (words::say("Capped at {0} FPS", &[&cap.to_string()]), None, tip)
             }
             Self::GpuBound { busy, fix } => {
                 let tip = match fix {
-                    GpuFix::NeuralRendering => "Turn off Neural Rendering or lower the upscaling mode",
-                    GpuFix::FrameGeneration => "Turn on frame generation or lower the upscaling mode",
-                    GpuFix::EnableUpscaling => "Turn on upscaling",
-                    GpuFix::UpscalingMode => "Lower the upscaling mode",
+                    GpuFix::NeuralRendering => words::t("Turn off Neural Rendering or lower the upscaling mode"),
+                    GpuFix::FrameGeneration => words::t("Turn on frame generation or lower the upscaling mode"),
+                    GpuFix::EnableUpscaling => words::t("Turn on upscaling"),
+                    GpuFix::UpscalingMode => words::t("Lower the upscaling mode"),
                 };
-                ("GPU is the limit".into(), Some(format!("{busy:.0}% busy")), tip)
+                (words::t("GPU is the limit").into(), Some(words::say("{0} busy", &[&words::percent(busy)])), tip)
             }
             Self::CpuBound { busy, frame_generation, upscaling } => {
                 let tip = if frame_generation {
-                    "Close background apps. Lower graphics won't help"
+                    words::t("Close background apps. Lower graphics won't help")
                 } else if !upscaling {
-                    "Turn on upscaling, then frame generation"
+                    words::t("Turn on upscaling, then frame generation")
                 } else {
-                    "Turn on frame generation. Lower graphics won't help"
+                    words::t("Turn on frame generation. Lower graphics won't help")
                 };
-                ("CPU is the limit".into(), Some(format!("GPU {busy:.0}% busy")), tip)
+                (
+                    words::t("CPU is the limit").into(),
+                    Some(words::say("GPU {0} busy", &[&words::percent(busy)])),
+                    tip,
+                )
             }
         };
         Some(Limiter { headline, figure, tip: Some(tip.into()), urgent: self.is_memory() })
@@ -853,31 +860,32 @@ impl Cause {
     }
 
     fn warning_with_dismiss(self, dismiss_overridden: bool) -> Notice {
+        // Beddie: the banner says itself in the panels' language.
         let (headline, detail) = match self {
             Self::Vram { usage, fix } => {
                 let headline = match usage {
-                    Some(u) => format!("VRAM nearly full, {}", u.figure()),
-                    None => "VRAM nearly full".into(),
+                    Some(u) => words::say("VRAM nearly full, {0}", &[&u.figure()]),
+                    None => words::t("VRAM nearly full").into(),
                 };
-                let detail = format!("FPS drops, stutters and blurry textures are likely. {}.", fix.advice());
+                let detail = words::say("FPS drops, stutters and blurry textures are likely. {0}.", &[fix.advice()]);
                 (headline, detail)
             }
             Self::LowCommit { left } => (
-                format!("System memory is low, {:.1} GB left", gb(left)),
-                "The game may stutter or crash. Close background apps or free up disk space.".into(),
+                words::say("System memory is low, {0} GB left", &[&words::number(gb(left), 1)]),
+                words::t("The game may stutter or crash. Close background apps or free up disk space.").into(),
             ),
             Self::SharedFull { usage } => (
-                format!("Shared GPU memory nearly full, {}", usage.figure()),
-                "The game may stutter or crash. Close background apps.".into(),
+                words::say("Shared GPU memory nearly full, {0}", &[&usage.figure()]),
+                words::t("The game may stutter or crash. Close background apps.").into(),
             ),
             Self::Shaders { left } => (
-                format!("Preparing shaders, {} left", larp_overlay::count(left)),
-                "The game may stutter or show objects late until the shaders are ready.".into(),
+                words::say("Preparing shaders, {0} {1}", &[&larp_overlay::count(left), words::t("left")]),
+                words::t("The game may stutter or show objects late until the shaders are ready.").into(),
             ),
         };
-        let mut keys = vec![KeyHint { keys: vec![format!("F{}", menu_key() - 0x6f)], action: "Settings".into() }];
+        let mut keys = vec![KeyHint { keys: vec![format!("F{}", menu_key() - 0x6f)], action: words::t("Settings").into() }];
         if !dismiss_overridden {
-            keys.push(KeyHint { keys: vec![DISMISS_KEY.into()], action: "Dismiss".into() });
+            keys.push(KeyHint { keys: vec![DISMISS_KEY.into()], action: words::t("Dismiss").into() });
         }
         Notice::Warning { headline, detail, keys }
     }

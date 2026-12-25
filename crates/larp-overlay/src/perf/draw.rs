@@ -12,7 +12,8 @@ impl Layout<'_> {
                 Block::Header(version) => {
                     widgets::logo(&mut canvas, t, Point::new(r.x, r.y), ROW);
                     let brand = TextStyle::new(Face::ItalicBlack, 15.0);
-                    let end = left(&mut canvas, r.x + ROW + 7.0, y, "VODKA", brand, t.fg);
+                    // Beddie: the panels carry this port's name.
+                    let end = left(&mut canvas, r.x + ROW + 7.0, y, "Beddie", brand, t.fg);
                     let version = fit(version, VALUE, r.right() - end - 10.0);
                     right(&mut canvas, r.right(), y, &version, VALUE, t.muted);
                 }
@@ -72,8 +73,10 @@ fn rate(c: &mut Canvas, t: &Theme, r: Rect, displayed: f32, real: Option<f32>) {
     let label = TextStyle::new(Face::Bold, 13.5);
     let digits = |fps: f32| format!("{:.0}", fps.clamp(0.0, 9999.0));
     let real = real.map(digits);
+    // Beddie: "real FPS" says itself in the panels' language.
+    let real_label = crate::words::t("real FPS");
     let side = real.as_ref().map_or(0.0, |value| {
-        measure(value, number) + 5.0 + measure("real FPS", label)
+        measure(value, number) + 5.0 + measure(real_label, label)
     });
     let available = r.width - 8.0 - side.max(measure("FPS", units));
     let displayed = digits(displayed);
@@ -85,7 +88,7 @@ fn rate(c: &mut Canvas, t: &Theme, r: Rect, displayed: f32, real: Option<f32>) {
         // Both runs share the baseline of the lower line in the mock.
         let base = r.bottom() - 6.0;
         let advance = c.text(Point::new(x, base), &value, number, t.fg);
-        c.text(Point::new(x + advance + 5.0, base), "real FPS", label, t.muted);
+        c.text(Point::new(x + advance + 5.0, base), real_label, label, t.muted);
     } else {
         left(c, x, r.bottom() - 10.0, "FPS", units, t.muted);
     }
@@ -100,7 +103,8 @@ pub(super) fn low(ms: f32) -> String {
 }
 
 fn badge(fg: &FrameGeneration) -> String {
-    let backend = if fg.backend.is_empty() { "Frame gen" } else { &fg.backend };
+    // Beddie: the empty backend's name says itself in the panels' language.
+    let backend = if fg.backend.is_empty() { crate::words::t("Frame gen") } else { &fg.backend };
     let ratio = fg.ratio;
     let nearest = ratio.round();
     if (nearest - 0.15..=nearest + 0.15).contains(&ratio) {
@@ -125,7 +129,12 @@ fn resolution(c: &mut Canvas, t: &Theme, r: Rect, render: Option<([u32; 2], [u32
 }
 
 fn trio(c: &mut Canvas, t: &Theme, r: Rect, lows: Lows) {
-    let labels = ["1% low", "0.1% low", "Longest, last minute"];
+    // Beddie: the lows say themselves in the panels' language.
+    let labels = [
+        crate::words::t("1% low"),
+        crate::words::t("0.1% low"),
+        crate::words::t("Longest, last minute"),
+    ];
     let figures = [low(lows.one_percent_ms), low(lows.tenth_percent_ms), format!("{:.1} ms", lows.longest_ms)];
     let widths = labels.map(|s| measure(s, LABEL));
     let gap = (r.width - widths.iter().sum::<f32>()) / 2.0;
@@ -143,7 +152,8 @@ fn memory(c: &mut Canvas, t: &Theme, r: Rect, vram: &Vram) {
     let y = r.y + ROW / 2.0;
     left(c, r.x, y, "VRAM", LABEL, t.muted);
     let target = vram.target.filter(|&n| n > 0).unwrap_or(vram.budget);
-    let of = if target > 0 { format!(" of {:.1} GB", gb(target)) } else { " GB".into() };
+    // Beddie: "of" says itself in the panels' language.
+    let of = if target > 0 { format!(" {} {:.1} GB", crate::words::t("of"), gb(target)) } else { " GB".into() };
     let end = right(c, r.right(), y, &of, LABEL, t.muted);
     let colour = if target > 0 && vram.used > target { t.warn } else { t.fg };
     right(c, end, y, &format!("{:.1}", gb(vram.used)), VALUE, colour);

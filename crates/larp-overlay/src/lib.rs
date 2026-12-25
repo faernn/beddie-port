@@ -19,6 +19,9 @@ pub mod settings;
 pub mod text;
 pub mod theme;
 pub mod widgets;
+/// Beddie: Turkish panel texts where the launcher asks for them
+/// (`LARP_OVERLAY_LANG=tr`); a text without a line in `tr.txt` stays English.
+pub mod words;
 
 pub use canvas::{Canvas, Picture};
 pub use geometry::{Point, Rect, Size};
