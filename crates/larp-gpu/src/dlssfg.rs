@@ -1523,9 +1523,15 @@ fn forget_inputs() {
 }
 
 /// Releases stopped FSR state only after its last submitted list finishes.
-fn drop_finished(presenting: &mut Option<Presenting>) {
+/// The lists come back to drop off the lock: their destruction is driver
+/// work, and the lock is the present path's (VODKA v0.9.1 f68af5a0 via
+/// Tequila 2fa71e6).
+fn drop_finished(presenting: &mut Option<Presenting>) -> Vec<OwnList> {
     if presenting.as_mut().is_some_and(|p| p.reap() >= p.sent) {
-        *presenting = None;
+        let mut p = presenting.take().expect("some");
+        std::mem::take(&mut p.lists)
+    } else {
+        Vec::new()
     }
 }
 
@@ -1538,22 +1544,22 @@ fn switch(
     swap_chain: &IDXGISwapChain3,
     window: ([u32; 2], DXGI_FORMAT),
     (generator, wanted): (Generator, u32),
-) -> u32 {
+) -> (u32, Vec<OwnList>) {
     let current = generated_each();
     if wanted == current && (wanted == 0 || running() == Some(generator)) {
-        return current;
+        return (current, Vec::new());
     }
     if wanted == 0 {
         if let Some(p) = presenting.as_mut() {
             // Show the last frame's own picture before the caller presents this one.
             p.catch_up(host);
         }
-        drop_finished(presenting);
+        let lists = drop_finished(presenting);
         forget_inputs();
         GENERATED_EACH.store(0, Relaxed);
         RUNNING.store(0, Relaxed);
         tracing::info!("frame generation: off; the title's frames are presented as they are");
-        return 0;
+        return (0, lists);
     }
     match presenting {
         Some(p) => {
@@ -1566,7 +1572,7 @@ fn switch(
             forget_inputs();
             let Some(made) = Presenting::new(host, swap_chain, window) else {
                 give_up(generator, format_args!("no fence"));
-                return 0;
+                return (0, Vec::new());
             };
             *presenting = Some(made);
             static PACER: Once = Once::new();
@@ -1583,7 +1589,7 @@ fn switch(
         generator.name(),
         wanted + 1
     );
-    wanted
+    (wanted, Vec::new())
 }
 
 /// The title presents `shown` (a title texture's host copy of `size`)
@@ -1612,11 +1618,13 @@ pub(crate) fn present(
         {
             // The layer's own generation (FSR's) goes off first.
             let mut presenting = held(&PRESENTING);
-            if running() == Some(Generator::Fsr) {
-                switch(&mut presenting, host, swap_chain, (window, format), (Generator::Fsr, 0));
+            let lists = if running() == Some(Generator::Fsr) {
+                switch(&mut presenting, host, swap_chain, (window, format), (Generator::Fsr, 0)).1
             } else {
-                drop_finished(&mut presenting);
-            }
+                drop_finished(&mut presenting)
+            };
+            drop(presenting);
+            drop(lists);
         }
         return streamline_frame(host, swap_chain, shown, over, size, window, format, plain, target.1);
     }
@@ -1628,11 +1636,14 @@ pub(crate) fn present(
     }
     let mut presenting = held(&PRESENTING);
     if target.1 == 0 && generated_each() == 0 {
-        drop_finished(&mut presenting);
+        let lists = drop_finished(&mut presenting);
+        drop(presenting);
+        drop(lists);
         return false;
     }
     let _zone = larp_tracy::zone!("frame generation: present");
-    let each = switch(&mut presenting, host, swap_chain, (window, format), target);
+    let (each, lists) = switch(&mut presenting, host, swap_chain, (window, format), target);
+    drop(lists);
     if each == 0 {
         return false;
     }

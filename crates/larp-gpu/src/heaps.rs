@@ -293,6 +293,14 @@ const UPLOAD_IDLE_MS: u64 = 10_000;
 static UPLOAD_SPARES: AtomicUsize = AtomicUsize::new(UPLOAD_LIMIT);
 static LOW_RAM: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// The shared video memory, where the upload heaps lie, is nearly used up.
+/// Kept apart from [`LOW_RAM`]: only this makes a heap's release wait on the
+/// thread that lets it go. With little RAM left the release thread takes the
+/// spares one by one and what it has no room for stays, so that no frame
+/// waits for the driver (tens of milliseconds a heap). From VODKA v0.9.1
+/// (f1a64c91, 5c40aa0c) via Tequila 2fa71e6, GPL-3.0-or-later.
+static SHARED_SHORT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub(crate) fn low_ram() -> bool {
     LOW_RAM.load(Ordering::Relaxed)
 }
@@ -304,8 +312,18 @@ fn ram_pressure(previous: bool, headroom: Option<(u64, u64)>) -> bool {
     commit.min(physical) < if previous { 3 << 30 } else { 2 << 30 }
 }
 
+fn shared_short(video: Option<[u64; 4]>) -> bool {
+    video.is_some_and(|[_, _, budget, used]| budget > 0 && used > budget / 4 * 3)
+}
+
+/// Whether idle upload heaps are left for the reaper, which offers them to
+/// the release thread instead of destroying them here.
+fn defers(ram: bool, shared_short: bool) -> bool {
+    ram && !shared_short
+}
+
 fn upload_spares(ram: bool, headroom: Option<(u64, u64)>, video: Option<[u64; 4]>, previous: usize) -> usize {
-    if video.is_some_and(|[_, _, budget, used]| budget > 0 && used > budget / 4 * 3) {
+    if shared_short(video) {
         return 0; // Preserve the shared video memory budget guard.
     }
     if !ram {
@@ -443,12 +461,15 @@ pub(crate) fn second() {
     let video = crate::host::host().and_then(|h| h.video_memory());
     let limit = upload_spares(ram, headroom, video, UPLOAD_SPARES.load(Ordering::Relaxed));
     UPLOAD_SPARES.store(limit, Ordering::Relaxed);
+    let shared_short = shared_short(video);
+    SHARED_SHORT.store(shared_short, Ordering::Relaxed);
     crate::detile_gpu::trim_idle();
     let pressure = limit < UPLOAD_LIMIT;
     if !pressure && !crate::perf_flags::upload_heap_retain() {
         return;
     }
     let now = crate::host::now_ms();
+    let defer = defers(ram, shared_short) && reaper().is_some();
     let mut retired = Vec::new();
     {
         let mut pool = pool(Kind::Upload);
@@ -459,7 +480,11 @@ pub(crate) fn second() {
         let newest = empties.max_by_key(|&(_, since)| since).map(|(i, _)| i);
         for (i, slot) in pool.heaps.iter_mut().enumerate() {
             if slot.as_ref().is_some_and(|h| h.empty() && trim_upload(empty, h.empty_since, now, limit, newest == Some(i))) {
-                if let Some(heap) = slot.take() {
+                if defer {
+                    // Only video memory running short destroys a heap here;
+                    // little RAM is the reaper's job (VODKA v0.9.1).
+                    *slot = slot.take().and_then(|heap| defer_heap(Kind::Upload, heap));
+                } else if let Some(heap) = slot.take() {
                     retired.push((Kind::Upload, heap));
                 }
                 if !pressure {
@@ -482,13 +507,15 @@ struct DeferredBytes<'a> {
     bytes: u64,
 }
 
+/// Only video memory running short refuses: little RAM is no reason to
+/// destroy a heap on the calling thread (VODKA v0.9.1 via Tequila 2fa71e6).
 fn reserve_release(
     pending: &AtomicU64,
     bytes: u64,
-    upload_limit: usize,
+    shared_short: bool,
     card: Option<crate::cardmem::Figures>,
 ) -> Option<DeferredBytes<'_>> {
-    if upload_limit < UPLOAD_LIMIT || card.is_some_and(|f| f.budget != 0 && f.used >= f.target()) {
+    if shared_short || card.is_some_and(|f| f.budget != 0 && f.used >= f.target()) {
         return None;
     }
     pending.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
@@ -521,18 +548,27 @@ impl Drop for ReleaseBatch {
 /// WDDM destruction can block a translator for tens of milliseconds. Defer
 /// only while there is headroom. Every fallback drops the batch off-lock.
 fn retire_heaps(heaps: Vec<(Kind, Heap)>) {
-    use std::sync::{OnceLock, mpsc};
-    const REAPER_QUEUE: usize = 8;
-    static REAPER: OnceLock<Option<mpsc::SyncSender<ReleaseBatch>>> = OnceLock::new();
-    static PENDING: AtomicU64 = AtomicU64::new(0);
     let bytes = heaps.iter().map(|(_, heap)| heap.size).sum();
-    let reservation = reserve_release(&PENDING, bytes, UPLOAD_SPARES.load(Ordering::Relaxed), crate::cardmem::figures());
+    let reservation =
+        reserve_release(&PENDING_RELEASE, bytes, SHARED_SHORT.load(Ordering::Relaxed), crate::cardmem::figures());
     let batch = ReleaseBatch { heaps, reservation };
     if batch.reservation.is_none() {
         return;
     }
-    let worker = REAPER.get_or_init(|| {
-        let (tx, rx) = mpsc::sync_channel(REAPER_QUEUE);
+    if let Some(tx) = reaper() {
+        let _ = tx.try_send(batch);
+    }
+}
+
+/// The thread that releases heaps off the frame's threads, and the charge of
+/// what it has taken until destruction finishes.
+const REAPER_QUEUE: usize = 8;
+static REAPER: std::sync::OnceLock<Option<std::sync::mpsc::SyncSender<ReleaseBatch>>> = std::sync::OnceLock::new();
+static PENDING_RELEASE: AtomicU64 = AtomicU64::new(0);
+
+fn reaper() -> Option<&'static std::sync::mpsc::SyncSender<ReleaseBatch>> {
+    REAPER.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<ReleaseBatch>(REAPER_QUEUE);
         std::thread::Builder::new().name("larp-heap-release".into()).spawn(move || {
             // SAFETY: lowers only this background reaper thread's priority so
             // WDDM teardown never preempts title or list-translator threads.
@@ -544,9 +580,22 @@ fn retire_heaps(heaps: Vec<(Kind, Heap)>) {
             }
             rx.into_iter().for_each(drop);
         }).ok().map(|_| tx)
-    });
-    if let Some(tx) = worker {
-        let _ = tx.try_send(batch);
+    }).as_ref()
+}
+
+/// Offers a heap in the PC's memory to the release thread without waiting,
+/// and gives it back where that has no room. Called with the pool's lock
+/// held, once [`reaper`] has started: nothing is destroyed here. The card's
+/// state does not matter to such a heap (VODKA v0.9.1 via Tequila 2fa71e6).
+fn defer_heap(kind: Kind, heap: Heap) -> Option<Heap> {
+    debug_assert!(!kind.on_card());
+    let Some(tx) = reaper() else { return Some(heap) };
+    let Some(reservation) = reserve_release(&PENDING_RELEASE, heap.size, false, None) else { return Some(heap) };
+    let batch = ReleaseBatch { heaps: vec![(kind, heap)], reservation: Some(reservation) };
+    use std::sync::mpsc::TrySendError::{Disconnected, Full};
+    match tx.try_send(batch) {
+        Ok(()) => None,
+        Err(Full(mut back) | Disconnected(mut back)) => back.heaps.pop().map(|(_, heap)| heap),
     }
 }
 
@@ -844,7 +893,7 @@ mod tests {
     #[test]
     fn deferred_release_charges_batches_through_destruction_and_never_exceeds_256_mib() {
         let pending = AtomicU64::new(0);
-        let reserve = |bytes| reserve_release(&pending, bytes, UPLOAD_LIMIT, None);
+        let reserve = |bytes| reserve_release(&pending, bytes, false, None);
         let in_driver = reserve(HEAP).unwrap();
         let queued = reserve(2 * SMALL_CARD_HEAP).unwrap();
         assert_eq!(pending.load(Ordering::Relaxed), 256 << 20);
@@ -862,14 +911,13 @@ mod tests {
         use crate::cardmem::Figures;
         let pending = AtomicU64::new(0);
         let f = Figures { budget: 8 << 30, system: 12 << 30, used: 0 };
-        let reserve = |limit, used| reserve_release(&pending, HEAP, limit, Some(Figures { used, ..f }));
-        assert!(reserve(UPLOAD_LIMIT, f.target() - 1).is_some());
+        let reserve = |short, used| reserve_release(&pending, HEAP, short, Some(Figures { used, ..f }));
+        assert!(reserve(false, f.target() - 1).is_some());
         for used in [f.target(), f.budget, f.budget + 1] {
-            assert!(reserve(UPLOAD_LIMIT, used).is_none());
+            assert!(reserve(false, used).is_none());
         }
-        for limit in [0, 1] {
-            assert!(reserve(limit, 0).is_none());
-        }
+        // Only the shared video memory running short refuses outright.
+        assert!(reserve(true, 0).is_none());
         assert_eq!(pending.load(Ordering::Relaxed), 0);
     }
 
