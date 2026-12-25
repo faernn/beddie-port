@@ -7589,7 +7589,7 @@ pub(crate) fn demote_cold(budget_bytes: u64, idle_ms: u64, idle_frames: u64) -> 
         if crate::host::flights_write(start as usize, (start + len) as usize) || copy.writes_pending() {
             continue;
         }
-        let Some(replacement) = mirrored_with(start, len, PlaceMode::SharedOnly) else {
+        let Some(replacement) = mirrored(start, len, false) else {
             continue;
         };
         let replacement = Arc::new(replacement);

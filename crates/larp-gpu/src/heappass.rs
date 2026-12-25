@@ -60,7 +60,7 @@ impl Job {
             for &index in &self.slots[start..end] {
                 if let Some(handle) = heap.handle(index) {
                     // The pass's own loop asks the same and reads the answer.
-                    let _ = host.mirror_for_heap_pass(index, handle);
+                    let _ = host.mirror_for_heap_pass_entry(index, handle);
                 }
             }
             if self.done.fetch_add(end - start, Ordering::AcqRel) + (end - start) == self.slots.len() {

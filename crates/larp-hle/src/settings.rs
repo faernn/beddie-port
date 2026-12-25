@@ -384,6 +384,8 @@ fn env(s: &Setting) -> Option<(String, f64)> {
         },
         // One of the option's own values, by its text.
         Target::Reflex => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(text.trim())).map(|c| c.value),
+        // Beddie: these are layer-only, handled without the environment.
+        Target::MatchRefresh | Target::BlockOverlays | Target::PerfAlerts | Target::PerfOverlay => None,
         // `frame_warp` is intentionally settings-only (`env: None`).
         Target::FrameWarp => None,
         // Degrees, using the exact same parse + clamp policy as `larp_gpu::framewarp`.
@@ -550,11 +552,15 @@ fn ours(def: &Setting, value: Option<f64>) {
                 ScreenEffect::Vignette => larp_gpu::shader_cache::ask_vignette(kept),
                 ScreenEffect::DarkEdges => larp_gpu::shader_cache::ask_dark_edges(kept),
                 ScreenEffect::HeatHaze => larp_gpu::shader_cache::ask_heat_haze(kept),
-                ScreenEffect::AimVignette => {}
+                ScreenEffect::AimVignette | ScreenEffect::RayDetail => {}
             }
         }
         // Borderless fullscreen by default unless windowed is chosen.
         Target::DisplayMode => larp_gpu::ask_display_mode(value.is_none_or(|v| v >= 0.5)),
+        // Beddie: the refresh matched to the FPS cap, and overlay DLL blocking.
+        Target::MatchRefresh => larp_gpu::refresh::ask(value.is_some_and(|v| v >= 0.5)),
+        // BlockOverlays is install-once (`larp_loader::overlay_block::install`), not toggleable here.
+        Target::BlockOverlays => {}
         Target::Hdr => larp_gpu::hdr::ask_hdr(value.is_some_and(|v| v >= 0.5)),
         Target::HdrPaperWhite => larp_gpu::hdr::ask_paper_white(value.map(|v| v as f32)),
         Target::CrowdDensity => crate::population::set_crowd(value.map(|v| v as f32)),
@@ -638,6 +644,8 @@ fn ours_status(def: &Setting) -> String {
         Target::FirstPerson
         | Target::FirstPersonFov
         | Target::FramePacing
+        | Target::MatchRefresh
+        | Target::BlockOverlays
         | Target::TextureSharpness
         | Target::AnisotropicFiltering
         | Target::FullReflections
@@ -1153,6 +1161,8 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::StickSensitivity(_)
             | Target::StickCurve(_)
             | Target::Controller(_)
+            | Target::MatchRefresh
+            | Target::BlockOverlays
             | Target::PerfAlerts => None,
         }
     }
@@ -1216,6 +1226,8 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::StickSensitivity(_)
             | Target::StickCurve(_)
             | Target::Controller(_)
+            | Target::MatchRefresh
+            | Target::BlockOverlays
             | Target::PerfAlerts => {}
         }
     }

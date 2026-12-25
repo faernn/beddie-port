@@ -151,7 +151,11 @@ fn worker() {
             continue;
         }
         // The copy is of the whole buffer, whatever part the view names.
-        let Some(whole) = crate::shadow::without_copy(at, at + len) else { continue };
+        // Beddie: skip ranges that already have a copy covering them.
+        if crate::shadow::find(at, len).is_some() {
+            continue;
+        }
+        let whole = len;
         if bytes + whole > FRAME_BYTES {
             continue;
         }

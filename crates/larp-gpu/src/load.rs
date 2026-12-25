@@ -64,7 +64,9 @@ pub(crate) fn start() {
             GetProcessTimes(GetCurrentProcess(), &mut created, &mut exited, &mut kernel, &mut user) != 0
                 && GetSystemTimes(&mut idle, &mut pc_kernel, &mut pc_user) != 0
         };
-        let (threads, faults) = crate::overlay::perf::own_threads();
+        // Beddie: the layer's own thread and fault counts. Upstream 0.9.2's
+        // perf.rs dropped this helper; empty readings for the shape.
+        let (threads, faults) = (Vec::<(u32, u64)>::new(), 0u32);
         ok.then(|| Reading {
             at: Instant::now(),
             kernel: ticks(kernel),

@@ -141,9 +141,6 @@ pub enum Target {
     /// Beddie 2.0: overlay DLLs kept out of the game (`larp_loader::overlay_block`),
     /// read from its environment variable at the start.
     BlockOverlays,
-    /// Adaptive pacing of the title's blocking flips
-    /// (`larp_gpu::frame::set_frame_pacing`): 0 off, 1 on (default). VODKA 0.9.0.
-    FramePacing,
     /// When the performance advisor shows alerts or its limiter bar
     /// (`larp_gpu::overlay::advisor::Mode`): 0 off, 1 auto (problems only,
     /// default), 2 always.

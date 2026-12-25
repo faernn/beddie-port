@@ -329,6 +329,11 @@ pub(crate) fn interval_us() -> u32 {
     INTERVAL_US.load(Ordering::Relaxed)
 }
 
+/// The cap asked for, the title's own 30 where none is; 0: uncapped.
+pub(crate) fn asked_fps() -> u32 {
+    clock().configured_fps.unwrap_or(30)
+}
+
 /// Remember the effective setting at boot without starting the title's clock.
 pub fn configure_fps(fps: Option<u32>) {
     clock().configured_fps = fps;
@@ -449,7 +454,7 @@ fn interval_of(fps: u32) -> Duration {
     Duration::from_micros((1_000_000u64 + u64::from(fps) / 2) / u64::from(fps))
 }
 
-fn clock() -> std::sync::MutexGuard<'static, FrameClock> {
+pub(crate) fn clock() -> std::sync::MutexGuard<'static, FrameClock> {
     CLOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
 

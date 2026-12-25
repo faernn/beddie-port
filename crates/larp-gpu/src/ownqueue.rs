@@ -87,7 +87,7 @@ pub(crate) fn make(device: &ID3D12Device) -> Option<&'static OwnQueue> {
             let asked = std::env::var("LARP_PRESENT_QUEUE").ok();
             let trial = crate::pipeline::cache_dir().map(|d| d.join("present-queue.trial"));
             let failed = trial.as_ref().is_some_and(|t| t.exists());
-            let fsr = crate::dlssfg::fsr_asked();
+            let fsr = crate::dlssfg::fsr_wanted();
             if !wanted(asked.as_deref(), !crate::host::on_wine(), fsr, failed) {
                 if failed && fsr {
                     tracing::warn!("presents: on the graphics queue; the last run with a queue of their own ended early");

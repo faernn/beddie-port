@@ -3142,7 +3142,10 @@ pub(crate) fn say_memory(past: bool) {
         let s = slabs();
         (s.by_id.values().map(|b| b.len).sum::<u64>(), s.leased)
     };
-    let [positions, own] = crate::sparse::rt_held();
+    let [positions, own] = [
+        crate::sparse::held(crate::sparse::Class::Positions),
+        crate::sparse::held(crate::sparse::Class::Structures),
+    ];
     tracing::info!(
         prebuilt_mb = slabs >> 20,
         prebuilt_used_mb = used >> 20,
