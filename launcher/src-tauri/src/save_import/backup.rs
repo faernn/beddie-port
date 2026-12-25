@@ -184,7 +184,6 @@ pub(super) fn install(staged: &Path, title: &Path, reason: Reason) -> Result<Opt
         "Installing the imported saves"
     };
     let active = title.join("saves");
-    let import = matches!(reason, Reason::Import(_));
     let backup = if regular_directory(&active)? {
         let backup = prepare(title, reason, story_slots(&active).0, None)?;
         // Beddie: an unconfirmed import replaces what is here (the UI's
