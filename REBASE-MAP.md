@@ -57,11 +57,17 @@ Devam: her dosyanın çatışmasını çöz → `git add <dosya>` → hepsi biti
 - Merge bitince: `cargo test -p larp-gpu --lib` (Beddie testleri carry-listesiyle), sonra oyunda F9 + `LARP_HITCH_MS=65` → 2.1 taban ile aynı sahnede kıyas
 - Kazanç kriteri: hitch/1%-low daha iyi VEYA directslab+keskinlik+blend kapıları açıldıysa → **3.0** damgası
 
-## Kalan follow-up'lar (3.0-rebase sonrası)
-- `list/thin.rs`: Beddie değişiklikleri (deferred lists default OFF `asked_on`, `mod slow`/`prefer_slow` hybrid CPU, `threads_for` 4P+4E=4, `load::waited_for_lists`, SHADING_RATE) upstream'in tamamen yeniden yazdığı thin.rs'e teker teker uygulanacak
-- `pipeline/make.rs`: `LARP_LEAVE_OUT` build()'e yeniden bağlanacak
+## Follow-up'ların durumu (3.0-rebase)
+
+Tamamlananlar (dal `3.0-rebase`, commit `3a002204`):
+- ✅ F10 menü: `match_refresh` (Screen), `ray_detail` (Detail), `block_overlays` (Overlays) satırları eklendi; `frame_pacing` zaten vardı. Merge'in çift `frame_pacing` tanımı silindi.
+- ✅ `list/thin.rs`: `asked_on` (deferred lists default OFF), `mod slow` + `slow::prefer_slow`, `threads_for` 4P+4E=4, `load::waited_for_lists` uygulandı. (SHADING_RATE: upstream thin.rs'te karşılık yok — op tablosu yeniden yazıldı; gerekirse ayrı iş.)
+- ✅ `pipeline/make.rs`: `LARP_LEAVE_OUT` build()'e geri bağlandı (`left_out`).
+- ✅ Tüm test failure'ları giderildi: larp-gpu 2823/2823, larp-hle 922/922, larp-game 107/107, larp-loader 65/65.
+
+Kalanlar:
 - `larp-gpu/overlay`: Beddie Türkçe words.rs/tr.txt + ember teması yeni `larp-overlay` crate'ine taşınacak; `fov.rs` F10 slider'ı yeni menu sistemine uyarlacak
 - `bufahead.rs` + `descriptor/host.rs` `ahead_range` çağrısı: upstream `submitahead` ile entegre edilecek
-- `sparse.rs` `rt_held`: rt.rs memory satırı için yeniden eklenecek
 - `heaps.rs` `card_ahead`×pressure: upstream `should_prefill_upload` Card'exclusive'unu Beddie ölçümüyle tekrar değerlendir
 - `cardmem.rs` `pressure_floor_capped`/`over_budget_floor`: upstream `kept_budget` sistemiyle birleştir
+- Oyunda ölçüm: 2.1 taban vs 3.0-rebase aynı sahnede (karar: 3.0 damgası)
