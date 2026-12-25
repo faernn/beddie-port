@@ -139,6 +139,8 @@ export interface Bootstrap {
   appVersion: string
   /** The version of VODKA underneath. */
   engineVersion: string
+  /** SHA-256 of the engine exe, when it could be read; the preparation's readiness follows this. */
+  engineSha256: string | null
   systemLanguage: string | null
   config: Config
   configPath: string

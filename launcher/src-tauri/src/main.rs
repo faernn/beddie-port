@@ -80,6 +80,10 @@ struct Bootstrap {
     definitions: Vec<settings::Definition>,
     notice: Option<String>,
     startup_status: Option<serde_json::Value>,
+    /// The SHA-256 of the engine exe, when it can be read: a preparation
+    /// made for one engine build does not count for another, even at the
+    /// same version (Bogdy's `engineprep`).
+    engine_sha256: Option<String>,
 }
 
 #[tauri::command]
@@ -111,6 +115,7 @@ fn load_when_available(state: &Launcher, waiting: impl FnOnce()) -> Reply<Bootst
         Ok(config) => (config, None),
         Err(error) => (Config::initial(&state.base), Some(format!("{error:#}"))),
     };
+    let engine_sha256 = engine_fingerprint(&config.paths.larp_exe);
     Ok(Bootstrap {
         platform: platform::capabilities(&state.base, &config),
         first_run: first_run && notice.is_none(),
@@ -124,7 +129,19 @@ fn load_when_available(state: &Launcher, waiting: impl FnOnce()) -> Reply<Bootst
         definitions: settings::definitions(),
         notice,
         startup_status: state.session.lock().unwrap().take_status(),
+        engine_sha256,
     })
+}
+
+/// The SHA-256 of the engine exe, or none when it cannot be read: the
+/// preparation's readiness follows the engine build, not the launcher's
+/// version alone (Bogdy's `engineprep`).
+fn engine_fingerprint(exe: &std::path::Path) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let mut file = std::fs::File::open(exe).ok()?;
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut file, &mut hasher).ok()?;
+    Some(format!("{:x}", hasher.finalize()))
 }
 
 #[tauri::command]
