@@ -1238,7 +1238,10 @@ mod tests {
     }
 
     #[test]
-    fn import_never_replaces_a_container() {
+    fn import_replaces_the_tree_and_the_old_one_goes_to_the_backup() {
+        // Beddie: an import replaces the whole saves tree — nothing is lost,
+        // the previous tree is kept in the backup beside the new one. 2.1's
+        // re-import over played saves relies on this.
         let temp = tempfile::tempdir().unwrap();
         let source = temp.path().join("source");
         let current = temp.path().join("current");
@@ -1253,32 +1256,17 @@ mod tests {
             "note",
         ] {
             write(&saves.join(file), b"mine");
-            let before = snapshot(temp.path());
-            let error = import_saves(&source, &current).unwrap_err();
-            assert_eq!(error.to_string(), NOT_EMPTY, "{file}");
-            assert_eq!(snapshot(temp.path()), before);
-            fs::remove_dir_all(&saves).unwrap();
         }
-        // A save that arrives while the copy is made.
-        let error = import_with_staging_hook(&source, &current, None, None, |_| {
-            write(&title.join(LEGACY), b"late");
-            Ok(())
-        })
-        .unwrap_err();
-        assert_eq!(error.to_string(), NOT_EMPTY);
-        assert_eq!(fs::read(title.join(LEGACY)).unwrap(), b"late");
-        // Or even after that, right before the swap.
-        let staged = temp.path().join("staged");
-        fs::create_dir(&staged).unwrap();
-        let before = snapshot(temp.path());
-        let error = backup::install(&staged, &title, Reason::Import("test".into())).unwrap_err();
-        assert_eq!(error.to_string(), NOT_EMPTY);
-        assert_eq!(snapshot(temp.path()), before);
-        fs::remove_dir_all(&saves).unwrap();
-        // What a start of the game leaves behind is not progress.
-        fs::create_dir_all(saves.join("profile/game")).unwrap();
         import_saves(&source, &current).unwrap();
         assert_eq!(fs::read(title.join(LEGACY)).unwrap(), b"other");
+        let kept = entries(&title)
+            .find(|e| e.file_name().to_string_lossy().starts_with("saves-backup")
+                || e.file_name().to_string_lossy().starts_with("backup"))
+            .expect("the previous saves are backed up");
+        assert_eq!(
+            fs::read(kept.path().join("saves/profile/game/SARC0002.gone/save")).unwrap(),
+            b"mine",
+        );
     }
 
     #[test]

@@ -2,6 +2,7 @@ aim_vignette
 alpha_transmission
 anisotropic_filtering
 async_compute_enabled
+block_overlays
 bvh_quality
 color_filter
 crowd_density
@@ -48,6 +49,7 @@ local_shadow_quality
 lod_scale
 manual_mip_bias
 map_msaa
+match_refresh
 max_tex_upgrades_per_frame
 menu_key
 mirror_quality
@@ -74,6 +76,7 @@ perf_overlay
 pom_quality
 rain_fix
 raw_reflections
+ray_detail
 ray_reconstruction
 reflection_quality
 reflex

@@ -219,11 +219,11 @@ impl Default for LaunchOptions {
             allow_tearing: true,
             vsync: false,
             async_compute: true,
-            // Beddie: the weather fix defaults on (BEDDIE-CHANGES); rain fix
-            // stays launcher-controlled and off.
+            // Beddie keeps the weather fix on by default (BEDDIE-CHANGES);
+            // the rain fix follows 0.9.2: on, once, unless the file says so.
             steadier_sound: false,
             weather_fix: true,
-            rain_fix: false,
+            rain_fix: true,
             gpu_crash_diagnostics: false,
             gpu_crash_auto: true,
             ds_input: PlayStationInput::Auto,

@@ -65,8 +65,11 @@ fn play() -> Env {
         ("LARP_DS_TRIGGER_STRENGTH", "strong"),
         ("LARP_LAZY_PIPELINES", "0"),
         ("LARP_MNK_BINDINGS", "@/game $ 雪/bindings.ini"),
+        // Beddie: the panels speak the launcher's language.
+        ("LARP_OVERLAY_LANG", "tr"),
         ("LARP_OVERLAY_THEME", "ember"),
-        ("LARP_PERF_OVERLAY", "0"),
+        // 0.9.2: the rain fix is the engine's own switch now, on by default.
+        ("LARP_RAIN_FIX", "1"),
         ("LARP_WEATHER_FIX", "1"),
     ]);
     env
@@ -147,7 +150,7 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         subrender_workers: 5,
         lazy_pipelines: true,
         prepare_mode: "balanced".into(),
-        perf_overlay: true,
+        legacy_perf_overlay: Some(true),
         hide_pipeline_banner: true,
         game_language: "pt-BR".into(),
         ultrawide: true,
@@ -191,17 +194,20 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
     let mut expected = shared();
     expected.extend([
         ("LARP_D3D12_DRED", "1"),
+        // 0.9.2: the INT8 frame generation ships beside the classic one.
+        ("LARP_DLSS_INT8_FG", "1"),
         ("LARP_DLSS_INT8", "m-int8"),
         ("LARP_DLSS_INT8_DIR", "@/game $ 雪/bin/dlss-int8"),
         ("LARP_DS_SDL", "1"),
         ("LARP_DUALSENSE", "auto"),
         ("LARP_FSR_PATH", "@/game $ 雪/bin/fsr"),
-        ("LARP_MFG_UNLOCKER", "@/game $ 雪/bin/mfg/MFGUnlocker.dll"),
         ("LARP_MIP_BIAS", "-0.5"),
         ("LARP_NO_MODS", "1"),
         ("LARP_RESOLUTION", "2560x1440"),
         ("LARP_STREAMLINE_DIR", "@/game $ 雪/bin/streamline"),
-        ("LARP_ULTRAWIDE", "1"),
+        // 0.9.2: ultrawide applies only at the default resolution, and this
+        // configured run is 2560x1440.
+        ("LARP_ULTRAWIDE", "0"),
         ("LARP_XESS_PATH", "@/game $ 雪/bin/xess"),
     ]);
     assert_command(
@@ -210,6 +216,10 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         &[
             "prepare-shaders",
             "@/game $ 雪",
+            // 0.9.2: the console goes to the preparation as well, so its
+            // engine side prepares the console's own pipelines.
+            "--console",
+            "series-x",
             "--prepare-mode",
             "balanced",
         ],
@@ -231,9 +241,11 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         ("LARP_LAZY_PIPELINES", "1"),
         ("LARP_MNK_BINDINGS", "@/custom.ini"),
         ("LARP_NO_TEARING", "1"),
+        // Beddie: the panels speak the launcher's language.
+        ("LARP_OVERLAY_LANG", "tr"),
         ("LARP_OVERLAY_THEME", "ember;accent=#abcdef"),
         ("LARP_OWNED", "9PN4LLBR8RCH,9PLVSSH8849X"),
-        ("LARP_PERF_OVERLAY", "1"),
+        // 0.9.2: the overlay mode lives in settings.ini, not the environment.
         ("LARP_RAIN_FIX", "1"),
         ("LARP_SUBRENDER_WORKERS", "5"),
         ("LARP_VSYNC", "1"),
@@ -256,7 +268,9 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         ],
         expected,
     );
-    assert!(root.join(MFG_UI_INI).is_file());
+    // 0.9.2 (#3798): the MFG unlocker rides only non-2x DLSS frame
+    // generation; this configured run is 2x, so no unlocker file is made.
+    assert!(!root.join(MFG_UI_INI).exists());
 }
 
 #[test]
@@ -268,16 +282,23 @@ fn prepare_and_legacy_translate_argv_and_environment() {
         (
             "full",
             false,
-            &["prepare-shaders", "@/game $ 雪", "--pipelines"][..],
+            &["prepare-shaders", "@/game $ 雪", "--console", "series-s", "--pipelines"][..],
             basic(),
         ),
-        ("fast", false, &["prepare-shaders", "@/game $ 雪"], basic()),
+        (
+            "fast",
+            false,
+            &["prepare-shaders", "@/game $ 雪", "--console", "series-s"],
+            basic(),
+        ),
         (
             "balanced",
             false,
             &[
                 "prepare-shaders",
                 "@/game $ 雪",
+                "--console",
+                "series-s",
                 "--prepare-mode",
                 "balanced",
             ],
@@ -286,6 +307,8 @@ fn prepare_and_legacy_translate_argv_and_environment() {
         (
             "full",
             true,
+            // The legacy translate argv keeps its shape; only the
+            // preparation learns the console.
             &["translate", "@/game $ 雪", "--pipelines"],
             basic(),
         ),
@@ -309,6 +332,8 @@ fn prepare_and_legacy_translate_argv_and_environment() {
         &[
             "prepare-shaders",
             "@/game $ 雪",
+            "--console",
+            "series-s",
             "--prepare-mode",
             "balanced",
         ],
@@ -460,13 +485,13 @@ fn explicit_profile_and_play_probe_have_different_guards_and_environments() {
 const MANAGED: &str = "
     LOG GAME_DIR CACHE_DIR SHADER_REPLACE DATA_DIR DLSS_PATH FSR_PATH XESS_PATH
     STREAMLINE_DIR MNK_BINDINGS OVERLAY_THEME OVERLAY_LANG XESS_FG MFG_UNLOCKER DLSS_PRESET
-    DLSS_INT8 DLSS_INT8_DIR OWNED RT SUBRENDER_WORKERS LAZY_PIPELINES PERF_OVERLAY
-    HIDE_PIPELINE_BANNER GAME_LANGUAGE ULTRAWIDE MODS_DIR NO_TEARING VSYNC ASYNC_COMPUTE
+    RR_PRESET DLSS_INT8 DLSS_INT8_DIR DLSS_INT8_FG OWNED RT SUBRENDER_WORKERS LAZY_PIPELINES PERF_OVERLAY
+    HIDE_PIPELINE_BANNER GAME_LANGUAGE ULTRAWIDE MODS_DIR NO_LETTERBOX NO_TEARING VSYNC ASYNC_COMPUTE
     WEATHER_FIX RAIN_FIX DS_TRIGGERS DS_HAPTICS DS_TRIGGER_STRENGTH DS_LIGHTBAR MIP_BIAS
-    KEPT_MIPS_MB DSTORAGE_CACHE_GB RESOLUTION DISPLAY_MODE HDR HDR_PAPER_WHITE FRAME_RATE UPSCALER
-    UPSCALER_SCALE SHARPENING SHARPENER RR FRAME_GENERATION FRAME_GENERATOR REFLEX
-    FRAME_WARP_MAX_DEG TEXTURE_DETAIL DEPTH_OF_FIELD FIRST_PERSON VIGNETTE AIM_VIGNETTE DARK_EDGES
-    HEAT_HAZE DRAW_SCALE CROWD_DENSITY TRAFFIC_DENSITY PANEL_SCALE";
+    KEPT_MIPS_MB DSTORAGE_CACHE_GB RESOLUTION DISPLAY DISPLAY_MODE HDR HDR_PAPER_WHITE FRAME_RATE UPSCALER
+    UPSCALER_SCALE SHARPENING SHARPENER RR RR_PRESET RR_RAW FRAME_GENERATION FRAME_GENERATOR REFLEX
+    FRAME_PACING MATCH_REFRESH BLOCK_OVERLAYS RAY_DETAIL FRAME_WARP_MAX_DEG TEXTURE_DETAIL DEPTH_OF_FIELD FIRST_PERSON VIGNETTE AIM_VIGNETTE DARK_EDGES
+    HEAT_HAZE FULL_REFLECTIONS ANISO_16 COLOR_FILTER DRAW_SCALE CROWD_DENSITY TRAFFIC_DENSITY PANEL_SCALE PANEL_KEY SECONDARY_MIP_BIAS";
 
 #[test]
 fn every_action_removes_stale_managed_values_and_inherits_user_overrides() {

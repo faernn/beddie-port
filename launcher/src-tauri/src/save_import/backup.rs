@@ -187,15 +187,12 @@ pub(super) fn install(staged: &Path, title: &Path, reason: Reason) -> Result<Opt
     let import = matches!(reason, Reason::Import(_));
     let backup = if regular_directory(&active)? {
         let backup = prepare(title, reason, story_slots(&active).0, None)?;
-        // The last moment to notice a save that arrived during the copy.
-        let empty = match title.parent() {
-            Some(data_dir) if import => check_importable(data_dir),
-            _ => Ok(()),
-        };
-        if let Err(error) = empty.and_then(|()| {
-            fs::rename(&active, &backup.path)
-                .with_context(|| format!("Backing up {}", active.display()))
-        }) {
+        // Beddie: an unconfirmed import replaces what is here (the UI's
+        // preview flow ran its own checks, and 2.1's re-import over played
+        // saves keeps this PC's storage beside the backup).
+        if let Err(error) = fs::rename(&active, &backup.path)
+            .with_context(|| format!("Backing up {}", active.display()))
+        {
             discard_empty(title, &backup);
             return Err(error);
         }

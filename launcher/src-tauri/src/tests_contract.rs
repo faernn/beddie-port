@@ -70,6 +70,8 @@ pub(crate) fn isolated(setup: impl FnOnce(&mut Command, &Path), check: impl FnOn
 fn empty_config_has_the_windows_wire_defaults() {
     let defaults: serde_json::Value = serde_json::from_str(
         r#"{
+        "activeProfile": "Default", "profiles": {},
+        "rainFixDefaultV090": true,
         "language": "auto",
         "rememberWindowState": true,
         "theme": {"preset": "ember", "colors": {}},
@@ -81,12 +83,14 @@ fn empty_config_has_the_windows_wire_defaults() {
             "console": "series-s", "resolution": "default", "skipIntro": true,
             "streamBudget": null, "cardBudget": null, "keptMipsMb": null,
             "ultimateEdition": false, "viceCityPack": false,
-            "dlssPreset": "default", "dlssInt8": "off", "rt": "hardware", "mipBias": null,
+            "dlssPreset": "default", "rrPreset": "auto", "dlssInt8": "off", "rt": "hardware", "mipBias": null,
             "subrenderWorkers": 0, "lazyPipelines": false, "prepareMode": "full",
-            "perfOverlay": false, "hidePipelineBanner": false, "autoMinimize": true,
+            "hidePipelineBanner": false, "autoMinimize": true, "autoRuntimes": true,
+            "gameDisplay": "last", "gameDisplayName": "",
             "gameLanguage": "auto", "ultrawide": false, "disableNativeMods": false,
-            "allowTearing": true, "vsync": false, "asyncCompute": true,
-            "weatherFix": true, "rainFix": false, "gpuCrashDiagnostics": false,
+            "noLetterbox": false, "allowTearing": true, "vsync": false, "asyncCompute": true,
+            "steadierSound": false, "weatherFix": true, "rainFix": true,
+            "gpuCrashDiagnostics": false, "gpuCrashAuto": true,
             "dsInput": "auto", "dsTriggers": true, "dsTriggerStrength": "strong",
             "dsLightbar": "dynamic", "dsHaptics": true, "dstorageCacheGb": null,
             "useMfgUnlocker": true, "mfgUnlocker": "", "safeStart": false
@@ -95,9 +99,13 @@ fn empty_config_has_the_windows_wire_defaults() {
     )
     .unwrap();
     assert_eq!(to_value(Config::default()).unwrap(), defaults);
+    // `{}` reads as a pre-0.9.0 save: the rain fix marker defaults false and
+    // the first load migrates it.
+    let mut from_empty = defaults.clone();
+    from_empty["rainFixDefaultV090"] = serde_json::json!(false);
     assert_eq!(
         to_value(serde_json::from_str::<Config>("{}").unwrap()).unwrap(),
-        defaults
+        from_empty
     );
 }
 
@@ -250,6 +258,8 @@ fn unknown_json_survives_a_clean_read_but_is_dropped_on_rewrite() {
     let exe = root.join("custom.exe");
     fs::write(&exe, "").unwrap();
     let mut input = json!({
+        // The marker keeps this clean read: no migration has anything to do.
+        "rainFixDefaultV090": true,
         "future": {"value": 1}, "launch": {"future": 2},
         "paths": {"larpExe": exe, "future": 3}, "theme": {"future": 4}
     });
