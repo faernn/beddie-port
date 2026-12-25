@@ -120,6 +120,18 @@ Kaynaklar: Tequila 0.6.0, larp-more-better, Bogdy, Americas Launcher. **Hiçbiri
 
 Dal C'nin kalanı (ayrı iş): menüde/siyah ekranda kartı uyandıran `cardawake` (Tequila `cardawake.rs`, 344 satır; Reflex boost + karanlık ekranda kendi compute işi, `reflex.rs`'e dokunur).
 
+## Dal B'nin devamı: kart belleği basınç durumu (2.0 ve dallar üstünde)
+
+Kaynak: PengVIn 0.3.2 `pager_vram.rs` (`Pressure`, `Growth`; GPL-3.0-or-later), bu tabanın cardmem figures'lerine baştan yazıldı. **Oyunda ölçülmedi.**
+
+| Ne | Varsayılan | Anahtar | Nereden |
+|---|---|---|---|
+| Tüm katman için tek kart belleği basınç durumu: **Open** (hedefin altında, büyüme istenildiği gibi), **OnDemand** (hedefe yakın ya da sert durumdan çıkmış: büyüme birer adım, en çok 256 MB), **Tight** (hedefin üstünde ya da PC'nin RAM'i kıt: büyüme yok), **Drain** (sistemin bütçesi aşılmış ya da hedefin üstünde RAM kıt: hiçbir şey büyümez, kart kopyaları PC'ye gider, bırakmalar hızlanır) (`larp-gpu/src/pressure.rs`) | açık | `LARP_PRESSURE=0` her tüketici kendi hükmünde kalır | PengVIn'in `Pressure`/`Growth`'unun fikri; eşikler bu tabanın target/budget mantığına göre |
+| Durumun sürdüğü kapılar: `may_grow` (doku heap büyümesi) önce basınç kapısından geçer; `may_place` Drain'de kart kopyasını reddeder; elastik akış bütçesi Tight/Drain'de büyümez; kart tampon heap'leri önden yapılmaz (`card_ahead`) | — | — | — |
+| Toparlanma: sert durumdan çıkışta 3 saniye birer adım, Drain çıkışında ilk 1 saniye hiç yok (PengVIn'in `Growth::paused` penceresi; dalgalanmayı keser) | — | — | — |
+
+Okunacak yer: günlükte durum değişince bir satır — `card memory: pressure Tight (was Open, card_mb …, target_mb …, budget_mb …, low_ram …)`.
+
 ## 1.0
 
 - Launcher: logo, simge, renkler, görünüm görselleri, Exo 2 yazı tipi (OFL, `launcher/src/fonts/Exo2-OFL.txt`).
