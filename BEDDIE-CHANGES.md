@@ -58,9 +58,24 @@ Arka plan (ZeroHook fikri, kodu kullanılmadı; GS-ZeroHook, GPL-3.0):
 - Clancy PSO sonrası RAM boşaltma: 0.7.6'da var ve açık (`pipeline.rs` `shed_dxil`, `LARP_SHED_DXIL`), loglarda 0-3 MB boşaltıyor. Clancy'nin eki LarpCity koduna dayanıyor.
 - Clancy oyun içinde yükseltici değiştirme: 0.7.6'da var (`settings.rs` `upscaler`, `upscaler_mode`: `When::Reset`, `dlss.rs`).
 - Clancy küçük kart blokları ve takma ad havuzu: küçük bloklar 1.0'dan önce bu tabanda denendi ve geri alındı; takma ad kuralı Clancy'nin kendi bütçe sistemine bağlı.
-- VODKA 0.8.1 ve 0.9 RC: kare akışı (#2566), hızlı sürüşte doku okuma (#2796), LMB'nin "en dolu bloğa yerleştir" yaklaşımı 0.7.6'da olmayan ya da çok değişmiş koda dayanıyor (`texevents.rs` arada 1.865 satır değişti, `directslab.rs` 0.7.6'da yok).
+- VODKA 0.8.1 ve 0.9 RC: kare akışı (#2566), hızlı sürüşte doku okuma (#2796), LMB'nin "en dolu bloğa yerleştirme" yaklaşımı 0.7.6'da olmayan ya da çok değişmiş koda dayanıyor (`texevents.rs` arada 1.865 satır değişti, `directslab.rs` 0.7.6'da yok).
 - AMER hazır pipeline listesi ve 5.2.8'in küçük motor değişiklikleri: LarpCity alt sistemlerine yazılmış, ölçüm yok.
 - Darner, LarpCity, Victory Bogdy, jaxe kaynaklı hiçbir kod alınmadı.
+
+## Dal A: 25 Aralık port taraması (2.0 üstünde)
+
+Dokuz portun kaynağı (`_research/`) Karşılaştırma raporu `_research/PORT-RESEARCH-REPORT.md`'de. **Hiçbiri oyunda ölçülmedi.**
+
+| Ne | Varsayılan | Anahtar | Nereden |
+|---|---|---|---|
+| RAM azken elastik akış bütçesi büyümez, küçülme sürer (`pager.rs` `elastic_tick`) | açık | `LARP_HOST_RAM_FLOOR_MB` eşikleri aynen | VODKA 0.9.1 `cd44b4d4`, Tequila'da da; tek satır |
+| 16-bit derinlik 24-bit stand-ininde barındırılırken başlığın derinlik kaydırma adımı 256 ile ölçeklenir (`pipeline/host.rs` `host_rasterizer`) | açık | `LARP_D16_BIAS=0` kapatır | larp-more-better `LARP_D16_BIAS`, GPL-3.0 |
+| Seri S'in elle keskinliği (`manual_mip_bias`, −1.5) yükselticimiz cevap verirken 0'da tutulur; oyuncunun değeri her zaman geçer (`larp-hle/src/settings.rs` `applying`) | açık | `LARP_TITLE_MIP_BIAS=1` başlığınkini tutar | Tequila e314476, GPL-3.0 |
+| Hava/mevsim düzeltmeleri kendiliğinden kurulur | açık | `LARP_WEATHER_FIX=0` kapatır; launcher'ın kendi düğmesi açıkça 0 gönderir | Tequila 0.5.0 varsayılanı; sov87'nin düzeltmesi zaten 1.0'dan beri içeride |
+| Launcher, shader hazırlığının "hazır" işaretini motor exe'sinin SHA-256'sına bağlar; launcher sürümü exe okunamadığında yedek (`launcher/src/preparation.ts`, `main.rs` `engine_fingerprint`) | — | — | Victory Bogdy `engineprep` fikri, kod baştan |
+| Launcher, oyunda geçilen toplam süreyi tutar: dakika dakika yazılır, çökme en fazla bir dakika kaybettirir, iki dakikadan uzun aralık (uyku) iki dakika sayılır; Oyun sayfası oynarken "şu ana dek oyunda" yazar (`launcher/src/playtime.ts`) | — | — | Americas Launcher `PlayTime` fikri, kod baştan |
+
+İncelenip zaten bu tabanda olanlar (ekleme gerekmedi): takma ad havuzu rezidans önceliği (`poolheap.rs` `alias_pool_high`, larpcity #3789/#4650), RT `PREFER_FAST_TRACE` (`rt.rs` `LARP_RT_FAST_TRACE`, TLAS-only varsayılan), DLSS preset K varsayılanı (`dlss.rs` `preset`), Oyna düğmesinin oyunda "durdur"a dönmesi ve ikinci başlatışın kilidi (`actionbar.ts`/`render.ts` `isBusyProcess`).
 
 ## 1.0
 
