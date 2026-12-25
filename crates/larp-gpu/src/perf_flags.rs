@@ -4,7 +4,8 @@
 
 use std::sync::OnceLock;
 
-/// A switch that is on unless set to `0`, `off`, `false` or `no` (VODKA 0.9.0).
+/// Default-on switches with all four explicit off words. Older flags using
+/// `env_bool` retain their original `0` / `off` semantics.
 pub(crate) fn default_on_flag(asked: Option<&str>) -> bool {
     !asked.map(str::trim).is_some_and(|v| {
         v == "0"
@@ -86,6 +87,28 @@ pub(crate) fn upload_arena_ahead() -> bool {
 pub(crate) fn upload_heap_retain() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     env_bool(&ON, "LARP_UPLOAD_HEAP_RETAIN", "bounded upload heap reserve")
+}
+
+/// Exercise the real cached switches in fresh processes. Remove inherited
+/// overrides, then disable one switch at a time to catch crossed wires.
+#[cfg(test)]
+pub(crate) fn check_default_on<const N: usize>(test: &str, names: [&str; N], read: impl FnOnce() -> [bool; N]) {
+    for name in names {
+        for value in [None, Some("0"), Some("off"), Some("false"), Some("no"), Some(" OFF ")] {
+            if !crate::descriptor::stage::run_isolated_with(test, |cmd| {
+                for key in names {
+                    cmd.env_remove(key);
+                }
+                if let Some(value) = value {
+                    cmd.env(name, value);
+                }
+            }) {
+                // In the child every switch is either unset or explicitly off.
+                assert_eq!(read(), names.map(|key| std::env::var_os(key).is_none()), "{names:?}");
+                return;
+            }
+        }
+    }
 }
 
 #[cfg(test)]

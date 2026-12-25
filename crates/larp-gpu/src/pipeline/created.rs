@@ -232,6 +232,7 @@ struct Disk {
     shaders: HashSet<String>,
     shaders_whole: u64,
     quads: HashSet<String>,
+    drawn: HashSet<String>,
 }
 
 static DISK: Mutex<Option<Disk>> = Mutex::new(None);
@@ -325,6 +326,7 @@ fn load_disk(dir: &Path) -> io::Result<Disk> {
         shaders,
         shaders_whole,
         quads: read_keys(&dir.join(QUADS_FILE)),
+        drawn: read_keys(&dir.join(DRAWN_FILE)),
     })
 }
 
@@ -376,26 +378,21 @@ fn read_keys(path: &Path) -> HashSet<String> {
 }
 
 // Adapted from hodenbaer #1521 (dd6bfd84), following HailLucifer666 #1090.
-fn read_key_lines(reader: impl BufRead) -> HashSet<String> {
-    let mut keys = HashSet::new();
-    scan_key_lines(reader, |key| {
-        if !keys.contains(key) {
-            keys.insert(key.to_owned());
-        }
-    });
-    keys
-}
-
-/// Passes every valid key of `reader` to `each`, in file order.
-fn scan_key_lines(mut reader: impl BufRead, mut each: impl FnMut(&str)) {
+fn read_key_lines(mut reader: impl BufRead) -> HashSet<String> {
     // Both files contain the 32 lowercase hex digits of key_of or quad_key.
     // A corrupt line must neither end the scan at an invalid UTF-8 byte nor
     // grow the line buffer indefinitely. Accept LF, CRLF and a whole final
     // key without a terminator. Stop on a real read error.
-    const MAX_LINE: usize = 32 + 2 + 1; // key, CRLF, and one byte to detect an overlong line
+    // Use one read bound. Only the prefix check below decides where a
+    // text editor's UTF-8 signature is allowed.
+    const BOM: &[u8] = b"\xef\xbb\xbf";
+    const MAX_LINE: usize = BOM.len() + 32 + 2 + 1; // BOM, key, CRLF, overflow byte
+    let mut first = true;
+    let mut keys = HashSet::new();
     let mut buf = Vec::with_capacity(MAX_LINE);
     loop {
         buf.clear();
+        let at_start = std::mem::take(&mut first);
         match (&mut reader).take(MAX_LINE as u64).read_until(b'\n', &mut buf) {
             Ok(0) | Err(_) => break,
             Ok(MAX_LINE) => {
@@ -406,11 +403,16 @@ fn scan_key_lines(mut reader: impl BufRead, mut each: impl FnMut(&str)) {
             }
             Ok(_) => {}
         }
-        let line = buf.strip_suffix(b"\r\n").or_else(|| buf.strip_suffix(b"\n")).unwrap_or(&buf);
+        let buf = if at_start { buf.strip_prefix(BOM).unwrap_or(&buf) } else { &buf };
+        let line = buf.strip_suffix(b"\r\n").or_else(|| buf.strip_suffix(b"\n")).unwrap_or(buf);
         if line.len() == 32 && line.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
-            each(std::str::from_utf8(line).expect("ASCII hex"));
+            let key = std::str::from_utf8(line).expect("ASCII hex");
+            if !keys.contains(key) {
+                keys.insert(key.to_owned());
+            }
         }
     }
+    keys
 }
 
 /// Appends what was put aside and the files lack: the containers first,
@@ -428,12 +430,7 @@ pub(crate) fn save() -> Option<std::io::Result<(usize, usize)>> {
         // A metadata checkpoint can beat the first blob writer, and some
         // drivers never return a blob. The history needs its own directory.
         None => match std::fs::create_dir_all(dir).and_then(|()| load_disk(dir)) {
-            Ok(index) => {
-                if let Err(error) = tidy_drawn(&dir.join(DRAWN_FILE)) {
-                    tracing::debug!(%error, "pipelines: the drawn list keeps its repeats");
-                }
-                disk.insert(index)
-            }
+            Ok(index) => disk.insert(index),
             Err(e) => return Some(Err(e)),
         },
     };
@@ -453,8 +450,7 @@ pub(crate) fn save() -> Option<std::io::Result<(usize, usize)>> {
     let new_shaders: Vec<_> = fresh_shaders.into_iter().filter(|s| !disk.shaders.contains(&s.hash)).collect();
     let new: Vec<_> = fresh.into_iter().filter(|(key, _)| !disk.keys.contains(key)).collect();
     let new_quads: Vec<_> = fresh_quads.into_iter().filter(|key| !disk.quads.contains(key)).collect();
-    // Those listed already too, once a run: the list is ordered by last use.
-    let new_drawn = fresh_drawn;
+    let new_drawn: Vec<_> = fresh_drawn.into_iter().filter(|key| !disk.drawn.contains(key)).collect();
     let put_back = |new_shaders, new, new_quads: Vec<String>, new_drawn: Vec<String>| {
         if let Some(noted) = NOTED.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
             noted.fresh_shaders.extend::<Vec<_>>(new_shaders);
@@ -498,7 +494,7 @@ pub(crate) fn save() -> Option<std::io::Result<(usize, usize)>> {
     }
     if !new_drawn.is_empty() {
         match append_keys(&dir.join(DRAWN_FILE), &new_drawn) {
-            Ok(()) => {}
+            Ok(()) => disk.drawn.extend(new_drawn),
             Err(e) => {
                 put_back(Vec::new(), Vec::new(), Vec::new(), new_drawn);
                 return Some(Err(e));
@@ -821,88 +817,6 @@ pub(crate) fn quads() -> HashSet<String> {
 pub(crate) fn drawn() -> HashSet<String> {
     let Some(dir) = super::blobs::dir() else { return HashSet::new() };
     read_keys(&dir.join(DRAWN_FILE))
-}
-
-// Beddie: adapted from CLANCY_DRAWN_CAP of ka1qux/clancy-larp 1.9.2
-// (GPL-3.0). The list grows with every session and each pipeline it names
-// stays resident: some 70 KB of card memory and 150 to 200 KB of RAM by
-// their measurement on an RX 7800 XT, or 400 MB and 1 GB for 6,000. A
-// pipeline past the cap is made at its first draw from its blob, so the
-// picture does not change. Offline preparation still covers the whole list.
-//
-// Theirs keeps the pipelines *first* drawn last, which drops those of the
-// first session (the player, the interface, the weather) before any other.
-// Here each run writes every pipeline it draws again, once, so the end of
-// the file is what was *used* last ([`tidy_drawn`] takes the repeats out).
-const DRAWN_CAP: usize = 6000;
-
-/// Installed RAM in whole GiB (a 24 GB PC reports 23) and card memory from
-/// which the whole list is kept. A 12 GB card reports a little under 12.
-const UNCAPPED_FROM_GIB: u64 = 23;
-const CARD_UNCAPPED_FROM: u64 = 11 << 30;
-
-/// The drawn pipelines to keep resident: the last of the list where the PC
-/// or its card is short of memory, or else all of it. `LARP_DRAWN_CAP`
-/// overrides the limit (0: none).
-pub(super) fn drawn_to_keep(ram_gib: Option<u64>, card_bytes: Option<u64>) -> HashSet<String> {
-    let Some(dir) = super::blobs::dir() else { return HashSet::new() };
-    let cap = drawn_cap(std::env::var("LARP_DRAWN_CAP").ok().as_deref(), ram_gib, card_bytes);
-    let Ok(file) = std::fs::File::open(dir.join(DRAWN_FILE)) else { return HashSet::new() };
-    let (keys, left_out) = latest_keys(BufReader::new(file), cap);
-    if left_out != 0 {
-        tracing::info!(
-            kept = keys.len(),
-            left_out,
-            "pipelines: the oldest of the drawn list are not kept resident (LARP_DRAWN_CAP)"
-        );
-    }
-    keys
-}
-
-fn drawn_cap(asked: Option<&str>, ram_gib: Option<u64>, card_bytes: Option<u64>) -> usize {
-    let roomy = ram_gib.is_some_and(|gib| gib >= UNCAPPED_FROM_GIB)
-        && card_bytes.is_some_and(|bytes| bytes >= CARD_UNCAPPED_FROM);
-    match asked.and_then(|v| v.trim().parse().ok()) {
-        Some(0) => usize::MAX,
-        Some(n) => n,
-        None if roomy => usize::MAX,
-        None => DRAWN_CAP,
-    }
-}
-
-/// The `cap` distinct keys named last and how many others the list has.
-fn latest_keys(reader: impl BufRead, cap: usize) -> (HashSet<String>, usize) {
-    let (mut order, _) = by_last_use(reader);
-    let left_out = order.len().saturating_sub(cap);
-    (order.split_off(left_out).into_iter().collect(), left_out)
-}
-
-/// The distinct keys, the one named last at the end, and the lines read.
-fn by_last_use(reader: impl BufRead) -> (Vec<String>, usize) {
-    let mut lines = Vec::new();
-    scan_key_lines(reader, |key| lines.push(key.to_owned()));
-    let count = lines.len();
-    let mut seen = HashSet::with_capacity(count);
-    let mut order: Vec<_> = lines.into_iter().rev().filter(|key| seen.insert(key.clone())).collect();
-    order.reverse();
-    (order, count)
-}
-
-/// Writes the drawn list anew without its repeats once they outnumber its
-/// keys. A run that ends in the middle leaves the list as it was.
-fn tidy_drawn(path: &Path) -> io::Result<()> {
-    let Ok(file) = std::fs::File::open(path) else { return Ok(()) };
-    let (order, lines) = by_last_use(BufReader::new(file));
-    if lines <= order.len() * 2 {
-        return Ok(());
-    }
-    let part = path.with_extension("part");
-    let mut out = BufWriter::new(std::fs::File::create(&part)?);
-    for key in &order {
-        writeln!(out, "{key}")?;
-    }
-    out.into_inner()?.sync_data()?;
-    std::fs::rename(part, path)
 }
 
 type Shaders = Vec<(&'static str, String)>;
@@ -1332,6 +1246,32 @@ mod tests {
     }
 
     #[test]
+    fn pipeline_hints_accept_a_utf8_signature_only_at_byte_zero() {
+        let a = "0123456789abcdef0123456789abcdef";
+        let b = "fedcba9876543210fedcba9876543210";
+        for ending in ["", "\n", "\r\n"] {
+            let text = format!("\u{feff}{a}{ending}");
+            let reader = BufReader::with_capacity(1, text.as_bytes());
+            assert_eq!(read_key_lines(reader), HashSet::from([a.to_owned()]));
+        }
+        for prefix in ["", "\u{feff}", "\u{feff}\u{feff}"] {
+            let text = format!("{prefix}{a}0\n\u{feff}{a}\n{b}");
+            assert_eq!(read_key_lines(text.as_bytes()), HashSet::from([b.to_owned()]));
+        }
+    }
+
+    #[test]
+    fn embedded_signatures_reject_only_the_affected_hint() {
+        let a = "0123456789abcdef0123456789abcdef";
+        let b = "fedcba9876543210fedcba9876543210";
+        let c = "11111111111111111111111111111111";
+        for bad in [format!("\u{feff}{b}"), format!("{}\u{feff}{}", &b[..16], &b[16..])] {
+            let text = format!("{a}\r\n{bad}\r\n{c}");
+            assert_eq!(read_key_lines(text.as_bytes()), HashSet::from([a.to_owned(), c.to_owned()]));
+        }
+    }
+
+    #[test]
     fn malformed_pipeline_hints_cannot_hide_later_drawn_or_quad_keys() -> io::Result<()> {
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
         let path = std::env::temp_dir().join(format!("larp-hints-{}-{nonce}", std::process::id()));
@@ -1348,49 +1288,6 @@ mod tests {
         assert!(keys.contains(b), "a valid final line after invalid UTF-8 was lost");
         assert_eq!(keys, HashSet::from([a.to_owned(), b.to_owned()]));
         Ok(())
-    }
-
-    #[test]
-    fn only_the_latest_drawn_keys_are_kept_past_the_cap() {
-        let key = |n: u32| format!("{n:032x}");
-        let text = format!("{}\n{}\ntorn\n{}\n{}\n{}", key(1), key(2), key(1), key(3), key(4));
-        let read = |cap| latest_keys(text.as_bytes(), cap);
-        assert_eq!(read(2), (HashSet::from([key(3), key(4)]), 2));
-        // 1 was drawn again after 2, so 2 goes first though 1 is older.
-        assert_eq!(read(3), (HashSet::from([key(1), key(3), key(4)]), 1));
-        assert_eq!(read(4).1, 0);
-        assert_eq!(read(usize::MAX).0, read_key_lines(text.as_bytes()));
-        assert_eq!(latest_keys(&b""[..], 2), (HashSet::new(), 0));
-    }
-
-    #[test]
-    fn the_drawn_list_is_tidied_only_when_repeats_outnumber_keys_and_keeps_its_order() -> io::Result<()> {
-        let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("larp-drawn-{}-{nonce}.txt", std::process::id()));
-        let lines = |keys: &[u32]| keys.iter().map(|n| format!("{n:032x}\n")).collect::<String>();
-        tidy_drawn(&path)?;
-        assert!(!path.exists());
-        std::fs::write(&path, lines(&[1, 2, 3, 1, 2, 3]))?;
-        tidy_drawn(&path)?;
-        assert_eq!(std::fs::read_to_string(&path)?, lines(&[1, 2, 3, 1, 2, 3]));
-        append_keys(&path, &[format!("{:032x}", 1)])?;
-        tidy_drawn(&path)?;
-        assert_eq!(std::fs::read_to_string(&path)?, lines(&[2, 3, 1]));
-        assert!(!path.with_extension("part").exists());
-        std::fs::remove_file(path)
-    }
-
-    #[test]
-    fn the_drawn_cap_is_lifted_only_with_memory_to_spare_unless_asked() {
-        const GIB: u64 = 1 << 30;
-        let card = |gb: u64| Some(gb * GIB - (256 << 20));
-        for (ram, card) in [(Some(15), card(16)), (Some(63), card(6)), (Some(63), card(8)), (Some(63), None), (None, card(16))] {
-            assert_eq!(drawn_cap(None, ram, card), DRAWN_CAP);
-            assert_eq!(drawn_cap(Some("lots"), ram, card), DRAWN_CAP);
-            assert_eq!(drawn_cap(Some("0"), ram, card), usize::MAX);
-        }
-        assert_eq!(drawn_cap(None, Some(23), card(12)), usize::MAX);
-        assert_eq!(drawn_cap(Some(" 300 "), Some(63), card(16)), 300);
     }
 
     #[test]
