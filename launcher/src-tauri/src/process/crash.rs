@@ -58,6 +58,7 @@ struct Evidence<'a> {
     image: Option<ImageError>,
     panic: bool,
     archive: bool,
+    pagefile: bool,
     watchdog: bool,
 }
 
@@ -87,6 +88,7 @@ const RULES: &[Rule] = &[
     Rule("import", |e| e.import.is_some(), Likely, "A function required by the game was unavailable.", &[LOGS, VERIFY, UPDATE]),
     Rule("gpu", |e| matches!(e.code, 0x887a_0005..=0x887a_0007) || e.header.starts_with("host gpu failure:"), Likely, "The graphics device stopped responding or became unavailable.", &[SYSTEM, PROFILE]),
     Rule("commit-limit", |e| e.header.starts_with("windows commit limit reached"), Likely, "Virtual memory ran out.", &["Close memory-intensive apps.", if crate::platform::WRAPPED { "Check available RAM and swap in System." } else { "Check that Windows manages the paging file and has free disk space." }]),
+    Rule("commit-limit-mapped", |e| e.pagefile, Likely, "Windows could not commit the memory of the game's image or heap: the paging file is at its limit.", &["Close memory-intensive apps.", if crate::platform::WRAPPED { "Check available RAM and swap in System." } else { "Check that Windows manages the paging file and has free disk space." }]),
     Rule("llvm-memory", |e| e.header.starts_with("llvm error: out of memory"), Likely, "The compiler ran out of memory.", &["Close memory-intensive apps.", SYSTEM]),
     Rule("agility", |e| e.startup == Some(StartupError::Agility), Likely, "Direct3D reported an invalid SDK configuration.", &[if crate::platform::WRAPPED { "Check the runner and vkd3d-proton in System." } else { "Check the Agility SDK under Components in System." }]),
     Rule("d3d12", |e| matches!(e.startup, Some(StartupError::D3d12(_) | StartupError::EnhancedBarriers)), Likely, "Direct3D 12 could not start with the required features.", &[SYSTEM, LOGS]),
@@ -100,6 +102,7 @@ const RULES: &[Rule] = &[
     Rule("frame-gen", |e| e.code == ACCESS && matches!(e.module, Some("nvwgf2umx.dll" | "sl.interposer.dll" | "mfgunlocker.dll")), Likely, "The crash occurred in a graphics driver or frame generation component.", &[FRAME_GEN, SYSTEM]),
     Rule("access", |e| e.code == ACCESS, Unknown, "The game tried to access invalid memory. The cause is unknown.", &[LOGS, SYSTEM]),
     Rule("instruction", |e| e.code == 0xc000_001d, Unknown, "The processor encountered an invalid instruction.", &[SYSTEM, "Include your CPU model in the report."]),
+    Rule("vc-runtime", |e| e.code == 0xc000_0135, Likely, "A DLL the game needs was not found — usually the Visual C++ runtime.", &[if crate::platform::WRAPPED { "Check the runner's runtime files in System." } else { "Install the Visual C++ 2015-2022 x64 Redistributable." }]),
     Rule("breakpoint", |e| e.code == 0x8000_0003, Unknown, "The game stopped at a breakpoint or a failed internal check.", &[LOGS, VERIFY]),
     Rule("cpp", |e| e.code == 0xe06d_7363, Unknown, "The game or one of its components could not handle a C++ exception.", &[LOGS, UPDATE]),
     Rule("dxr", |e| e.code == 78, Likely, "The game could not use hardware ray tracing.", &[SYSTEM]),
@@ -146,6 +149,9 @@ pub(super) fn classify(
             && ((diagnostics.panic.is_some() && tail.is_empty())
                 || tail.starts_with("larp: panic on thread ")),
         archive: diagnostics.archive_hint(Kind::Play, code).is_some(),
+        // Windows refuses to commit the pages of the game's image or heap
+        // while it is mapped or written (Americas Launcher's RunProblems).
+        pagefile: lower.contains("os error 1455"),
         watchdog: matches!(fault, ACCESS | 0x8000_0003)
             && site.is_some_and(|(name, offset)| {
                 name.starts_with("larp-image-")
