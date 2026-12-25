@@ -937,6 +937,9 @@ mod copy {
         buffer: ID3D12Resource,
         footprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT,
         inset: u32,
+        /// The rounded corner's radius, in the picture's own pixels: the
+        /// copy leaves the corner slivers out, and the game shows there.
+        corner: u32,
     }
 
     /// Between the corner's panel and the output's edges, before scaling.
@@ -1083,6 +1086,7 @@ mod copy {
         output: Output,
         texel: Texel,
         inset: u32,
+        corner: u32,
     ) -> Option<Prepared> {
         let pitch = (u64::from(picture.width) * texel.bytes() as u64)
             .next_multiple_of(u64::from(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT));
@@ -1099,7 +1103,30 @@ mod copy {
         };
         // SAFETY: the new mapped buffer holds pitch bytes for each row.
         unsafe { encode_with_white(picture, texel, data, pitch as usize, output.pq_white) };
-        Some(Prepared { buffer, footprint, inset })
+        Some(Prepared { buffer, footprint, inset, corner })
+    }
+
+    /// The rounded corner's radius of a panel at `place`, in device pixels:
+    /// a fixed part of the design, with the panel's own scale in it.
+    pub(super) fn corner_radius(place: Place, scale: f32) -> u32 {
+        let logical = match place {
+            Place::Middle => 16.0,
+            Place::Corner | Place::Top => 14.0,
+            Place::Alert => 10.0,
+        };
+        (logical * scale).round() as u32
+    }
+
+    /// How much of a corner row `into` (0 the panel's edge row) the panel
+    /// gives up at each side: the circle of the radius, half a pixel into
+    /// the row. The copy leaves the sliver out, and the game shows there.
+    pub(super) fn corner_give(into: u32, corner: u32) -> u32 {
+        let d = corner as f32 - into as f32 - 0.5;
+        if d <= 0.0 {
+            0
+        } else {
+            (corner as f32 - (corner as f32 * corner as f32 - d * d).sqrt()).floor() as u32
+        }
     }
 
     pub(super) fn prepare_corner(panel: &Panel, output: Output) -> Option<Prepared> {
@@ -1107,7 +1134,7 @@ mod copy {
         let format = output.format;
         let look = corner_look(panel, output)?;
         let picture = raster(panel, look);
-        prepare(host, &picture, output, texel(format)?, look.px(CORNER_INSET))
+        prepare(host, &picture, output, texel(format)?, look.px(CORNER_INSET), (14.0 * look.scale).round() as u32)
     }
 
     /// Records into `list` the copies of the panels shown into `back` (in
@@ -1180,7 +1207,8 @@ mod copy {
             let look = d.look?;
             let picture = raster(&d.source, look);
             let inset = if place == Place::Middle { 0 } else { look.px(CORNER_INSET) };
-            d.panel = Some(prepare(host, &picture, output, texel, inset)?);
+            let corner = corner_radius(place, look.scale);
+            d.panel = Some(prepare(host, &picture, output, texel, inset, corner)?);
         }
         record_prepared(list, back, width, height, place, room, d.panel.as_ref()?)
     }
@@ -1222,7 +1250,9 @@ mod copy {
     }
 
     /// Records the copy of `panel` at `place`; the buffer copied from, and
-    /// where it went: x, y, width and height.
+    /// where it went: x, y, width and height. The corners are left out of
+    /// the copies, row by row: the game shows through the rounded corner
+    /// (`corner`, in the picture's own pixels).
     fn record_prepared(
         list: &ID3D12GraphicsCommandList,
         back: &ID3D12Resource,
@@ -1232,8 +1262,9 @@ mod copy {
         room: Room,
         panel: &Prepared,
     ) -> Option<(ID3D12Resource, [u32; 4])> {
-        let Prepared { buffer, footprint, inset } = panel;
+        let Prepared { buffer, footprint, inset, corner } = panel;
         let inset = *inset;
+        let corner = *corner;
         let f = footprint.Footprint;
         if f.Width + inset > width || f.Height + inset > height {
             return None;
@@ -1256,10 +1287,51 @@ mod copy {
             Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
             Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: 0 },
         };
-        // SAFETY: an open list; the back buffer is a copy destination and
-        // holds the footprint at (x, y); the caller keeps the buffer until
-        // the list has run.
-        unsafe { list.CopyTextureRegion(&to, x, y, 0, &from, None) };
+        // One row's copy, `left` and `right` of the panel's row given up to
+        // the corner. The footprint's own pitch carries the stride.
+        let row = |list: &ID3D12GraphicsCommandList, dy: u32, left: u32, right: u32| {
+            if right <= left {
+                return;
+            }
+            let region = D3D12_BOX { left, top: dy, front: 0, right, bottom: dy + 1, back: 1 };
+            // SAFETY: an open list; the back buffer is a copy destination and
+            // holds the row; the caller keeps the buffer until the list ran.
+            unsafe { list.CopyTextureRegion(&to, x + left, y + dy, 0, &from, Some(&region)) };
+        };
+        // How much of a corner row the panel gives up at each side: the
+        // circle of the radius, half a pixel into the row.
+        let give = |into: u32| -> u32 { corner_give(into, corner) };
+        let r = corner.min(f.Height / 2).min(f.Width / 2);
+        if r == 0 {
+            // SAFETY: as above; the back buffer holds the whole footprint.
+            unsafe { list.CopyTextureRegion(&to, x, y, 0, &from, None) };
+        } else if f.Height > 2 * r {
+            // The middle in one copy, the corner rows one by one.
+            let region = D3D12_BOX { left: 0, top: r, front: 0, right: f.Width, bottom: f.Height - r, back: 1 };
+            // SAFETY: as above.
+            unsafe { list.CopyTextureRegion(&to, x, y + r, 0, &from, Some(&region)) };
+            for dy in 0..r {
+                let (l, rt) = (give(dy), give(dy));
+                row(list, dy, l, f.Width - rt);
+            }
+            for dy in 0..r {
+                let (l, rt) = (give(dy), give(dy));
+                row(list, f.Height - r + dy, l, f.Width - rt);
+            }
+        } else {
+            // A panel shorter than two corners: every row on its own.
+            for dy in 0..f.Height {
+                let mut l = 0;
+                let mut rt = 0;
+                if dy < r {
+                    l = give(dy);
+                }
+                if f.Height - 1 - dy < r {
+                    rt = give(f.Height - 1 - dy);
+                }
+                row(list, dy, l, f.Width - rt);
+            }
+        }
         Some((buffer.clone(), [x, y, f.Width, f.Height]))
     }
 
@@ -1267,6 +1339,18 @@ mod copy {
     mod panel_scale_tests {
         use super::super::{Band, Row, Span, Tone, ask_panel_scale, panel_scale};
         use super::*;
+
+        #[test]
+        fn corner_give_shrinks_from_the_edge_row_to_the_full_width() {
+            // The edge row gives up the most; at the radius the row is whole.
+            assert!(corner_give(0, 28) > corner_give(6, 28));
+            assert!(corner_give(6, 28) > corner_give(14, 28));
+            assert!(corner_give(14, 28) > 0);
+            assert_eq!(corner_give(27, 28), 0);
+            assert_eq!(corner_give(40, 28), 0);
+            // No radius, no rounding.
+            assert_eq!(corner_give(0, 0), 0);
+        }
 
         #[test]
         fn panel_scale_preserves_default_rounding_and_accounts_for_desktop_scale() {

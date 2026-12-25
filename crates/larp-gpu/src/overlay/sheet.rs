@@ -45,9 +45,6 @@ pub enum Ink {
     /// The logo's neon, purple through pink and orange to yellow along the
     /// longer side of a fill; the accent in another theme, and in text.
     Neon,
-    /// The Beddie card's own ground: the theme's, darker and pulled toward
-    /// neutral, for the see-through look of its F9 card.
-    Glass,
 }
 
 /// The stops of [`Ink::Neon`], as the launcher's `--neon`.
@@ -80,10 +77,6 @@ impl Ink {
             Ink::Warn => p.warn,
             Ink::Bad => p.danger,
             Ink::Neon => p.accent,
-            // A panel is opaque (super's module comment): the card's ground
-            // stands in for the see-through look, near-black with a little
-            // of the theme's tint in it.
-            Ink::Glass => super::blend([0x0b, 0x0c, 0x12], p.bg, 0.25),
         }
     }
 }
@@ -273,23 +266,13 @@ pub(super) fn draw(sheet: &Sheet, scale: f32) -> Picture {
                     };
                 // The capitals of the typeface are 0.69 of its size high.
                 let base = (middle * scale + size * 0.345).round() as i32;
-                let start = pen;
-                let neon_text = *ink == Ink::Neon && palette().is_beddie();
                 for c in text.chars() {
                     let (m, cover) = font.rasterize(drawn(*face, c), size);
                     let (left, top) = (pen.round() as i32 + m.xmin, base - m.ymin - m.height as i32);
-                    // The neon runs along the text: each glyph takes the
-                    // colour of the middle of its advance.
-                    let colour = if neon_text {
-                        let middle = (pen - start + m.advance_width / 2.0).max(0.0) / wide.max(1.0);
-                        self::neon(middle)
-                    } else {
-                        ink.rgb()
-                    };
                     for (i, &a) in cover.iter().enumerate() {
                         let (gx, gy) = (left + (i % m.width) as i32, top + (i / m.width) as i32);
                         if gx >= 0 && gy >= 0 {
-                            lay(gx as u32, gy as u32, colour, f32::from(a) / 255.0);
+                            lay(gx as u32, gy as u32, ink.rgb(), f32::from(a) / 255.0);
                         }
                     }
                     pen += m.advance_width;
@@ -308,21 +291,13 @@ pub(super) fn draw(sheet: &Sheet, scale: f32) -> Picture {
                     let v = points[i] + (points[i + 1] - points[i]) * (along - i as f32);
                     top + thick / 2.0 + (1.0 - v.clamp(0.0, 1.0)) * (tall - thick)
                 };
-                let neon_line = *line == Ink::Neon && palette().is_beddie();
                 for x in x0..x1 {
                     let (a, b) = (at(x), at(x + 1));
                     let (from, to) = (a.min(b) - thick / 2.0, a.max(b) + thick / 2.0);
-                    // The line takes the neon along its run, the fill under
-                    // it stays as it is.
-                    let line_colour = if neon_line {
-                        self::neon((x - x0) as f32 / (x1 - x0).max(1) as f32)
-                    } else {
-                        line.rgb()
-                    };
                     for y in from.max(0.0) as u32..((top + tall) as u32).min(height) {
                         let edge = |v: f32| (y as f32 + 1.0 - v).clamp(0.0, 1.0);
                         lay(x, y, under.rgb(), edge(from));
-                        lay(x, y, line_colour, (edge(from) - edge(to)).max(0.0));
+                        lay(x, y, line.rgb(), (edge(from) - edge(to)).max(0.0));
                     }
                 }
             }
