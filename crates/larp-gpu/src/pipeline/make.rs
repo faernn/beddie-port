@@ -512,6 +512,10 @@ impl Pending {
             return;
         }
         let host = || match &self.base {
+            _ if self.shaders.iter().any(|shader| left_out(&shader.hash)) => {
+                tracing::info!(pipeline = %self.key, "pipeline: left out (LARP_LEAVE_OUT)");
+                None
+            }
             _ if self.shaders.iter().any(|shader| left_out_on_amd(&shader.hash)) => {
                 tracing::info!(pipeline = %self.key, "skipping AMD glass prepass (LARP_AMD_GLASS_PREPASS=1 forces compilation)");
                 None
@@ -3119,6 +3123,56 @@ pub(crate) fn left_out_on_amd(hash: &str) -> bool {
     GLASS.skip(hash, larp_shader::emit::host_is_amd(), || std::env::var("LARP_AMD_GLASS_PREPASS"))
 }
 
+/// Parses `LARP_LEAVE_OUT` hashes (with an optional `0x` prefix) and invalid entries.
+fn parse_leave_out(value: Option<&str>) -> (Vec<String>, Vec<String>) {
+    let mut hashes = Vec::new();
+    let mut invalid = Vec::new();
+    for raw in value.unwrap_or_default().split(',') {
+        let token = raw.trim();
+        if token.is_empty() {
+            continue;
+        }
+        let hash = token
+            .strip_prefix("0x")
+            .or_else(|| token.strip_prefix("0X"))
+            .unwrap_or(token)
+            .to_ascii_lowercase();
+        if hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+            if !hashes.contains(&hash) {
+                hashes.push(hash);
+            }
+        } else {
+            invalid.push(token.to_owned());
+        }
+    }
+    (hashes, invalid)
+}
+
+/// Whether a pipeline of a shader named in `LARP_LEAVE_OUT=<hash>[,...]` is
+/// skipped: one shader that ends the title does not have to end the run,
+/// the draws of its pipelines go without it. Named from the launcher's
+/// crash card (larp-more-better `LARP_LEAVE_OUT`, GPL-3.0-or-later).
+fn left_out(hash: &str) -> bool {
+    static HASHES: OnceLock<Vec<String>> = OnceLock::new();
+    HASHES.get_or_init(|| {
+        let value = std::env::var("LARP_LEAVE_OUT").ok();
+        let (hashes, invalid) = parse_leave_out(value.as_deref());
+        if !invalid.is_empty() {
+            tracing::warn!(
+                invalid = ?invalid,
+                valid = hashes.len(),
+                "LARP_LEAVE_OUT ignored invalid shader hash entries"
+            );
+        }
+        if !hashes.is_empty() {
+            tracing::info!(count = hashes.len(), "pipelines: shaders named in LARP_LEAVE_OUT are left out");
+        }
+        hashes
+    })
+    .iter()
+    .any(|h| hash.eq_ignore_ascii_case(h))
+}
+
 /// The most pipeline workers a PC's physical memory lets compile concurrently
 /// (~400–600 MB driver working set each; 32 GiB capped at 8 so PCs with
 /// background apps open do not exhaust physical RAM and thrash the pagefile, #239).
@@ -3706,6 +3760,22 @@ fn say_drained() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn leave_out_parses_hex_hashes_and_ignores_the_rest() {
+        let (hashes, invalid) = parse_leave_out(Some(
+            "4cc64e0e379e2541, 0x4CC64E0E379E2542 ,not-a-hash,0x,1234, ",
+        ));
+        assert_eq!(hashes, ["4cc64e0e379e2541", "4cc64e0e379e2542"]);
+        assert_eq!(invalid, ["not-a-hash", "0x", "1234"]);
+        assert_eq!(parse_leave_out(None), (Vec::new(), Vec::new()));
+        assert_eq!(parse_leave_out(Some(" , ")), (Vec::new(), Vec::new()));
+        // A duplicate is kept once.
+        assert_eq!(
+            parse_leave_out(Some("4cc64e0e379e2541,0x4CC64E0E379E2541")).0,
+            ["4cc64e0e379e2541"]
+        );
+    }
 
     #[test]
     fn world_wait_is_bounded_and_marks_slow() {
