@@ -9,6 +9,9 @@ mod copy;
 mod fit;
 pub mod perf;
 mod places;
+/// Beddie: Turkish panel texts where the launcher asks for them
+/// (`LARP_OVERLAY_LANG=tr`); a text without a line stays English.
+pub mod words;
 
 pub use perf::settings_stats;
 pub use places::{SettingsTransform, hide, settings_point, settings_point_is_current, settings_transform, show_settings};

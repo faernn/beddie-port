@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.0.0 - Beddie on VODKA 0.9.2: Turkish F9, sunset ember theme
+
+Beddie 2.1'in üstüne VODKA'nın son sürümü 0.9.2'nin motoru birleştirildi. VODKA projesi kapandığı için bu, projenin son upstream tabanıdır.
+
+**Yeni tabandan gelenler (0.9.2):** düz kare aralığı (cadence) + beklenebilir zamanlayıcı, DualSense desteği, mod profilleri, DLSS 5 canlı ayarları, VRAM bütçe/deficit sistemi, driver cache WarmMode, script guard, yeni F10 menü altyapısı ve yarı saydam overlay (opaklık 40-100%).
+
+**Beddie farkları korundu ve yeniden bağlandı:**
+- Basınç makinesi (`LARP_PRESSURE`) — 6 GB kartlar için üç kanca kartmem/heaps/prepare'e bağlandı
+- Listeler: deferred lists artık **varsayılan kapalı** (Tequila ölçümü: thin_wait takılmaları 29.8→11.9/dk), hibrit işlemcide 4P+4E=4 çeviri iş parçacığı, bekleyen olmayan çevirmenler E çekirdeklerine gider
+- `LARP_LEAVE_OUT` (çöken shader'ı atlatma), `LARP_HITCH_STACKS`, hitch 1%/99.9% + sürücü alanı, 5-red share rezervi, `demote_cold`, `trim_idle`
+- F10'a Beddie ayarları geri geldi: **Match screen refresh**, **Ray tracing detail**, **Keep overlays out of the game** (perf_alerts varsayılanı yine kapalı/opt-in)
+- **Türkçe F9:** danışman çubuğu, uyarı pankartları, bellek havuzları, düşük kare satırları ve Frame Warp notları Türkçe konuşur (`LARP_OVERLAY_LANG=tr`). F10 bu testte İngilizce.
+- **Ember teması** launcher'ın gün batımı moruyla (#120a18, vurgu #ff2d95) eşleşti; F9'da marka "Beddie"
+
+**Bilinen davranış:** 0.9.2 motoru shader hazırlık işaretini değiştirir — ilk açılışta hazırlık **bir kez** tekrar istenir.
+
 ## 0.9.2 - Flat frame pacing, DualSense support, mod profiles and Vietnamese
 
 ⚠️ AMD Radeon support is experimental (RDNA 2 or newer). Even high-end GPUs may crash, show missing textures or fail to start. Start with FSR and frame generation off.
