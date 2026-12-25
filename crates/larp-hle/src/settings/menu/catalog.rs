@@ -438,6 +438,9 @@ options! {
             "Sharp keeps fine texture detail when upscaling. Choose Soft if metal grating or fabric shimmers. Applies \
              after a restart.")
             .reverse(),
+        "ray_detail" => row("Ray tracing detail",
+            "Experimental, game build 1.0.2.1 only. Light: shorter rays and fewer reflections on rough surfaces, for \
+             more FPS."),
         "anisotropic_filtering" => row("16x anisotropic filtering",
             "Keeps roads, floors and walls sharp when seen at a low angle. Off uses the game's own, lower levels. Applies \
              after a restart, which prepares some shaders again."),
@@ -501,6 +504,9 @@ options! {
             "The game sets this once when it starts. Change it in the launcher before you play."),
         "frame_rate" => row("Frame rate limit",
             "A steady lower limit can feel smoother than a higher frame rate that jumps around."),
+        "match_refresh" => row("Match screen refresh",
+            "For screens without G-SYNC or FreeSync: while you play, the screen runs at a refresh rate the FPS divides \
+             evenly, for smoother motion."),
     }
     BRIGHTNESS("Brightness and HDR") {
         "gamma" => row("Gamma", "Higher values look darker.").slider().when(|v| v("hdr") == 0.0),
@@ -523,6 +529,9 @@ options! {
             .slider().when(|v| v("first_person") > 0.0),
     }
     OVERLAYS("Overlays") {
+        "block_overlays" => row("Keep overlays out of the game",
+            "Steam, Discord and other overlays stay out of the game, where they sit on every frame's path. The \
+             programs keep running; their in-game overlay and screenshots are off. Applies after a restart."),
         "menu_key" => row("Settings menu key", "Open or close settings. Reset to restore F10."),
         "first_person_key" => row("First-person key", "Choose Off to free F7 for another action."),
         "perf_overlay" => row("Performance overlay",

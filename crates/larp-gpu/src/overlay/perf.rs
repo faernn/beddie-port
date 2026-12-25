@@ -123,9 +123,67 @@ pub(super) fn gpu_busy() -> Option<f32> {
 }
 
 /// F10 samples on demand, even with F9 off. Count the game's frame starts,
-/// Beddie: the layer's own thread and fault counts for the load monitor.
-/// Upstream 0.9.2's perf.rs dropped this helper; an empty reading for now.
-pub fn own_threads() -> (Vec<(u32, u64)>, u64) {
+/// Beddie: each thread of this process (its id, kernel + user time) and how
+/// many pages the process has had to read back from the disk, for the load
+/// monitor (`crate::load`). Upstream 0.9.2 folds this into the overlay's CPU
+/// percentages; the load graph wants the full reading.
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) fn own_threads() -> (Vec<(u32, u64)>, u32) {
+    use std::ffi::c_void;
+    use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+
+    #[link(name = "ntdll", kind = "raw-dylib")]
+    unsafe extern "system" {
+        fn NtQuerySystemInformation(class: u32, info: *mut c_void, len: u32, ret_len: *mut u32) -> i32;
+    }
+
+    const SYSTEM_PROCESS_INFORMATION: u32 = 5;
+    const STATUS_INFO_LENGTH_MISMATCH: i32 = -1073741820; // 0xC0000004
+    const HEADER: usize = 0x100;
+    static BUF: std::sync::Mutex<Vec<u8>> = std::sync::Mutex::new(Vec::new());
+    let mut buf = BUF.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if buf.len() < 256 * 1024 {
+        buf.resize(256 * 1024, 0);
+    }
+    let mut ret_len = 0u32;
+    for _ in 0..4 {
+        // SAFETY: querying SystemProcessInformation into a reusable buffer.
+        let st = unsafe {
+            NtQuerySystemInformation(SYSTEM_PROCESS_INFORMATION, buf.as_mut_ptr().cast(), buf.len() as u32, &mut ret_len)
+        };
+        if st < 0 {
+            if st == STATUS_INFO_LENGTH_MISMATCH {
+                let next_len = (ret_len as usize).max(buf.len() * 2).min(32 * 1024 * 1024);
+                buf.resize(next_len, 0);
+                continue;
+            }
+            break;
+        }
+        // SAFETY: plain process ID query.
+        let me = unsafe { GetCurrentProcessId() };
+        let mut record = &buf[..ret_len as usize];
+        while record.len() >= HEADER {
+            let next = u32::from_le_bytes(record[..4].try_into().unwrap()) as usize;
+            let end = if next == 0 { record.len() } else { next };
+            if !(HEADER..=record.len()).contains(&end) {
+                break;
+            }
+            // UniqueProcessId is at +0x50; the read-back page count at +0x10.
+            let pid = u64::from_le_bytes(record[0x50..0x58].try_into().unwrap());
+            if pid == u64::from(me) {
+                let faults = u32::from_le_bytes(record[0x10..0x14].try_into().unwrap());
+                return (process_threads(record, me), faults);
+            }
+            record = &record[end..];
+        }
+        break;
+    }
+    (Vec::new(), 0)
+}
+
+/// Beddie: the reading where the query is not available.
+#[cfg(not(all(windows, target_arch = "x86_64")))]
+pub(crate) fn own_threads() -> (Vec<(u32, u64)>, u32) {
     (Vec::new(), 0)
 }
 

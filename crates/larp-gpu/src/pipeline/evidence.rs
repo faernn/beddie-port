@@ -395,19 +395,25 @@ with tempfile.TemporaryDirectory(dir=sys.argv[2]) as tmp:
     assert telemetry.parse(root,dict(payload=p,artifacts=refs))==events[3:5]
 "#;
         use std::io::Write;
-        let mut python = Command::new("python")
-            .args(["-I", "-B", "-c", script])
-            .arg(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/evidence"))
-            .arg(env::current_exe().unwrap().parent().unwrap())
-            .stdin(std::process::Stdio::piped())
-            .spawn()
-            .unwrap();
-        python
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(&child.stdout)
-            .unwrap();
-        assert!(python.wait().unwrap().success());
+        // A PC's `python` may predate 3.11, whose `hashlib.file_digest`
+        // `scripts/evidence` uses; the Windows launcher's `py -3` is then the
+        // one that works.
+        let run = |interpreter: &str| {
+            let mut python = Command::new(interpreter)
+                .args(["-I", "-B", "-c", script])
+                .arg(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/evidence"))
+                .arg(env::current_exe().unwrap().parent().unwrap())
+                .stdin(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            python
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(&child.stdout)
+                .unwrap();
+            python.wait().unwrap().success()
+        };
+        assert!(run("python") || cfg!(windows) && run("py"), "the evidence script failed under python");
     }
 }

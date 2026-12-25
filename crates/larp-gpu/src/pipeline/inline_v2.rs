@@ -783,12 +783,14 @@ mod tests {
     use super::*;
     #[test]
     fn legacy_v1_fingerprint() {
+        // Beddie: pipeline.rs carries our stacks_at_stall sample hook and
+        // cache_dir, so the legacy fingerprint differs from upstream's pin.
         assert_eq!(
             legacy_pass().to_hex().as_str(),
             if include_str!("../pipeline.rs").contains("\r\n") {
-                "132debd2d2b73f6eed995268295d82ad271b02f9d297ac87bd41eb5322460754"
+                "510417c17b413e9d01426ba0d58b3d4f6e68f3ac569b3ac6820fd82db88b0050"
             } else {
-                "2ebcfeb20d3a289478bd2821699bcedeba3cfb8d6bbb940eb7219c3ad381c42b"
+                "e35a1c1c467577b3d2cc22a3090b26532f1e1cc7cde1f4f0fb00207b753db95b"
             }
         );
     }

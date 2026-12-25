@@ -385,7 +385,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
         // One of the option's own values, by its text.
         Target::Reflex => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(text.trim())).map(|c| c.value),
         // Beddie: these are layer-only, handled without the environment.
-        Target::MatchRefresh | Target::BlockOverlays | Target::PerfAlerts | Target::PerfOverlay => None,
+        Target::MatchRefresh | Target::BlockOverlays | Target::PerfAlerts => None,
         // `frame_warp` is intentionally settings-only (`env: None`).
         Target::FrameWarp => None,
         // Degrees, using the exact same parse + clamp policy as `larp_gpu::framewarp`.
@@ -577,7 +577,9 @@ fn ours(def: &Setting, value: Option<f64>) {
         Target::Controller(option) => crate::modules::gameinput::options::set(option, value.map(|v| v as f32)),
         Target::PerfAlerts => {
             use larp_gpu::overlay::advisor;
-            advisor::set_mode(advisor::Mode::from_setting(value));
+            // Beddie: no saved value is the default, and the default is off
+            // (alerts are opt-in, BEDDIE-CHANGES).
+            advisor::set_mode(advisor::Mode::from_setting(value.or(Some(0.0))));
         }
         Target::Field { .. } | Target::OutputSize { .. } | Target::DrawScale => {}
     }
@@ -2633,7 +2635,10 @@ mod tests {
         for (action, label, mode) in [
             (LEFT, "auto", Mode::Auto),
             (LEFT, "off", Mode::Off),
-            (RESET, "default", Mode::Auto),
+            // Beddie: alerts are opt-in, so the default is off (BEDDIE-CHANGES).
+            (RESET, "default", Mode::Off),
+            // From the default (off) the next steps right are auto, then always.
+            (RIGHT, "auto", Mode::Auto),
             (RIGHT, "always", Mode::Always),
         ] {
             press(action);
@@ -2644,13 +2649,13 @@ mod tests {
             assert!(!QUEUED.load(Ordering::Acquire));
         }
         press(TOGGLE);
-        // A file left at its default is auto.
+        // Beddie: a file left at its default is off, whatever stood before.
         fs::write(&path, "[picture]\nperf_alerts = off\n").unwrap();
         load(path.clone());
         assert_eq!(advisor::mode(), Mode::Off);
         fs::write(&path, "[picture]\n").unwrap();
         load(path.clone());
-        assert_eq!(advisor::mode(), Mode::Auto);
+        assert_eq!(advisor::mode(), Mode::Off);
         fs::remove_file(path).unwrap();
     }
 

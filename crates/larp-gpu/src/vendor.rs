@@ -1457,6 +1457,12 @@ mod tests {
                 "fn driver_labels(vendor: u32, version: Option<u64>) -> (String, Option<String>) {",
             ),
             ("host.rs", "let (umd, driver_source) = if on_wine() {"),
+            // Beddie: stop_background_compiles keeps the driver's background
+            // shader threads off slow processors (larp-more-better v0.5.1).
+            (
+                "host.rs",
+                "if on_wine() || std::env::var_os(\"LARP_D3D_BG_WORK\").is_some_and(|v| v == \"1\") {",
+            ),
             (
                 "host.rs",
                 "let (driver_umd, release) = driver_labels(desc.VendorId, umd);",
@@ -1472,6 +1478,12 @@ mod tests {
             ("host.rs", "let wine = on_wine();"),
             ("host.rs", "let wine = on_wine();"),
             ("nvprofile.rs", "if crate::host::on_wine() {"),
+            // Beddie: the present queue of their own waits for a real
+            // driver (ownqueue.rs came from larp-more-better).
+            (
+                "ownqueue.rs",
+                "if !wanted(asked.as_deref(), !crate::host::on_wine(), fsr, failed) {",
+            ),
             ("pipeline/blobs.rs", "if !crate::host::on_wine() {"),
             ("pipeline/blobs.rs", "if !crate::host::on_wine() {"),
             (

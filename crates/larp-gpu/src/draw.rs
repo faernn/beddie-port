@@ -7541,6 +7541,7 @@ impl State {
         *heap_pass_heap = 0;
         *title_pipeline = pipeline as usize;
         *heaps = [0; 2];
+        graphics.reuse();
         compute.reuse();
         vertex[..std::mem::take(vertex_end)].fill(VertexView::default());
         debug_assert_eq!(*vertex, [VertexView::default(); 32]);

@@ -183,7 +183,7 @@ pub use hostmem::title_wc_heap;
 
 /// Whether we run under Wine.
 pub fn host_on_wine() -> bool {
-    host::on_wine()
+    runs_under_wine()
 }
 pub use titleviews::title_memory_view;
 /// For the runtime's changes of mapping (`larp-hle` xmem): `f`, a call

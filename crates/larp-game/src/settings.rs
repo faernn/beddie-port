@@ -237,7 +237,8 @@ impl Target {
             Target::HdrPaperWhite => Some("150"),
             Target::RainFix => Some("launcher"),
             Target::PanelKey(default) => Some(default),
-            Target::PerfAlerts => Some("auto"),
+            // Beddie: alerts are opt-in (the advisor's own default is auto).
+            Target::PerfAlerts => Some("off"),
             Target::PerfOverlay => Some("off"),
             Target::ColorFilter => Some("0%"),
             Target::StickCurve(_) => Some("linear"),
@@ -1300,16 +1301,6 @@ pub const SETTINGS: &[Setting] = &[
         choices: &[c("1.0", 1.0), c("1.5", 1.5), c("1.9", 1.9), c("2.5", 2.5), c("3.0", 3.0), c("4.0", 4.0)],
         when: When::Now,
         env: Some("LARP_FRAME_WARP_MAX_DEG"),
-    },
-    Setting {
-        key: "frame_pacing",
-        page: Page::Picture,
-        label: "Smooth frame pacing",
-        about: "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.",
-        target: Target::FramePacing,
-        choices: SWITCH,
-        when: When::Now,
-        env: Some("LARP_FRAME_PACING"),
     },
     Setting {
         key: "match_refresh",
