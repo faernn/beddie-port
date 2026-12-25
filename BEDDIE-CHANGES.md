@@ -104,6 +104,22 @@ Kaynaklar: VODKA 0.9.1, Tequila 2fa71e6, LarpCity. **Hiçbiri oyunda ölçülmed
 
 Dal B'nin kalanı (ayrı iş): LMB'nin yaş-kademeli proaktif kırpıcısı (`cardmem/trim.rs`, WDDM spill guard ile; Beddie kırpma koduna bağlanmalı), Clancy'nin yükleme yeniden denemesi (`uploadretry.rs`, 323 satır), LarpCity #786'nın soğuk doku heap'lerine WDDM LOW önceliği (Beddie'nin `larp_d3d12ma` shim'ine heap listesi + son kullanım API'si eklemek gerekir), VODKA #5186/#5237 (sığ klon 0.9.0'ın öncesiyle gelmedi; tam klon istenir), Tequila 2fa71e6'nın shadow/texevents kısımları (0.9 ağacına yazılı, Beddie'nin `texevents.rs`'i arada 1.865 satır sapmış).
 
+## Dal C: çökme ve dayanıklılık (2.0, Dal A-D üstünde)
+
+Kaynaklar: Tequila 0.6.0, larp-more-better, Bogdy, Americas Launcher. **Hiçbiri oyunda ölçülmedi.**
+
+| Ne | Varsayılan | Anahtar | Nereden |
+|---|---|---|---|
+| Başlığın script yorumlayıcısı olmayan bir nesnenin alanını okuyunca 0 okur, yazınca yok sayar ve script sürer; üç bilinen çökme yeri (alan erişimi, `read 0x2c/0x30`, modelsiz arama "no match" ile çıkar). Yalnız build 1.0.2.1'in yorumlayıcısında, bayt denetimiyle (`larp-loader/src/script_guard.rs`) | açık | `LARP_SCRIPT_GUARD=0` | Tequila 0.6.0 `script_guard.rs`, GPL-3.0 |
+| Shader hazırlığında 300 s hiç shader bitmezce hazırlık, bitenleri tutup oyunu bırakır; oyun gerisini oynarken yapar (`apps/larp/src/translate/prepare.rs` `StallClock`, `leave_stalled`) | 300 s | `LARP_PREPARE_STALL_S` (0 bekler) | Tequila 87c5686, GPL-3.0 |
+| `LARP_LEAVE_OUT=<hash>[,...]` ile adı geçen shader'ların pipeline'ları yapılmaz, çizimleri onsuz geçer; launcher'ın çökme kartından isimlendirilir (`pipeline/make.rs`) | boş | `LARP_LEAVE_OUT` | larp-more-better, GPL-3.0 |
+| Launcher'ın çökme teşhisine iki imza: görüntü/heap sayfalandırma sınırı (`os error 1455`) ve eksik DLL (0xC0000135, VC++ çalışma zamanı) (`process/crash.rs`) | — | — | Americas Launcher `RunProblems` imzaları |
+| Güvenli başlatma: çökmeden sonra sonraki başlatış kare oluşturma ve ışın izleme kapalı, akış dokuları bir bant aşağıyla oynar; çökmeyen oturum kendiliğinden kapatır, Oyun sayfasındaki kartla geri alınır (`config.rs` `safe_start`, `environment.rs`, `pages/play.ts`) | kapalı | Oyun sayfası kartı | Bogdy `safemode` fikri, kod baştan |
+
+İncelenip zaten bu tabanda olanlar: NVIDIA sürücü shader heap biti (`larp-gpu/src/nvprofile.rs` her başlangıçta yazar, launcher'da "Apply NVIDIA profile" düzeltmesi var — Darner'ın 2048 MiB teklifinin kendi çözümümüz), `clzero` istisna-karşılığı döngü tanımayla (`console_insn.rs`; LarpCity'nin statik ön yaması iyileştirme olur), çökme teşhis tablosu (0x887A0005-7, 0xC000001D, sayfa dosyası, Agility, izleme köpeği... `process/crash.rs` `RULES`), SDK indirmede SHA-256 + DLSS hazır değilken FSR'ye düşüş (`runtimes.rs`, `dlss.rs` `asked_upscaler`), kayıt+yedek altyapısı.
+
+Dal C'nin kalanı (ayrı iş): menüde/siyah ekranda kartı uyandıran `cardawake` (Tequila `cardawake.rs`, 344 satır; Reflex boost + karanlık ekranda kendi compute işi, `reflex.rs`'e dokunur).
+
 ## 1.0
 
 - Launcher: logo, simge, renkler, görünüm görselleri, Exo 2 yazı tipi (OFL, `launcher/src/fonts/Exo2-OFL.txt`).
