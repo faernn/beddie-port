@@ -39,6 +39,10 @@ pub(crate) struct GraphicsState {
     pub(crate) topology: D3D12_PRIMITIVE_TOPOLOGY_TYPE,
     pub(crate) targets: D3D12_RT_FORMAT_ARRAY,
     depth_format: DXGI_FORMAT,
+    /// The pipeline draws the title's 16-bit depth with stencil, hosted as
+    /// 24-bit (`crate::resource::pc_format`); its bias step is then 256 host
+    /// steps.
+    d16: bool,
     samples: DXGI_SAMPLE_DESC,
     described: OnceLock<Box<str>>,
 }
@@ -91,6 +95,7 @@ impl Default for GraphicsState {
             topology: D3D12_PRIMITIVE_TOPOLOGY_TYPE_UNDEFINED,
             targets: D3D12_RT_FORMAT_ARRAY::default(),
             depth_format: DXGI_FORMAT_UNKNOWN,
+            d16: false,
             samples: DXGI_SAMPLE_DESC {
                 Count: 1,
                 Quality: 0,
@@ -98,6 +103,27 @@ impl Default for GraphicsState {
             described: OnceLock::new(),
         }
     }
+}
+
+/// A title bias step is 256 host steps when the 16-bit depth with stencil is
+/// hosted as 24-bit (`D24_UNORM_S8_UINT`, `crate::resource::pc_format`): the
+/// bias is a fixed-point step of the hosted format's depth range, and the
+/// stand-in's range is 256× finer (larp-more-better, GPL-3.0-or-later).
+fn d16_bias(bias: i32) -> i32 {
+    bias.saturating_mul(256)
+}
+
+/// `LARP_D16_BIAS=0` leaves the title's depth bias as it is.
+fn d16_bias_on() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = !matches!(
+            std::env::var("LARP_D16_BIAS").ok().as_deref().map(str::trim),
+            Some("0" | "off")
+        );
+        tracing::info!(on, "pipeline: the depth bias of pipelines on the 16-bit depth stand-in scaled to the 24-bit host (LARP_D16_BIAS)");
+        on
+    })
 }
 
 impl GraphicsState {
@@ -112,6 +138,19 @@ impl GraphicsState {
         self.depth.DepthEnable.as_bool()
             && self.depth_format != DXGI_FORMAT_UNKNOWN
             && self.targets.NumRenderTargets > 0
+    }
+
+    /// The rasterizer state as the host has it: the depth bias scaled where
+    /// the pipeline draws the 16-bit depth hosted as 24-bit
+    /// ([`d16_bias_on`]). The rasterizer and the depth format may appear in
+    /// either order in the title's stream, so the bias is scaled here, where
+    /// both are known.
+    fn host_rasterizer(&self) -> D3D12_RASTERIZER_DESC {
+        let mut rasterizer = self.rasterizer;
+        if self.d16 && d16_bias_on() {
+            rasterizer.DepthBias = d16_bias(rasterizer.DepthBias);
+        }
+        rasterizer
     }
 }
 
@@ -271,6 +310,7 @@ impl GraphicsState {
                 }
                 16 => {
                     let f = data.cast::<u32>().read_unaligned();
+                    self.d16 = f == 118; // D16_UNORM_S8_UINT before its stand-in
                     self.depth_format = DXGI_FORMAT(crate::resource::pc_format(f) as i32);
                 }
                 17 => self.samples = data.cast::<DXGI_SAMPLE_DESC>().read_unaligned(),
@@ -1742,7 +1782,7 @@ impl HostPipeline {
             }),
             BlendState: host_blend(&g.blend, &g.targets),
             SampleMask: sample_mask,
-            RasterizerState: g.rasterizer,
+            RasterizerState: g.host_rasterizer(),
             DepthStencilState: g.depth,
             InputLayout: if zero_gs_rect {
                 D3D12_INPUT_LAYOUT_DESC::default()
@@ -2068,7 +2108,7 @@ fn mesh_pipeline(
             ps: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_PS, ps),
             blend: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_BLEND, host_blend(&g.blend, &g.targets)),
             mask: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_SAMPLE_MASK, sample_mask),
-            raster: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RASTERIZER, g.rasterizer),
+            raster: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RASTERIZER, g.host_rasterizer()),
             depth,
             targets: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RENDER_TARGET_FORMATS, g.targets),
             dsv: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL_FORMAT, g.depth_format),
@@ -2087,7 +2127,7 @@ fn mesh_pipeline(
             ps: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_PS, ps),
             blend: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_BLEND, host_blend(&g.blend, &g.targets)),
             mask: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_SAMPLE_MASK, sample_mask),
-            raster: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RASTERIZER, g.rasterizer),
+            raster: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RASTERIZER, g.host_rasterizer()),
             depth: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL1, g.depth1()),
             targets: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RENDER_TARGET_FORMATS, g.targets),
             dsv: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL_FORMAT, g.depth_format),
@@ -2926,5 +2966,45 @@ mod tests {
             vis: D3D12_SHADER_VISIBILITY_ALL.0,
         };
         assert_ne!(k1, k14);
+    }
+
+    #[test]
+    fn d16_bias_scales_the_title_step() {
+        assert_eq!(d16_bias(0), 0);
+        assert_eq!(d16_bias(2), 512);
+        assert_eq!(d16_bias(-4), -1024);
+        assert_eq!(d16_bias(i32::MAX), i32::MAX);
+        assert_eq!(d16_bias(i32::MIN), i32::MIN);
+    }
+
+    // larp-more-better: the rasterizer and the depth format may appear in
+    // either order in the title's stream.
+    #[test]
+    fn d16_bias_uses_the_title_format_in_either_stream_order() {
+        let raster = D3D12_RASTERIZER_DESC {
+            DepthBias: -4,
+            ..Default::default()
+        };
+        let depth_formats = [
+            (118u32, d16_bias_on()), // the 16-bit depth with stencil
+            (45u32, false),          // the 24-bit one, hosted as itself
+        ];
+        for (format, scales) in depth_formats {
+            for raster_first in [true, false] {
+                let mut g = GraphicsState::default();
+                if raster_first {
+                    assert!(feed_subobject(&mut g, 10, raster));
+                    assert!(feed_subobject(&mut g, 16, format));
+                } else {
+                    assert!(feed_subobject(&mut g, 16, format));
+                    assert!(feed_subobject(&mut g, 10, raster));
+                }
+                let expected = if scales { d16_bias(-4) } else { -4 };
+                assert_eq!(g.host_rasterizer().DepthBias, expected);
+                // The description keeps the title's own bias: the env switch
+                // reaches a blob's name through the manifest identity.
+                assert_eq!(g.rasterizer.DepthBias, -4);
+            }
+        }
     }
 }
