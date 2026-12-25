@@ -374,7 +374,7 @@ fn card_ahead() -> bool {
         let on = !std::env::var("LARP_CARD_HEAP_AHEAD").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false"));
         tracing::info!(on, "card buffer heaps are made ahead while the card has room (LARP_CARD_HEAP_AHEAD)");
         on
-    })
+    }) && crate::pressure::state() < crate::pressure::Pressure::Tight
 }
 
 /// Room for a heap nobody needs yet: the textures' reserve and three heaps

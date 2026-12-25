@@ -236,6 +236,7 @@ fn refresh_look(l: &mut Look) {
         share::looked(f.system, f.target());
         repromote::look(f);
     }
+    crate::pressure::tick(l.figures, crate::heaps::low_ram());
     l.heaps = crate::texheap::bytes().map_or(0, |[heaps, _]| heaps);
     l.placed = 0;
     (l.frame, l.at) = (frame, Some(Instant::now()));
@@ -831,6 +832,11 @@ pub fn texture_drop_status() -> String {
 /// heap growth and copies admitted since the last look, stays within the
 /// target. With no figures, they may.
 pub(crate) fn may_grow(bytes: u64) -> bool {
+    // The one pressure state gates every growth first: Tight and Drain deny,
+    // OnDemand one step at a time (`LARP_PRESSURE=0` leaves this out).
+    if !crate::pressure::admits_growth(bytes) {
+        return false;
+    }
     may_grow_after(look(), crate::texheap::bytes().map(|[heaps, _]| heaps), bytes)
 }
 
@@ -857,6 +863,11 @@ pub(crate) fn may_place(bytes: u64) -> bool {
     let mut look = LOOK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     refresh_look(&mut look);
     let Some(f) = look.figures else { return true };
+    // Drain: the card is past the system's budget — a copy of it can wait in
+    // the PC's memory, where the caller sends it when this refuses.
+    if crate::pressure::state() >= crate::pressure::Pressure::Drain {
+        return false;
+    }
     if bytes > placement_room_since(f, look.placed, upscaler_on()) {
         return false;
     }

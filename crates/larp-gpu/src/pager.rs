@@ -1980,8 +1980,13 @@ pub(crate) fn elastic_tick(card: u64, room: u64, target: u64, refused: u64) -> O
         ELASTIC_CALM_FRAMES.fetch_add(1, Relaxed) + 1
     };
     // No growth while the PC itself is short of memory; shrinking goes on
-    // (VODKA v0.9.1 cd44b4d4, GPL-3.0-or-later).
-    let most = if crate::heaps::low_ram() { 0 } else { ELASTIC_MOST.load(Relaxed) };
+    // (VODKA v0.9.1 cd44b4d4, GPL-3.0-or-later). The layer's one pressure
+    // state says the same and adds the card's own Tight and Drain.
+    let most = if crate::heaps::low_ram() || crate::pressure::state() >= crate::pressure::Pressure::Tight {
+        0
+    } else {
+        ELASTIC_MOST.load(Relaxed)
+    };
     let next = |used, budget| elastic_next(budget, base, most, used, refused, calm, card, room, target);
     let (used, budget) = title_use();
     if next(used, budget) == budget {
