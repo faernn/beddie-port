@@ -98,7 +98,7 @@ impl Drop for DriverCall {
 
 #[cfg(test)]
 mod tests {
-    use super::{add_slow, part, DriverCall};
+    use super::{part, DriverCall};
 
     #[test]
     fn slow_calls_sum_by_name_and_name_the_longest_first() {

@@ -360,7 +360,7 @@ mod sampler {
 
     use super::super::sheet::{self, Face, Ink, Item, Sheet, fit};
     use super::super::words::{number, percent, say, t};
-    use super::super::{Band, CornerOutput, Panel, Place as OverlayPlace, Prepared, Row, Span, Tone, mark_shown, prepare_corner};
+    use super::super::{Band, CornerOutput, Panel, Place as OverlayPlace, Prepared, Row, Span, Tone, mark_shown, palette, prepare_corner};
     use crate::hostmem::{Place, Pool};
     use super::{BUSY, COPIED, Ordering, PRESENTS, Size, TOGGLES, toggles};
 
@@ -776,34 +776,44 @@ mod sampler {
         const RIGHT: f32 = WIDE - 24.0;
         const BODY: f32 = 22.0;
         let mut s = Sheet::new(WIDE, 0.0);
+        // The card's head, in Beddie's theme alone: the port's name in the
+        // neon, along the text. The card's own ground (Ink::Glass) and the
+        // neon line along its top go in whole at the end, over everything.
+        let beddie = palette().is_beddie();
+        let top = if beddie {
+            s.text(LEFT - 3.0, 14.0, 15.0, Face::Bold, Ink::Neon, "Beddie-port");
+            22.0
+        } else {
+            0.0
+        };
         let of_tone = |tone: Tone| match tone {
             Tone::Fixed => Ink::Warn,
             Tone::Rgb(_) => Ink::Bad,
             _ => Ink::Text,
         };
         let rate = f.frame_ms.map_or("-".into(), |ms| format!("{:.0}", 1000.0 / ms.max(0.001)));
-        let end = s.text(LEFT - 3.0, 50.0, 68.0, Face::Title, Ink::Text, &rate);
+        let end = s.text(LEFT - 3.0, 50.0 + top, 68.0, Face::Title, Ink::Text, &rate);
         // Beddie 2.0: the game's own frame time, small in the top right corner.
         if let Some(ms) = f.frame_ms {
-            s.right(RIGHT, 24.0, 18.0, Face::Medium, Ink::Muted, &format!("{} ms", number(f64::from(ms), 1)));
+            s.right(RIGHT, 24.0 + top, 18.0, Face::Medium, Ink::Muted, &format!("{} ms", number(f64::from(ms), 1)));
         }
         let mut room = RIGHT;
         if let Some((shown, by)) = &f.shown {
-            let at = s.right(RIGHT, 62.0, 19.0, Face::Medium, Ink::Muted, by);
-            room = s.right(at - 7.0, 56.0, 36.0, Face::Title, Ink::Good, &format!("{shown:.0}")) - 8.0;
+            let at = s.right(RIGHT, 62.0 + top, 19.0, Face::Medium, Ink::Muted, by);
+            room = s.right(at - 7.0, 56.0 + top, 36.0, Face::Title, Ink::Good, &format!("{shown:.0}")) - 8.0;
         }
         // Left out where wide figures leave no room for it.
         if end + 8.0 + sheet::width("FPS", 21.0, Face::Bold) <= room {
-            s.text(end + 8.0, 62.0, 21.0, Face::Bold, Ink::Muted, "FPS");
+            s.text(end + 8.0, 62.0 + top, 21.0, Face::Bold, Ink::Muted, "FPS");
         }
         // The line: the top is the longest frame shown, at least twice the
         // usual one, so an even run is a flat line low in its place.
         let longest = f.times.iter().copied().fold(0.0f32, f32::max).max(2.0 * f.median).max(1.0);
         let points = f.times.iter().map(|ms| ms / longest).collect();
-        // White while all is well, as the meters: pink and yellow say something.
-        s.items.push(Item::Curve { at: [LEFT, 88.0, RIGHT - LEFT, 56.0], points, line: Ink::Text, under: Ink::Surface });
-        s.fill([LEFT, 144.0, RIGHT - LEFT, 1.0], Ink::Line);
-        let mut y = 168.0;
+        // The line takes the neon along its run; under it the card's ground.
+        s.items.push(Item::Curve { at: [LEFT, 88.0 + top, RIGHT - LEFT, 56.0], points, line: Ink::Neon, under: Ink::Glass });
+        s.fill([LEFT, 144.0 + top, RIGHT - LEFT, 1.0], Ink::Line);
+        let mut y = 168.0 + top;
         s.text(LEFT, y, BODY, Face::Medium, Ink::Muted, t("Lowest 1%"));
         match f.low {
             Some(ms) => s.right(RIGHT, y, BODY, Face::Bold, of_tone(low_tone(ms, f.median)), &format!("{:.0} FPS", 1000.0 / ms.max(0.001))),
@@ -819,11 +829,11 @@ mod sampler {
         };
         if let Some(busy) = f.busy {
             // A busy card is what one wants: no colour of its own.
-            meter(&mut s, t("Graphics card"), percent(busy), f64::from(busy) / 100.0, Ink::Text, Ink::Text);
+            meter(&mut s, t("Graphics card"), percent(busy), f64::from(busy) / 100.0, Ink::Text, Ink::Neon);
         }
         if let Some(cpu) = f.cpu {
             let warn = cpu >= 90.0;
-            let (ink, bar) = if warn { (Ink::Warn, Ink::Warn) } else { (Ink::Text, Ink::Text) };
+            let (ink, bar) = if warn { (Ink::Warn, Ink::Warn) } else { (Ink::Text, Ink::Neon) };
             meter(&mut s, t("Processor"), percent(cpu), f64::from(cpu) / 100.0, ink, bar);
         }
         if let Some((used, target, budget)) = f.vram {
@@ -833,14 +843,14 @@ mod sampler {
             } else if target.is_some_and(|target| used > target) {
                 (Ink::Warn, Ink::Warn)
             } else {
-                (Ink::Text, Ink::Text)
+                (Ink::Text, Ink::Neon)
             };
             meter(&mut s, "VRAM", value, used as f64 / budget.max(1) as f64, ink, bar);
         }
         if let Some((used, all)) = f.ram {
             let share = used as f64 / all as f64;
             let value = format!("{} / {:.0} GB", number(gb(used), 1), gb(all).ceil());
-            let (ink, bar) = if share >= 0.93 { (Ink::Warn, Ink::Warn) } else { (Ink::Text, Ink::Text) };
+            let (ink, bar) = if share >= 0.93 { (Ink::Warn, Ink::Warn) } else { (Ink::Text, Ink::Neon) };
             meter(&mut s, "RAM", value, share, ink, bar);
         }
         if let Some([w, h, out_w, out_h]) = f.render {
@@ -867,7 +877,10 @@ mod sampler {
             _ => {}
         }
         s.height = y + 24.0;
-        s.items.insert(0, Item::Fill { at: [0.0, 0.0, 5.0, s.height], ink: Ink::Neon });
+        // The ground under everything first, then the neon line at the top:
+        // the see-through look of the design, drawn opaque.
+        s.items.insert(0, Item::Fill { at: [0.0, 0.0, WIDE, s.height], ink: Ink::Glass });
+        s.items.insert(1, Item::Fill { at: [0.0, 0.0, WIDE, 3.0], ink: Ink::Neon });
         s
     }
 
@@ -1169,7 +1182,7 @@ mod sampler {
                 compiling: 0,
             };
             let small = card(&figures(Some((62.0, "(DLSS 2×)")), false));
-            assert_eq!(small.words(), ["31", "32.0 ms", "(DLSS 2×)", "62", "FPS", "Lowest 1%", "7 FPS"]);
+            assert_eq!(small.words(), ["Beddie-port", "31", "32.0 ms", "(DLSS 2×)", "62", "FPS", "Lowest 1%", "7 FPS"]);
             let all = card(&figures(None, true));
             let words = all.words();
             for said in ["98%", "95%", "6.0 / 5.0 GB", "11.0 / 16 GB"] {
@@ -1189,6 +1202,58 @@ mod sampler {
                     assert_eq!(value.column as usize + value.text.len(), COLUMNS as usize);
                 }
             }
+        }
+
+        /// Draws the card at the design's sample figures into a 24-bit BMP,
+        /// for a look at the raster without the game: run with
+        /// `cargo test -p larp-gpu --lib f9_card_preview --ignored`.
+        #[test]
+        #[ignore]
+        fn f9_card_preview() {
+            let mut times: Vec<f32> = (0..GRAPH)
+                .map(|i| 40.0 + 14.0 * ((i as f32) * 0.55).sin() + (i % 7) as f32)
+                .collect();
+            times[30] = 120.0;
+            let figures = Figures {
+                full: true,
+                frame_ms: Some(47.3),
+                shown: Some((42.0, "(DLSS 2×)".to_owned())),
+                median: 47.3,
+                times,
+                low: Some(78.0),
+                busy: Some(97.0),
+                cpu: Some(28.0),
+                vram: Some((9691 << 20, Some(8400 << 20), 10480 << 20)),
+                ram: Some((7885 << 20, 32768 << 20)),
+                render: Some([2560, 1440, 2560, 1440]),
+                limiter: None,
+                compiling: 0,
+            };
+            let picture = sheet::draw(&card(&figures), 2.0);
+            // 24-bit BMP, rows bottom-up, BGR, padded to four bytes.
+            let (w, h) = (picture.width, picture.height);
+            let row_pitch = (3 * w as usize + 3) / 4 * 4;
+            let mut file = Vec::with_capacity(54 + row_pitch * h as usize);
+            let size = (54 + row_pitch * h as usize) as u32;
+            file.extend([b'B', b'M']);
+            file.extend(size.to_le_bytes());
+            file.extend([0u8; 4]);
+            file.extend(54u32.to_le_bytes());
+            file.extend(40u32.to_le_bytes());
+            file.extend((w as i32).to_le_bytes());
+            file.extend((h as i32).to_le_bytes());
+            file.extend([1u8, 0, 24, 0]);
+            file.extend([0u8; 26]);
+            for y in (0..h).rev() {
+                for x in 0..w {
+                    let [r, g, b] = picture.pixels[(y * w + x) as usize];
+                    file.extend([b, g, r]);
+                }
+                file.extend(std::iter::repeat(0u8).take(row_pitch - 3 * w as usize));
+            }
+            let at = concat!(env!("CARGO_MANIFEST_DIR"), "/../../_research/f9-engine-preview.bmp");
+            std::fs::write(at, file).expect("write the preview");
+            println!("preview at {at}");
         }
 
         #[test]
