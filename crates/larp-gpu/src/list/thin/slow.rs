@@ -1,4 +1,4 @@
-//! Translating threads nobody waits for prefer a hybrid host's slowest
+﻿//! Translating threads nobody waits for prefer a hybrid host's slowest
 //! processors (`LARP_XLATE_PLACE=slow-first`, off as delivered), from bandaid
 //! a0dd1ec (GPL-3.0-or-later); a thread somebody waits for may use every
 //! processor again. The rest of the processors are left to the title.

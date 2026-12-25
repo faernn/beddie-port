@@ -74,12 +74,11 @@ pub(crate) fn on() -> bool {
     *ON.get_or_init(|| {
         let asked = std::env::var("LARP_DEFER_LISTS").ok().map(|v| v.trim().to_ascii_lowercase());
         let auto = asked.as_deref() == Some("auto");
-        // Default ON in VODKA (benchmarked +6.8% city FPS, 100% GPU util); opt out via `LARP_DEFER_LISTS=0`/`off`.
-        let enabled = match asked.as_deref() {
-            Some("0" | "off" | "false" | "no") => false,
-            _ => true,
-        };
-        if !enabled {
+        if !asked_on(asked.as_deref()) {
+            tracing::info!(
+                asked = asked.as_deref(),
+                "deferred lists: off, the title's threads translate their own lists (LARP_DEFER_LISTS=1 or auto turns them on)"
+            );
             return false;
         }
         // Asked for but no host device yet: said, so a tester does not take a run without it
@@ -94,7 +93,16 @@ pub(crate) fn on() -> bool {
     })
 }
 
+/// Whether `LARP_DEFER_LISTS` turns deferred lists on. Off unless asked in
+/// Beddie 2.0: VODKA has them on, but Tequila 0.5.1 measured every
+/// `thin_wait` hitch gone without them (29.8 to 11.9 hitches a minute, the
+/// same average FPS), and `thin_wait` was the largest wait in our own logs.
+fn asked_on(asked: Option<&str>) -> bool {
+    matches!(asked.map(str::trim), Some(v) if ["1", "on", "true", "yes", "auto"].iter().any(|w| v.eq_ignore_ascii_case(w)))
+}
+
 mod adapt;
+mod slow;
 mod trace;
 use trace::RecordingTrace;
 
@@ -1622,6 +1630,9 @@ fn set_thread_level_os(handle: usize, is_self: bool, level: i32, raise: bool) ->
     } else {
         return false;
     };
+    // A worker somebody waits for may use every processor again; one nobody
+    // waits for goes back to the slower ones (`LARP_XLATE_PLACE=slow-first`).
+    slow::prefer_slow(target, !raise);
     PRIORITY_CALLS[usize::from(!raise)].fetch_add(1, Relaxed);
     // SAFETY: `target` is either this thread's pseudo-handle or a live worker handle.
     unsafe { SetThreadPriority(target, level) != 0 }
@@ -3194,9 +3205,19 @@ fn cap_16t() -> bool {
     *CAP.get_or_init(|| opt_in_flag(std::env::var("LARP_THIN_CAP_16T").ok().as_deref()))
 }
 
-fn threads_for(logical: usize, physical: usize, explicit: Option<usize>, cap_16t: bool) -> usize {
+/// How many threads translate. `physical` counts the cores the title's threads
+/// are bound to, `spare` the hybrid processor's other cores.
+///
+/// Beddie: a processor with four fast cores and at least four others (4P+4E,
+/// 4P+8E) gets 4. VODKA 0.7.6 gives every four-core processor 2, which fits
+/// one that has nothing else. 0.7.0 to 0.7.5 gave a 4P+4E processor 6. On an
+/// i5-13420H with 2, the submitting thread waited for translation about
+/// 48 ms of the 70 ms of a slow frame (medians of 2415 frames over 65 ms).
+fn threads_for(logical: usize, physical: usize, spare: usize, explicit: Option<usize>, cap_16t: bool) -> usize {
     if let Some(n) = explicit.filter(|&n| n != 0) {
         n.min(MOST_THREADS)
+    } else if (1..=4).contains(&physical) && logical >= 8 && spare >= 4 {
+        4
     } else if logical <= 6 || (1..=4).contains(&physical) {
         2
     } else if logical <= 8 {
@@ -3215,7 +3236,7 @@ fn threads() -> usize {
     static COUNT: OnceLock<usize> = OnceLock::new();
     *COUNT.get_or_init(|| {
         let explicit = std::env::var("LARP_THIN_THREADS").ok().and_then(|s| s.trim().parse().ok());
-        threads_for(translator_logical(), STREAM_TOPOLOGY.get().map_or(0, |t| t.0), explicit, cap_16t())
+        threads_for(translator_logical(), STREAM_TOPOLOGY.get().map_or(0, |t| t.0), STREAM_TOPOLOGY.get().map_or(0, |t| t.1), explicit, cap_16t())
     })
 }
 
@@ -4376,6 +4397,7 @@ impl Batch {
         // submits does once the queue has taken these lists: [`Placing`].)
         let total_us = (thin_t0.elapsed().as_micros() as u64).saturating_sub(send_us);
         crate::host::note_hitch_us(crate::host::HITCH_THIN_WAIT, total_us);
+        crate::load::waited_for_lists(total_us);
         if threshold != 0 && total_us >= threshold {
             tracing::info!(
                 total_us, closed_us, inline_us, sleep_us, inline_lists, waits, incomplete,
@@ -5947,7 +5969,7 @@ mod scheduler_tests {
         ] {
             let logical = translator_logical_for(WorkerCpus::new(frame, background, available), fast);
             assert_eq!(logical, budget);
-            let n = threads_for(logical, physical, None, false);
+            let n = threads_for(logical, physical, 0, None, false);
             assert_eq!(n, workers);
             assert_eq!(boost_cap(logical, n, Pressure::BoostOnly), boost_only);
             assert_eq!(boost_cap(logical, n, Pressure::Active), active);
@@ -5963,10 +5985,10 @@ mod scheduler_tests {
             (24, 12, 8, 8), (32, 16, 8, 8),
         ] {
             for (cap, count) in [(false, expected), (true, capped)] {
-                assert_eq!(threads_for(logical, physical, None, cap), count);
-                assert_eq!(threads_for(logical, physical, Some(0), cap), count);
+                assert_eq!(threads_for(logical, physical, 0, None, cap), count);
+                assert_eq!(threads_for(logical, physical, 0, Some(0), cap), count);
                 for n in [1, 7, 8, 12, usize::MAX] {
-                    assert_eq!(threads_for(logical, physical, Some(n), cap), n.min(MOST_THREADS));
+                    assert_eq!(threads_for(logical, physical, 0, Some(n), cap), n.min(MOST_THREADS));
                 }
             }
         }

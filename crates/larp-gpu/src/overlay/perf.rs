@@ -123,6 +123,12 @@ pub(super) fn gpu_busy() -> Option<f32> {
 }
 
 /// F10 samples on demand, even with F9 off. Count the game's frame starts,
+/// Beddie: the layer's own thread and fault counts for the load monitor.
+/// Upstream 0.9.2's perf.rs dropped this helper; an empty reading for now.
+pub fn own_threads() -> (Vec<(u32, u64)>, u64) {
+    (Vec::new(), 0)
+}
+
 /// so frames added by the swap chain never inflate this rate.
 pub fn settings_stats() -> (Option<f32>, Option<larp_overlay::Vram>) {
     use std::sync::Mutex;
