@@ -2,6 +2,16 @@
 
 Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 
+## 3.0: VODKA 0.9.2 tabanı (dal `3.0-rebase`)
+
+Motor VODKA 0.9.2 (`695a384`) ile birleştirildi — VODKA'nın son sürümü; proje kapandı. Beddie 2.1'in tüm özellikleri yeni ağaca yeniden bağlandı. Değişiklik tarihi: 25-26 Aralık 2026. **Oyunda ölçülmedi.**
+
+Motor tarafında kaybolup geri gelenler: basınç makinesi kancaları, deferred lists varsayılan kapalı, hibrit işlemcide 4 çeviri iş parçacığı, `slow::prefer_slow`, `LARP_LEAVE_OUT`, `demote_cold`, `trim_idle`, hitch 1%/99.9%, 5-red share. 0.9.2'nin kendiliğinden getirdikleri: cadence + beklenebilir zamanlayıcı, kept_budget/deficit, WarmMode, script_guard, pressure-idle, `take_stopped_lists`, yeni F10 altyapısı, overlay crate'i (`larp-overlay`).
+
+Overlay: Beddie'nin Türkçe kelimeleri yeni `larp-overlay` crate'ine taşındı (`words.rs` + `tr.txt`, 71 yeni satır); danışman çubuğu, uyarı pankartları, bellek havuzları ve Frame Warp notları Türkçe konuşur (`LARP_OVERLAY_LANG=tr`). F9'un markası "Beddie". Ember teması launcher'ın gün batımı moruyla eşleşti (`#120a18`, vurgu `#ff2d95`). F10 bu sürümde İngilizce.
+
+Launcher: Rust arka uç 0.9.2 ile birleşti (üç yönlü birleştirme, ata v0.7.6): ayar profilleri, `game_display`, onarım-yükleme, dxr/pagefile denetimleri, `LAUNCH_RT`, `compare_versions`. Beddie farkları korundu: safe_start, adopt_core, weather-fix varsayılanı, build.rs shader paketi özeti, beddie-port güncelleyicisi, kaya-tarama kayıt aktarımı, RTSS çökme kartının önceliği, oynanmış kayıtların üstüne içe aktarma (her şey yedeğe gider). Ön yüz 2.1'in bilinen-iyi hâli; 0.9.2'nin yeni sayfaları (benchmark, remap, PC Setup incelemesi, mod profilleri arayüzü, Vietnamca) 3.1'de bağlanacak — motor tarafı karşılıkları eksiksiz. Rain fix artık 0.9.2'nin kuralını izler: varsayılan açık, bir kez, dosyanın değeri neyse o.
+
 ## 2.0: Beddie 1.0 ve VODKA 0.7.6 üstüne
 
 Taban Beddie 1.0.0 (`17954c3`), motor VODKA 0.7.6. 1.1'in VODKA 0.7.7 dalı (`beddie-077`) taban alınmadı. Değişiklik tarihi: 22 Aralık 2026. **Hiçbiri oyunda ölçülmedi.**
