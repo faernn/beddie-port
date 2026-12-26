@@ -16,8 +16,9 @@ pub(super) fn panel(view: &SettingsView, theme: &Theme, scale: f32, opacity: u32
         info(&mut canvas, theme, view);
     }
     footer(&mut canvas, theme, view);
-    canvas.outline(PANEL, 10.0, 1.0, theme.line);
-    canvas.finish(10.0)
+    // Beddie 2.0's card: a crisp strong border and the menu's deeper corner.
+    canvas.outline(PANEL, 16.0, 1.0, theme.line_strong);
+    canvas.finish(16.0)
 }
 
 fn text(c: &mut Canvas, x: f32, y: f32, s: &str, style: TextStyle, colour: Rgb) -> f32 {

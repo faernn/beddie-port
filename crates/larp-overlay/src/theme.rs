@@ -324,9 +324,9 @@ impl Theme {
 mod tests {
     use super::*;
 
-    const PRESETS: [&str; 9] = [
-        "ember", "obsidian", "paper", "vice", "ocean", "leonida", "zinc", "chalk", "ink",
-    ];
+    // Beddie's launcher offers these; vice/ocean/leonida stay parseable for
+    // old configs but are not in this list.
+    const PRESETS: [&str; 6] = ["ember", "obsidian", "paper", "zinc", "chalk", "ink"];
 
     #[test]
     fn secondary_ink_gains_contrast_only_below_default_opacity() {

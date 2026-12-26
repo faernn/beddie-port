@@ -10,6 +10,11 @@ impl Layout<'_> {
             let y = r.center().y;
             match block {
                 Block::Header(version) => {
+                    // Beddie 2.0's title band: the elevated fill with a hair
+                    // under it, the brand inside, the version at the right.
+                    let band = Rect::new(1.0, 1.0, self.size.width - 2.0, r.height * 1.35);
+                    canvas.surface(band, 0.0, t.panel);
+                    canvas.fill(Rect::new(1.0, band.bottom() - 1.0, self.size.width - 1.0, band.bottom()), t.line);
                     widgets::logo(&mut canvas, t, Point::new(r.x, r.y), ROW);
                     let brand = TextStyle::new(Face::ItalicBlack, 15.0);
                     // Beddie: the panels carry this port's name.
@@ -52,8 +57,9 @@ impl Layout<'_> {
                 Block::Divider => canvas.fill(r, t.line),
             }
         }
-        canvas.outline(Rect::new(0.0, 0.0, self.size.width, self.size.height), 10.0, 1.0, t.line);
-        canvas.finish(10.0)
+        // Beddie 2.0's card: a crisp strong border and the deeper corner.
+        canvas.outline(Rect::new(0.0, 0.0, self.size.width, self.size.height), 14.0, 1.0, t.line_strong);
+        canvas.finish(14.0)
     }
 }
 
