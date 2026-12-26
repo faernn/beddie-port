@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="60" viewBox="0 0 220 60">
+<title>İndirme / Downloads · 4.3K</title>
+<defs>
+<linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b13cff"/><stop offset="1" stop-color="#ff2d95"/></linearGradient>
+<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b13cff" stop-opacity="0.26"/><stop offset="1" stop-color="#b13cff" stop-opacity="0.07"/></linearGradient>
+</defs>
+<rect x="3" y="3" width="214" height="54" rx="11" fill="#150d1c" stroke="url(#edge)" stroke-width="1.5"/>
+<rect x="13" y="14" width="32" height="32" rx="9" fill="url(#tile)"/>
+<g transform="translate(17 18)" fill="none" stroke="#c995ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+<polyline points="7 10 12 15 17 10"/>
+<line x1="12" y1="15" x2="12" y2="3"/>
+</g>
+<g font-family="Segoe UI, Arial, sans-serif">
+<text x="54" y="26" font-size="10.5" font-weight="700" letter-spacing="0.7" fill="#c6b4d0">İNDİRME / DOWNLOADS</text>
+<text x="54" y="46" font-size="17" font-weight="800" fill="#f5f3f8">4.3K</text></g>
+</svg>
