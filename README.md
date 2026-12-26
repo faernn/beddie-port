@@ -1,13 +1,13 @@
 <p align="center"><img src=".github/assets/beddie-banner.png" alt="Beddie: 6 ve 8 GB ekran kartları için özel olarak hazırlandı / Specially made for 6 and 8 GB graphics cards"></p>
 
 <p align="center">
-  <a href="https://github.com/faernn/beddie-port/releases/latest"><img src=".github/assets/badges/release.svg" height="60" alt="Sürüm / Release · v2.0.0"></a>
+  <a href="https://github.com/faernn/beddie-port/releases/latest"><img src=".github/assets/badges/release.svg" height="60" alt="Sürüm / Release · v2.1.0"></a>
   <a href="https://github.com/faernn/beddie-port/releases"><img src=".github/assets/badges/downloads.svg" height="60" alt="İndirme / Downloads · 4.3K"></a>
   <a href="LICENSE"><img src=".github/assets/badges/license.svg" height="60" alt="Lisans / License · GPL-3.0"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/faernn/beddie-port/releases"><b>⬇ Beddie 2.0 İndir / Download</b></a>
+  <a href="https://github.com/faernn/beddie-port/releases"><b>⬇ Beddie 2.1 İndir / Download</b></a>
   &nbsp;·&nbsp; <a href="#türkçe">Türkçe</a> &nbsp;·&nbsp; <a href="#english">English</a>
 </p>
 
