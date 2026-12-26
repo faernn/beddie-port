@@ -292,6 +292,10 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
 
 /// The latest release.
 pub fn check() -> Result<UpdateInfo> {
+    // A real reference keeps the stamp in the linked binary: the 2.0
+    // updater scans the downloaded launcher for exactly this text
+    // (`history::version_stamp`).
+    std::hint::black_box(VERSION_STAMP);
     history::release(None)
 }
 
