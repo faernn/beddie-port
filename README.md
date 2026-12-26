@@ -126,6 +126,8 @@ Her değişiklik tek bir ayarla kapatılabilir: [BEDDIE-CHANGES.md](BEDDIE-CHANG
 
 ### Teşekkürler
 
+**Beddie:** [bedirhanglr](https://github.com/faernn).
+
 Beddie, [VODKA](https://github.com/skuza-oss/vodka) (skuza-oss) üzerine kuruludur ve GPL-3.0 ile dağıtılır. Fikirleri ve kodları için: [clancy-larp](https://github.com/ka1qux/clancy-larp), [larp-more-better](https://github.com/larp-more-better/larp-more-better), [vodka-rdna](https://github.com/VGLALALA/vodka-rdna), [larp-dilih](https://github.com/RicerBoy/DropItLikeItsHot), [funk-larp](https://github.com/funkyraptorzz/funk-larp), [AMER](https://github.com/MorizBrasco/amer), [Tequila](https://github.com/recompdev/tequila), [vodka-continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) (ClemEsBot1, Ibn_batutta), pitxyqq ve @h4nkick. Hangi değişikliğin nereden geldiği [BEDDIE-CHANGES.md](BEDDIE-CHANGES.md) dosyasında yazar.
 
 ### Derleme
@@ -239,6 +241,8 @@ Every look on cards under 9 GB uses Series S, a 30 FPS cap and 2× frame generat
 **This repository contains no game files, game code, saves or NVIDIA/Microsoft files.** Questions about where to find game files are not answered.
 
 ### Thanks
+
+**Beddie:** [bedirhanglr](https://github.com/faernn).
 
 Beddie is built on [VODKA](https://github.com/skuza-oss/vodka) (skuza-oss) and distributed under GPL-3.0. For their ideas and code: [clancy-larp](https://github.com/ka1qux/clancy-larp), [larp-more-better](https://github.com/larp-more-better/larp-more-better), [vodka-rdna](https://github.com/VGLALALA/vodka-rdna), [larp-dilih](https://github.com/RicerBoy/DropItLikeItsHot), [funk-larp](https://github.com/funkyraptorzz/funk-larp), [AMER](https://github.com/MorizBrasco/amer), [Tequila](https://github.com/recompdev/tequila), [vodka-continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) (ClemEsBot1, Ibn_batutta), pitxyqq and @h4nkick. Which change came from where is in [BEDDIE-CHANGES.md](BEDDIE-CHANGES.md).
 
