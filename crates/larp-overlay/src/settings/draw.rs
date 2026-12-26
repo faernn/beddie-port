@@ -136,7 +136,7 @@ fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, set
     let label = label(setting, control);
     text(c, LABEL_X, y, &label.text, LABEL, t.fg);
     if let (Some(tag), Some(bounds)) = (&setting.tag, label.tag) {
-        let (line, ink) = if tag.warn { (t.line_strong, t.fg) } else { (t.line_strong, t.muted) };
+        let (line, ink) = if tag.warn { (t.line_strong, t.fg) } else { (t.line, t.muted) };
         c.outline(bounds, 5.0, 1.0, line);
         centred(c, bounds.inset(4.0), &tag.text, TAG, ink);
     }

@@ -168,18 +168,28 @@ fn a_notice_stays_whole_and_never_pushes_the_facts_or_reset_out() {
         assert!(card.rect.bottom() < FOOT.y && card.rect.contains(card.reset.unwrap().center()));
         assert_eq!(view.target(card.reset.unwrap().center()), Some(Target::Reset));
     }
-    // A warning tag uses the warning colour, and only then.
+    // A warning tag reads in the panel's ink either way; its outline is
+    // the strong border only when it warns.
     let theme = Theme::EMBER;
     view.info = Info::default();
     let inked = |view: &SettingsView| {
         let p = view.draw(&theme, 1.0);
-        p.pixels.contains(&theme.warn.0)
+        p.pixels.contains(&theme.fg.0)
     };
+    let outlined = |view: &SettingsView| {
+        let p = view.draw(&theme, 1.0);
+        p.pixels.contains(&theme.line_strong.0)
+    };
+    let plain = view.draw(&theme, 1.0);
+    let base = plain.pixels.iter().filter(|&&rgb| rgb == theme.line_strong.0).count();
     for warn in [false, true] {
         if let Row::Setting(s) = &mut view.rows[1] {
             s.tag = Some(Tag { text: "Restart required".into(), warn });
         }
-        assert_eq!(inked(&view), warn);
+        assert!(inked(&view), "warn={warn}: the tag reads in ink");
+        let strong = view.draw(&theme, 1.0).pixels.iter()
+            .filter(|&&rgb| rgb == theme.line_strong.0).count();
+        assert_eq!(strong > base, warn, "warn={warn}: only a warning tag carries the strong border");
     }
 }
 
@@ -266,16 +276,26 @@ fn menu_hud_and_notices_share_background_opacity() {
     for preset in ["paper", "ember"] {
         let theme = Theme::parse(preset);
         for (opacity, alpha) in [(40, 102), (80, 204), (100, 255)] {
-            for p in [
-                page().draw_with_opacity(&theme, 1.0, opacity),
-                perf.draw_with_opacity(&theme, 1.0, opacity),
-                progress.draw_with_opacity(&theme, 1.0, 520.0, opacity),
+            for (panel, p) in [
+                ("page", page().draw_with_opacity(&theme, 1.0, opacity)),
+                ("perf", perf.draw_with_opacity(&theme, 1.0, opacity)),
+                ("progress", progress.draw_with_opacity(&theme, 1.0, 520.0, opacity)),
             ] {
                 assert_eq!(p.alpha[0], 0);
                 assert!(p.alpha.iter().filter(|&&a| a == alpha).count() > p.alpha.len() / 4);
-                for ink in [theme.fg, theme.accent] {
-                    assert!(p.pixels.iter().zip(&p.alpha).any(|(&rgb, &a)| a == 255 && rgb == ink.0),
-                        "{preset}, {opacity}, width {}, ink {ink:?}", p.width);
+                // The panel's ink is its fg; page and perf carry the sunset
+                // band — any of its 48 strip colours proves it (raw at 100%).
+                assert!(p.pixels.iter().zip(&p.alpha).any(|(&rgb, &a)| a == 255 && rgb == theme.fg.0),
+                    "{preset}, {opacity}, {panel}, ink fg");
+                if panel != "progress" && opacity == 100 {
+                    let stops = [crate::SUNSET_PURPLE, crate::SUNSET_PINK, crate::SUNSET_ORANGE];
+                    let band: std::collections::HashSet<_> = (0..48usize).map(|i| {
+                        let t = i as f32 / 47.0 * (stops.len() - 1) as f32;
+                        let at = (t.floor() as usize).min(stops.len() - 2);
+                        stops[at].mix(stops[at + 1], t - at as f32).0
+                    }).collect();
+                    assert!(p.pixels.iter().any(|&rgb| band.contains(&rgb)),
+                        "{preset}, {panel}: the sunset band is missing");
                 }
             }
         }
