@@ -16,6 +16,8 @@ F9/F10 2.0 tasarımına döndü: başlık bandı (dolgulu şerit + alt çizgi), 
 
 **vodka-continued'dan bellek serisi** (dal `3.0-rebase`, cherry-pick, yazarlık korunur; GPL-3.0): boş title sayfaları RAM kıtayken çalışma setinden çıkarılır (`LARP_TRIM_EMPTY_PAGES=0` kapatır; PC belleği satırı `let_go_empty_mb` yazar — ClemEsBot1); okuma/geri-yazma tampon yığınları 32 MiB başlar; boşta upload arena'ları geri verilir (Ibn_batutta, #48 ailesi); upload bekleyenleri alan dönünce uyanır (#37); okuma sonrası tembelleşen sayfa blokları geri kazanılır (#41); mips tembel okuma blokları kaydırmadan emekliye ayrılır (#39), cap tahliyeleri trim başına bir kez sayılır; 12 GB kartlarda render hedefleri paylaşır, rezerv blokları küçülür (`SHARE_POOL_UNDER`). Oyunda ölçülmedi.
 
+**vodka-continued'dan takılma serisi** (aynı dal): bir karenin shader beklemeleri tek saniyede toplanır — dünyayı yüklerken sıralı 3,5-4,4 sn'lik beklemeler tek saniyeye düşer (ClemEsBot1); vazgeçilmiş shader her kareyi tekrar bekletmez, bütçe 1 sn'ye iner; hazırlık daha erken başlar ve güncelleme sıcak başlangıcı bozmaz; beklerken hazır dokular önce işlenir (#220); doku okuma kuyrukları yeniden kullanılır ve bitenler sayılmaz (#72, #245); uzak pencere seçme shader'ı geç kaldığında atlanan adım geri geldi (#189); ilk bind'ler yalnızca shader'ı ortak pipeline'ları bekler, 25 PC'de görülen DLSS FG çökmesi için (`LARP_PSO_FIRST_BIND_LOCK=all` eski hâli); ses/kumanda değişimi sıcak manifesti korur; Xbox titreme kazancı DualSense'siz korunur. Oyunda ölçülmedi.
+
 ## 2.0: Beddie 1.0 ve VODKA 0.7.6 üstüne
 
 Taban Beddie 1.0.0 (`17954c3`), motor VODKA 0.7.6. 1.1'in VODKA 0.7.7 dalı (`beddie-077`) taban alınmadı. Değişiklik tarihi: 22 Aralık 2026. **Hiçbiri oyunda ölçülmedi.**

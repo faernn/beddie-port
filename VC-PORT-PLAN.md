@@ -56,11 +56,17 @@ ba21acf9, 2687506f, c8d81894, 153f2880, 690d558c) — tek tek değerlendirilecek
 - [x] a97c75ae ← b4ecce5c — beş bekleyen kuyruk inline
 - [x] 35c677f5 ← 7c11cd93 — sabitlenmiş doku kuyruğu yeniden kullanılır (#72)
 - [x] cd69b30e ← 733b59a7 — uzak pencere seçme shader'ı geçken atlanmaz (#189)
+- [x] badbefbb ← 6bc3164d — vazgeçilmiş shader her kareyi tutmaz (1 sn kuralı;
+      500 ms bütçe tekrar harcanmaz; 17 sn'lik derleme 2 FPS'e düşürüyordu)
+- [x] 58318c29 ← fc639879 — hazırlık daha erken + güncelleme sıcak başlangıcı bozmaz
+- [x] 6f6a3972 ← 128c42db — biten/iptal doku okumaları yük sayılmaz (#245)
+- [x] bf538d53 ← a24a67da — ses/kumanda değişimi sıcak manifesti korur (#204)
+- [x] 04c2d125 ← bde30106 — Xbox titreme kazancı DualSense'siz korunur
 
-**Sırada (çatışmalı — elle):**
-- [ ] 6bc3164d — vazgeçilmiş shader her kareyi tutmaz (1 sn kuralı)
-- [ ] fc639879 + 45b9ea74 — hazırlık daha erken + launcher hatırlar
-- [ ] #245 #55 #204 — küçükler (128c42db bulundu: biten okuma sayılmaz)
+**Atlandı:**
+- 14b3dd9c (Dalga A) — LarpCity #5691 compaction ile çelişir, elle birleştirme gerekli
+- 1f1b23ae — 06f72da4 tarafından aşıldı
+- #55 (küçük okuma büyükü itmez) — VC'de ayrı commit bulunamadı, 3.2'ye
 
 ### Kapsam dışı (şimdilik)
 
