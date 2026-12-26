@@ -155,7 +155,7 @@ impl Theme {
         line: Rgb::hex(0x32224c),
         line_strong: Rgb::hex(0x5a3880),
         fg: Rgb::hex(0xfff6fb),
-        muted: Rgb::hex(0xc4b1d8),
+        muted: Rgb::hex(0xc4b1d0),
         subtle: Rgb::hex(0x8771a1),
         accent: Rgb::hex(0xa855f7),
         on_accent: Rgb::hex(0x14051f),
