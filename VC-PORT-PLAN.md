@@ -70,10 +70,16 @@ ba21acf9, 2687506f, c8d81894, 153f2880, 690d558c) — tek tek değerlendirilecek
 
 ### Kapsam dışı (şimdilik)
 
+- **4.0 vizyonu — Tequila'nın native renderer'ı (larp-recomp):** kapalı-açık denge
+  incelendi; Tequila'nın public ağacında crate hazır ama **çağrılmıyor** (tam
+  native yol yayınlanmamış). Yol: crate'i portla + `LARP_RECOMP=alloc,sync,lookup`
+  ile kendi motorumuzdan wire et (alloc/sync/lookup larp-gpu'suz saf; render/
+  tables Tequila GPU köprüsü ister) + loader'a title-TLS keşfi. PoC 3.1'de,
+  genişletme 3.2'de; 42 FPS'in tamamı için hazır-pipeline altyapısı da gerek.
 - VC: relay (çökme raporu sunucusu), tek-uzun-sayfa launcher, VRAM tahmini
   (biz bilinçli kaldırdık), 41 yol shader'ı far tamiri (3.0 ölçümünden sonra),
   kod-temizliği serisi
-- Tequila: native PC renderer (3.x vizyonu), launcher yeniden tasarım
+- Tequila: launcher yeniden tasarım
 - Tequila'dan alınacaklar (ayrı küçük iş): FPS >60 limitleri (80/100/120/144/240),
   FG kamera Gerçek/İzgeçrim, cardawake thread (Dal C borcu), hibrit yükleme
   iş parçacıkları
