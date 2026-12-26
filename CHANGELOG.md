@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.0 - Beddie on VODKA 0.9.2: Turkish F9, sunset ember theme
+## 2.1.0 - Beddie on VODKA 0.9.2: Turkish F9, sunset panels, vodka-continued patches
 
 Beddie 2.1'in üstüne VODKA'nın son sürümü 0.9.2'nin motoru birleştirildi. VODKA projesi kapandığı için bu, projenin son upstream tabanıdır.
 

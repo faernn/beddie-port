@@ -2,7 +2,7 @@
 
 Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 
-## 3.0: VODKA 0.9.2 tabanı (dal `3.0-rebase`)
+## 2.1: VODKA 0.9.2 tabanı (dal `3.0-rebase`)
 
 Motor VODKA 0.9.2 (`695a384`) ile birleştirildi — VODKA'nın son sürümü; proje kapandı. Beddie 2.1'in tüm özellikleri yeni ağaca yeniden bağlandı. Değişiklik tarihi: 25-26 Aralık 2026. **Oyunda ölçülmedi.**
 
