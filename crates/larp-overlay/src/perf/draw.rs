@@ -13,10 +13,9 @@ impl Layout<'_> {
                     // Beddie 2.0's title band: the elevated fill with a hair
                     // under it, the name inside. No mark, no version.
                     let band = Rect::new(1.0, 1.0, self.size.width - 2.0, r.height * 1.35);
-                    canvas.surface(band, 0.0, t.panel);
-                    canvas.fill(Rect::new(1.0, band.bottom() - 1.0, self.size.width - 1.0, band.bottom()), t.line);
+                    canvas.gradient_h(band, crate::SUNSET_PINK, crate::SUNSET_PURPLE);
                     let brand = TextStyle::new(Face::ItalicBlack, 15.0);
-                    left(&mut canvas, r.x + 8.0, y, "Beddie", brand, t.fg);
+                    left(&mut canvas, r.x + 8.0, y, "Beddie", brand, Rgb([0xff, 0xff, 0xff]));
                 }
                 Block::Rate { displayed, real } => rate(&mut canvas, t, r, displayed, real),
                 Block::Resolution(render, fg) => resolution(&mut canvas, t, r, render, fg),
@@ -26,7 +25,8 @@ impl Layout<'_> {
                     canvas.surface(r, 0.0, t.surface);
                     let mut middle = r.y + 9.0 + ROW / 2.0;
                     for line in heading {
-                        left(&mut canvas, PAD, middle, &line, TITLE, if urgent { t.warn } else { t.fg });
+                        let tone = if urgent { t.warn } else { crate::SUNSET_PINK };
+                        left(&mut canvas, PAD, middle, &line, TITLE, tone);
                         middle += ROW;
                     }
                     for line in tip {
@@ -40,13 +40,13 @@ impl Layout<'_> {
                         widgets::meter(&mut canvas, t, bar, f.clamp(0.0, 1.0), false);
                     }
                     left(&mut canvas, r.x, y, label, LABEL, t.muted);
-                    let colour = if warn { t.warn } else { t.fg };
+                    let colour = if warn { t.warn } else { crate::SUNSET_ORANGE };
                     right(&mut canvas, r.right(), y, &fit(&value, VALUE, 62.0), VALUE, colour);
                 }
                 Block::Line { label, value, warn } => {
                     let end = left(&mut canvas, r.x, y, label, LABEL, t.muted);
                     let width = if label.is_empty() { r.width } else { r.right() - end - 10.0 };
-                    let colour = if warn { t.warn } else { t.fg };
+                    let colour = if warn { t.warn } else { crate::SUNSET_ORANGE };
                     right(&mut canvas, r.right(), y, &fit(&value, VALUE, width), VALUE, colour);
                 }
                 Block::Memory(vram) => memory(&mut canvas, t, r, vram),

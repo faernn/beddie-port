@@ -6,6 +6,8 @@ use crate::{Canvas, Picture, Point, Rect, Rgb, Theme, Vram};
 
 pub(super) fn panel(view: &SettingsView, theme: &Theme, scale: f32, opacity: u32) -> Picture {
     let mut canvas = Canvas::panel(SIZE, scale, theme.bg, opacity);
+    // Beddie: the sunset band behind the header row, like F9's.
+    canvas.gradient_h(Rect::new(0.0, 0.0, SIZE.width, 44.0), crate::SUNSET_PINK, crate::SUNSET_PURPLE);
     header(&mut canvas, theme, view);
     lead(&mut canvas, theme, view);
     list(&mut canvas, theme, view);

@@ -28,7 +28,7 @@ pub use geometry::{Point, Rect, Size};
 pub use notice::Notice;
 pub use perf::PerfView;
 pub use settings::SettingsView;
-pub use theme::{Rgb, Theme};
+pub use theme::{Rgb, Theme, SUNSET_ORANGE, SUNSET_PINK, SUNSET_PURPLE};
 
 /// A number with its thousands separated: "3,798".
 pub fn count(value: u64) -> String {

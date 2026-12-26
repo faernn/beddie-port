@@ -52,6 +52,12 @@ impl Rgb {
     }
 }
 
+/// Beddie's sunset accents, fixed across the panels: the header band
+/// runs pink to purple, the graph mirrors it, the figures wear orange.
+pub const SUNSET_PINK: Rgb = Rgb::hex(0xff2d95);
+pub const SUNSET_PURPLE: Rgb = Rgb::hex(0xa855f7);
+pub const SUNSET_ORANGE: Rgb = Rgb::hex(0xff9442);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
     /// A panel's background.

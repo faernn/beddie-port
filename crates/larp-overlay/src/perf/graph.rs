@@ -145,7 +145,11 @@ pub(super) fn draw(c: &mut Canvas, t: &Theme, r: Rect, view: &PerfView) {
         fill.push(Point::new(plot.right() - inset, plot.bottom()));
         fill.push(Point::new(plot.x + inset, plot.bottom()));
         c.polygon(&fill, t.panel.mix(t.accent, 0.2));
-        c.line(&points, 1.8, t.accent);
+        // The stroke fades purple to pink across the frame, like the header.
+        for pair in points.windows(2) {
+            let t = ((pair[0].x - plot.x) / plot.width).clamp(0.0, 1.0);
+            c.line(pair, 1.8, crate::SUNSET_PURPLE.mix(crate::SUNSET_PINK, t));
+        }
 
         let color = spike_color(t);
         let base = y(threshold);
