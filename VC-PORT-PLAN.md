@@ -68,7 +68,30 @@ ba21acf9, 2687506f, c8d81894, 153f2880, 690d558c) — tek tek değerlendirilecek
 - 1f1b23ae — 06f72da4 tarafından aşıldı
 - #55 (küçük okuma büyükü itmez) — VC'de ayrı commit bulunamadı, 3.2'ye
 
-### Kapsam dışı (şimdilik)
+#### Kapsam dışı (şimdilik)
+
+### Nerr 7.1 adayları (klon: `_research/nerr`; 7.x = kendi native motoru, 5.x = klasik)
+
+Denetim durumu (build 1d776cb8 sonrası):
+
+- [ ] **sRGB default-view** — Nerr'in klasik ağacı 0.9.2'den evrilmiş (`pc_format`,
+      stand-in sistemi); bizim `resource.rs::view_format` ile farkı çözülüp
+      çift-gamma düzeltmesi uyarlanacak (telefon selfie'lerinde açık siyahlar)
+- [ ] **AVX2 buffer shadow diff** (`LARP_PC_BUFFER_DIFF`, PCIe yazısı −%83) —
+      0.9.2'nin write-watch'ı ile örtüşme kontrolü şart, çift-diff olmasın
+- [ ] **Pagefile commit tabanının RAM tabanından ayrılması** — 16 GB RAM'de
+      sahte çok-dakikalık shader-bar durmasını önler (bizim prepare-stall ile
+      aynı bölge; tek-sahip kuralı)
+- [ ] **Önbellek rötarları**: placed-view 512→16.384, kopya memo 64→1024,
+      texture_at 16k→64k (çerçeve başına ~30k malloc/free)
+- [ ] **RR feature-slot anti-flap** — NGX yaratımı 0,1 sn blokluyordu
+- [ ] **7+4 async bölünmesi + LARP_LATE_MOST RAM ölçeklemesi** — konfigürasyon
+- [ ] render/likely.bin hazır pipeline paketi + hot-library.bin — orta iş
+
+Not: Nerr 7.x Hustler native motoru (C# launcher); 5.x çizgisi klasik larp.
+Kaynak: PATCH-NOTES.md. Yöntem yine "fikir Nerr'den, kod baştan".
+
+## Kapsam dışı (şimdilik)
 
 - **4.0 vizyonu — Tequila'nın native renderer'ı (larp-recomp):** kapalı-açık denge
   incelendi; Tequila'nın public ağacında crate hazır ama **çağrılmıyor** (tam
