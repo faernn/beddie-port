@@ -35,30 +35,32 @@ BEDDIE-CHANGES'e "nereden" satırıyla işlenir.
 - [x] f93de2d3 ← 68445d83 — mips tembel okuma blokları (#39)
 - [x] 25cbc34a ← 33f9bd49 — cap tahliyeleri bir kez sayılır
 - [x] 1beea8f2 ← 42c142bf — 12 GB render-target paylaşımı + küçük rezervler
+- [x] 8460f4cd ← 3e90a0b9 — heapfeed scratch sadece upload replay'e
+- [x] 9b08105f ← 15f9ab83 — xmem sayfa sorgusu bölüm ödünçler
+- [x] 9f5d04a4 ← bdef76f8 — şişkin tembel doku deposu bırakılır (#38)
+- [x] e133006e ← 943bd8ff — read-back tutukları gönderim bitince serbest (#165)
+- [x] 26c146fe ← 4978ac0e — tamamlanan listeler terfi önce kırpılır (#63)
+- [x] 6d6453e9 ← 06f72da4 — ilk bind'ler shader'ı ortak pipeline'ları bekler
+      (`LARP_PSO_FIRST_BIND_LOCK=all` eski hâli; 25 PC'de FG çökmesi)
 
-**Sırada:**
-- [ ] #38 — tutulan dokular gerçek limite kadar kırpılır (VC mips/texture serisi: bdef76f8 civarı)
-- [ ] 3e90a0b9 — heapfeed scratch sadece upload replay'e
-- [ ] 15f9ab83 — xmem sayfa sorgusu bölüm ödünçler
-- [ ] #44 — RT iş belleği basınç altında doldurulmaz
-- [ ] #165 — PC'ye kopya belleği kopya bitince serbest (943bd8ff civarı)
-- [ ] #63 — dinlenen komut listeleri upload tamponlarını bırakır
-- [ ] 06f72da4 — ilk bind'ler sadece shader'ı ortak pipeline'ları bekler (1.1.1 FG çökmesi)
-- [ ] ek perf serisi (5e00ed2a, d2321fe6, ba21acf9, 2687506f, c8d81894, 153f2880, 690d558c, 4978ac0e) — tek tek değerlendir
+Atlandı: 14b3dd9c (mips eviction modeli LarpCity #5691 compaction + hole-credit
+ile çelişiyor — elle birleştirme gerekli). Ek perf serisi (5e00ed2a, d2321fe6,
+ba21acf9, 2687506f, c8d81894, 153f2880, 690d558c) — tek tek değerlendirilecek.
 
 ### Dalga B — takılma/yükleme (LARP_HITCH_MS ile ölçülür)
 
-- [ ] 82bd68cd — bir karenin shader beklemeleri tek saniyede toplanır (BAYRAK yama)
-- [ ] 6bc3164d — vazgeçilmiş shader artık her kareyi tutmaz (1 sn kuralı)
-- [ ] fc639879 — hazırlık daha erken başlar, güncelleme sıcak başlangıcı bozmaz
-- [ ] 45b9ea74 — launcher hazırlığı hatırlar (launcher tarafı)
-- [ ] 1f1b23ae — NVIDIA'da her pipeline'ın ilk bind'i sıraya girer
-- [ ] 4e882ee0 — beklerken hazır dokular önce işlenir (#220)
-- [ ] 9685184d + b4ecce5c — bekleyen kuyruk parçaları/inline kuyruklar
-- [ ] 7c11cd93 — sabitlenmiş doku kuyruğu yeniden kullanılır (#72)
-- [ ] 733b59a7 — uzak pencere seçme shader'ı geçken atlanmaz (#189)
-- [ ] #245 #55 #204 — küçükler (biten okuma sayılmaz / küçük okuma büyükü itmez /
-      ses-titreyim değişimi hızlı listeyi bozmaz)
+**Uygulananlar:**
+- [x] d87de736 ← 82bd68cd — bir karenin shader beklemeleri tek saniyede toplanır (BAYRAK)
+- [x] df09c719 ← 4e882ee0 — beklerken hazır dokular önce (#220)
+- [x] f1dfe877 ← 9685184d — bekleyen kuyruk parçaları doğrudan eklenir
+- [x] a97c75ae ← b4ecce5c — beş bekleyen kuyruk inline
+- [x] 35c677f5 ← 7c11cd93 — sabitlenmiş doku kuyruğu yeniden kullanılır (#72)
+- [x] cd69b30e ← 733b59a7 — uzak pencere seçme shader'ı geçken atlanmaz (#189)
+
+**Sırada (çatışmalı — elle):**
+- [ ] 6bc3164d — vazgeçilmiş shader her kareyi tutmaz (1 sn kuralı)
+- [ ] fc639879 + 45b9ea74 — hazırlık daha erken + launcher hatırlar
+- [ ] #245 #55 #204 — küçükler (128c42db bulundu: biten okuma sayılmaz)
 
 ### Kapsam dışı (şimdilik)
 
