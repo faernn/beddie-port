@@ -170,9 +170,9 @@ impl<'a> Layout<'a> {
 
     fn pipelines(&mut self, p: Pipelines) {
         self.push(9.0, 1.0, Block::Divider);
-        self.line(9.0, w("Pipelines"), say("{} ready", &[&count(p.ready)]), false);
+        self.line(9.0, w("Pipelines"), say("{0} ready", &[&count(p.ready)]), false);
         if p.making > 0 || p.queued > 0 {
-            self.line(1.0, w("In progress"), say("{} building, {} queued", &[&count(p.making), &count(p.queued)]), false);
+            self.line(1.0, w("In progress"), say("{0} building, {1} queued", &[&count(p.making), &count(p.queued)]), false);
         }
     }
 }

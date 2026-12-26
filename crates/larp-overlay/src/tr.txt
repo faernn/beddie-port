@@ -504,8 +504,8 @@ Shared memory	Paylaşılan bellek
 Input age	Girdi yaşı
 Warp GPU time	Warp GPU süresi
 Pipelines	Pipelineler
-{} ready	{} hazır
-{} building, {} queued	{} kuruluyor, {} sırada
+{0} ready	{0} hazır
+{0} building, {1} queued	{0} kuruluyor, {1} sırada
 real FPS	gerçek FPS
 Frame gen	Kare oluşt.
 1% low	%1'en düşük
