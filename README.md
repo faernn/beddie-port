@@ -20,19 +20,51 @@
 
 ## Türkçe
 
-**Beddie**, [VODKA](https://github.com/skuza-oss/vodka) 0.7.6 üzerine kurulu (0.9.0'dan seçilmiş eklemelerle) bir Windows D3D12 uyumluluk katmanı ve launcher'dır. Tek bir hedefi var: **6 ve 8 GB ekran kartlarında oyunu olabildiğince akıcı oynatmak.** Ekran kartını, işlemcini ve ekranını tanır, sana uygun ayarları kendisi seçer. Oyunu kendi kopyanla çalıştırır.
+**Beddie**, [VODKA](https://github.com/skuza-oss/vodka) 0.9.2 tabanlı bir Windows D3D12 uyumluluk katmanı ve launcher'dır. Tek bir hedefi var: **6 ve 8 GB ekran kartlarında oyunu olabildiğince akıcı oynatmak.** Ekran kartını, işlemcini ve ekranını tanır, sana uygun ayarları kendisi seçer. Oyunu kendi kopyanla çalıştırır.
 
 ### Kurulum
 
-1. **[Beddie 2.0'ı indir](https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip)** (`Beddie-win64.zip`). VODKA'nın kurulu olması gerekmez.
+1. **[Beddie 2.1'i indir](https://github.com/faernn/beddie-port/releases/download/v2.1.0/Beddie-win64.zip)** (`Beddie-win64.zip`). VODKA'nın kurulu olması gerekmez.
 2. ZIP'i SSD'de yeni bir klasöre çıkar.
 3. `beddie-launcher.exe` dosyasını aç, oyun klasörünü seç, görünümünü seç ve **Oyna**'ya bas. Eksik bileşenler (D3D12, DLSS) kendiliğinden iner.
 
-### Beddie 2.0 çıktı
+### Beddie 2.1 çıktı
+
+<p align="center"><img src=".github/assets/beddie-2-launcher.png" width="860" alt="Beddie 2.1 launcher"></p>
+
+> **[2.1'i indir](https://github.com/faernn/beddie-port/releases/download/v2.1.0/Beddie-win64.zip).** 2.0'dan geçenler güncellemeyi launcher'ın içinden alır; ilk açılışta shader hazırlığı bir kez tekrar eder (motor tabanı değişti).
+
+- **Motor VODKA 0.9.2:** düz kare aralığı yeniden yazıldı, DualSense desteği, DLSS 5 canlı ayarları, VRAM bütçe/deficit sistemi, driver cache WarmMode, script guard, yarı saydam overlay (opaklık %40-100), mod profilleri (motor tarafı).
+- **vodka-continued'dan 23 yama** (ClemEsBot1, Ibn_batutta): bellek serisi (boş title sayfaları RAM'den çıkar, upload arena'ları geri verilir, 12 GB render hedefi paylaşımı), takılma serisi (bir karenin shader beklemeleri tek saniyede toplanır, vazgeçilmiş shader her kareyi bekletmez, hazır dokular önce), DLSS FG çökme düzeltmesi.
+- **F9/F10 mor tema + gün batımı:** gece moru zemin, pembe-mor-turuncu degrade başlık bandı ve grafik; mor tema launcher'dan bağımsız (`LARP_OVERLAY_THEME` ile değiştirilebilir).
+- **F10 yenilikleri:** Match screen refresh, Ray tracing detail, Keep overlays out of the game; Perf Alerts varsayılan kapalı.
+- **Güncelleme launcher'ın içinden:** 2.0'dan doğrudan bu sürüme güncellenir; kayıtlar otomatik yedeklenir, ayarlar taşınır.
+
+<details>
+<summary><b>2.0'da neler vardı</b> (açmak için tıkla)</summary>
+
+<br>
+
+![Beddie 2.0 launcher](.github/assets/beddie-2-launcher.png)
+
+- **Yeni görünüm:** timsah logo ve neon tasarım. F9, F10 ve shader hazırlama ekranları da aynı renklerde.
+- **Güncelleme launcher'ın içinden:** yeni sürüm çıkınca ☰ menüsünde pembe bir nokta belirir, oradan indirip kurarsın.
+- **Grafik modlar yeniden ayarlandı:** VODKA kullanıcılarının 6, 8, 12 ve 16 GB kartlardaki paylaşımlarına göre. Kartlarda artık sadece modun ne işe yaradığı yazar.
+- **Düzenli kare aralığı:** oyun FPS sınırının altında kalınca bir kısa bir uzun kare gelmez; FPS sınırı daha hassas bir zamanlayıcıyla tutulur (VODKA 0.9.0). F10'dan açılıp kapanır.
+- **İşlemci yükü için:** Intel işlemcilerde oyunun bir konsol komutu (`insertq`) artık her çalıştığında hata yakalanarak değil, doğrudan çalışır. Çizim listelerini oyunun kendi iş parçacıkları çevirir. P ve E çekirdekli işlemcilerde E çekirdekleri de kullanılır.
+- **Bellek için:** 8 GB kartlarda VRAM bütçesi kendiliğinden 6400 MB'a tutulur. Kare oluşturma kapanınca DLSS-G'nin belleği geri verilir. RAM azken açılışta NVIDIA sürücü önbelleği zorla belleğe alınmaz.
+- **Overlay'leri oyuna sokma (isteğe bağlı):** Steam, Discord, NVIDIA, AMD, Epic, EA ve Overwolf overlay'leri oyuna yüklenmez; programlar çalışmaya devam eder.
+- **Windows Defender:** Sistem sekmesinden tek tıkla oyun klasörünü taramadan çıkarır, "Geri al" ile eski haline döner.
+- **Fare:** bir overlay fareyi kısa süre alınca nişanın kesik kesik kalması düzeldi.
+- **F9 göstergesi:** her şey yolundaysa beyaz, yüksekse sarı, doluysa pembe; sağ üstte kare süresi (ms).
+
+Her değişiklik tek bir ayarla kapatılabilir: [BEDDIE-CHANGES.md](BEDDIE-CHANGES.md).
+
+</details>
 
 <p align="center"><img src=".github/assets/beddie-2-launcher.png" width="860" alt="Beddie 2.0 launcher"></p>
 
-> **[2.0'ı indir](https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip).** 1.0'dan geçiyorsan bir kez elle indirmen gerekiyor; sonraki güncellemeler launcher'ın içinden gelir.
+> **[2.0'ı indir](https://github.com/faernn/beddie-port/releases/download/v2.1.0/Beddie-win64.zip).** 1.0'dan geçiyorsan bir kez elle indirmen gerekiyor; sonraki güncellemeler launcher'ın içinden gelir.
 
 - **Yeni görünüm:** timsah logo ve neon tasarım. F9, F10 ve shader hazırlama ekranları da aynı renklerde.
 - **Güncelleme launcher'ın içinden:** yeni sürüm çıkınca ⋯ menüsünde pembe bir nokta belirir, oradan indirip kurarsın.
@@ -94,29 +126,59 @@ Her değişiklik tek bir ayarla kapatılabilir: [BEDDIE-CHANGES.md](BEDDIE-CHANG
 
 ### Teşekkürler
 
-Beddie, [VODKA](https://github.com/skuza-oss/vodka) (skuza-oss) üzerine kuruludur ve GPL-3.0 ile dağıtılır. Fikirleri ve kodları için: [clancy-larp](https://github.com/ka1qux/clancy-larp), [larp-more-better](https://github.com/larp-more-better/larp-more-better), [vodka-rdna](https://github.com/VGLALALA/vodka-rdna), [larp-dilih](https://github.com/RicerBoy/DropItLikeItsHot), [funk-larp](https://github.com/funkyraptorzz/funk-larp), [AMER](https://github.com/MorizBrasco/amer), [Tequila](https://github.com/recompdev/tequila), pitxyqq ve @h4nkick. Hangi değişikliğin nereden geldiği [BEDDIE-CHANGES.md](BEDDIE-CHANGES.md) dosyasında yazar.
+Beddie, [VODKA](https://github.com/skuza-oss/vodka) (skuza-oss) üzerine kuruludur ve GPL-3.0 ile dağıtılır. Fikirleri ve kodları için: [clancy-larp](https://github.com/ka1qux/clancy-larp), [larp-more-better](https://github.com/larp-more-better/larp-more-better), [vodka-rdna](https://github.com/VGLALALA/vodka-rdna), [larp-dilih](https://github.com/RicerBoy/DropItLikeItsHot), [funk-larp](https://github.com/funkyraptorzz/funk-larp), [AMER](https://github.com/MorizBrasco/amer), [Tequila](https://github.com/recompdev/tequila), [vodka-continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) (ClemEsBot1, Ibn_batutta), pitxyqq ve @h4nkick. Hangi değişikliğin nereden geldiği [BEDDIE-CHANGES.md](BEDDIE-CHANGES.md) dosyasında yazar.
 
 ### Derleme
 
-Hazır sürüm: [Beddie 2.0](https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip). Kendin derlemek için Rust (MSVC), LLVM, Windows SDK, Node ve pnpm gerekir; adımlar [VODKA README](UPSTREAM-README.md#build-from-source) dosyasında.
+Hazır sürüm: [Beddie 2.1](https://github.com/faernn/beddie-port/releases/download/v2.1.0/Beddie-win64.zip). Kendin derlemek için Rust (MSVC), LLVM, Windows SDK, Node ve pnpm gerekir; adımlar [VODKA README](UPSTREAM-README.md#build-from-source) dosyasında.
 
 ---
 
 ## English
 
-**Beddie** is a Windows D3D12 compatibility layer and launcher built on [VODKA](https://github.com/skuza-oss/vodka) 0.7.6 (with picked additions from 0.9.0). It has one goal: **to run the game as smoothly as possible on 6 and 8 GB graphics cards.** It reads your graphics card, processor and screen, and picks the settings that suit them. It runs the game from your own copy.
+**Beddie** is a Windows D3D12 compatibility layer and launcher built on [VODKA](https://github.com/skuza-oss/vodka) 0.9.2. It has one goal: **to run the game as smoothly as possible on 6 and 8 GB graphics cards.** It reads your graphics card, processor and screen, and picks the settings that suit them. It runs the game from your own copy.
 
 ### Setup
 
-1. **[Download Beddie 2.0](https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip)** (`Beddie-win64.zip`). VODKA does not need to be installed.
+1. **[Download Beddie 2.1](https://github.com/faernn/beddie-port/releases/download/v2.1.0/Beddie-win64.zip)** (`Beddie-win64.zip`). VODKA does not need to be installed.
 2. Extract the ZIP to a new folder on an SSD.
 3. Open `beddie-launcher.exe`, choose your game folder, pick a look and press **Play**. Missing components (D3D12, DLSS) are downloaded for you.
 
-### Beddie 2.0 is out
+### Beddie 2.1 is out
+
+<p align="center"><img src=".github/assets/beddie-2-launcher-en.png" width="860" alt="Beddie 2.1 launcher"></p>
+
+> **[Download 2.1](https://github.com/faernn/beddie-port/releases/download/v2.1.0/Beddie-win64.zip).** Coming from 2.0, the update arrives inside the launcher; the first start prepares shaders once more (the engine base changed).
+
+- **The engine is VODKA 0.9.2:** rebuilt frame pacing, DualSense support, DLSS 5 live controls, a VRAM budget/deficit system, driver cache WarmMode, script guard, a translucent overlay (40-100% opacity) and mod profiles (engine side).
+- **23 patches from vodka-continued** (ClemEsBot1, Ibn_batutta): memory series (empty title pages leave RAM when it is short, upload arenas are given back, 12 GB render-target sharing), hitch series (a frame's shader waits share one second, a given-up shader no longer holds every frame, ready textures first), and the DLSS FG crash fix.
+- **F9/F10 in purple with a sunset:** night-purple ground, a pink-purple-orange gradient header band and graph; the panel theme is independent of the launcher's (`LARP_OVERLAY_THEME`).
+- **New in F10:** Match screen refresh, Ray tracing detail, Keep overlays out of the game; Perf Alerts default off.
+- **Updates from inside the launcher:** 2.0 installs update straight to this one; saves are backed up first and settings carry over.
+
+<details>
+<summary><b>What was in 2.0</b> (click to open)</summary>
+
+<br>
+
+![Beddie 2.0 launcher](.github/assets/beddie-2-launcher-en.png)
+
+- **A new look:** the crocodile logo and a neon design. The F9, F10 and shader preparation screens use the same colours.
+- **Updates from inside the launcher:** when a new version is out, a pink dot appears on the ☰ menu, and you download and install it from there.
+- **Graphics looks retuned:** after what VODKA players reported on 6, 8, 12 and 16 GB cards. The cards now only say what each look is for.
+- **Smooth frame pacing:** when the game runs below the frame rate limit, a short frame no longer follows a long one, and the limit is held by a finer timer (VODKA 0.9.0). Toggle it in F10.
+- **For processor load:** on Intel processors, one of the game's console instructions (`insertq`) now runs directly instead of being caught as a fault every time. Draw lists are translated by the game's own threads. On processors with P and E cores, the E cores are used too.
+- **For memory:** on 8 GB cards the VRAM budget is held to 6400 MB by default. DLSS-G's memory is given back when frame generation is turned off. When RAM is short, the NVIDIA driver cache is not forced into memory at start.
+- **Keep overlays out of the game (optional):** Steam, Discord, NVIDIA, AMD, Epic, EA and Overwolf overlays are not loaded into the game; the programs keep running.
+- **Windows Defender:** one click in the System tab leaves the game folder out of scans; "Undo" puts it back.
+- **Mouse:** aiming no longer stays choppy after an overlay briefly takes the mouse.
+- **F9 meters:** white when all is well, yellow when high, pink when full; frame time (ms) in the top right.
+
+</details>
 
 <p align="center"><img src=".github/assets/beddie-2-launcher-en.png" width="860" alt="Beddie 2.0 launcher"></p>
 
-> **[Download 2.0](https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip).** Coming from 1.0, download it once by hand; later updates come from inside the launcher.
+> **[Download 2.0](https://github.com/faernn/beddie-port/releases/download/v2.1.0/Beddie-win64.zip).** Coming from 1.0, download it once by hand; later updates come from inside the launcher.
 
 - **A new look:** the crocodile logo and a neon design. The F9, F10 and shader preparation screens use the same colours.
 - **Updates from inside the launcher:** when a new version is out, a pink dot appears on the ⋯ menu, and you download and install it from there.
@@ -178,8 +240,8 @@ Every look on cards under 9 GB uses Series S, a 30 FPS cap and 2× frame generat
 
 ### Thanks
 
-Beddie is built on [VODKA](https://github.com/skuza-oss/vodka) (skuza-oss) and distributed under GPL-3.0. For their ideas and code: [clancy-larp](https://github.com/ka1qux/clancy-larp), [larp-more-better](https://github.com/larp-more-better/larp-more-better), [vodka-rdna](https://github.com/VGLALALA/vodka-rdna), [larp-dilih](https://github.com/RicerBoy/DropItLikeItsHot), [funk-larp](https://github.com/funkyraptorzz/funk-larp), [AMER](https://github.com/MorizBrasco/amer), [Tequila](https://github.com/recompdev/tequila), pitxyqq and @h4nkick. Which change came from where is in [BEDDIE-CHANGES.md](BEDDIE-CHANGES.md).
+Beddie is built on [VODKA](https://github.com/skuza-oss/vodka) (skuza-oss) and distributed under GPL-3.0. For their ideas and code: [clancy-larp](https://github.com/ka1qux/clancy-larp), [larp-more-better](https://github.com/larp-more-better/larp-more-better), [vodka-rdna](https://github.com/VGLALALA/vodka-rdna), [larp-dilih](https://github.com/RicerBoy/DropItLikeItsHot), [funk-larp](https://github.com/funkyraptorzz/funk-larp), [AMER](https://github.com/MorizBrasco/amer), [Tequila](https://github.com/recompdev/tequila), [vodka-continued](https://git.gtahub.st/ClemEsBot1/vodka-continued) (ClemEsBot1, Ibn_batutta), pitxyqq and @h4nkick. Which change came from where is in [BEDDIE-CHANGES.md](BEDDIE-CHANGES.md).
 
 ### Building
 
-The ready-made release: [Beddie 2.0](https://github.com/faernn/beddie-port/releases/download/v2.0.0/Beddie-win64.zip). To build it yourself you need Rust (MSVC), LLVM, the Windows SDK, Node and pnpm; the steps are in the [VODKA README](UPSTREAM-README.md#build-from-source).
+The ready-made release: [Beddie 2.1](https://github.com/faernn/beddie-port/releases/download/v2.1.0/Beddie-win64.zip). To build it yourself you need Rust (MSVC), LLVM, the Windows SDK, Node and pnpm; the steps are in the [VODKA README](UPSTREAM-README.md#build-from-source).
