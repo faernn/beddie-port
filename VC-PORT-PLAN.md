@@ -27,25 +27,24 @@ BEDDIE-CHANGES'e "nereden" satırıyla işlenir.
 
 ### Dalga A — bellek (6 GB kart; VRAM overlay + basınç loglarıyla ölçülür)
 
-VC commit'leri (dal-a..HEAD eşlemesi yapılırken tek-sahip kuralına dikkat:
-#48/#41 bizim pressure.rs ile aynı bölgede — ya VC mekanizması ya bizimki):
+**Uygulananlar (cherry-pick, yazarlık korunur):**
+- [x] 78296cc7 ← dea345e0 — boş title sayfaları RAM'den çıkar (`LARP_TRIM_EMPTY_PAGES`)
+- [x] fee02bb6 ← 0e10bed0 — boşta upload arena'ları geri verilir (#48)
+- [x] 6a640d34 ← 975d9130 — upload bekleyenleri uyanır (#37)
+- [x] c6630a51 ← 7f51f334 — okuma sonrası blok geri kazanımı (#41)
+- [x] f93de2d3 ← 68445d83 — mips tembel okuma blokları (#39)
+- [x] 25cbc34a ← 33f9bd49 — cap tahliyeleri bir kez sayılır
+- [x] 1beea8f2 ← 42c142bf — 12 GB render-target paylaşımı + küçük rezervler
 
-- [ ] dea345e0 — boş title belleği RAM kıtayken RAM'den çıkar (`LARP_TRIM_EMPTY_PAGES`)
-- [ ] 0e10bed0 — boşta kalan upload arena'ları geri ver (#48 ailesi)
-- [ ] 975d9130 — upload bekleyenleri alan dönünce uyan (#37)
-- [ ] 7f51f334 — okuma sonrası boşta sayfa bloklarını geri ver (#41)
-- [ ] 68445d83 — tembelleşen okuma bloklarını kuyruk kaydırmadan emekliye ayır (#39)
-- [ ] 33f9bd49 — cap tahliyelerini trim başına bir kez say (#34/#38 ailesi)
-- [ ] #38 tam commit — tutulan dokular gerçek limite kadar kırpılır
-- [ ] 3e90a0b9 — heapfeed scratch sadece upload replay'e (#47 ailesi)
+**Sırada:**
+- [ ] #38 — tutulan dokular gerçek limite kadar kırpılır (VC mips/texture serisi: bdef76f8 civarı)
+- [ ] 3e90a0b9 — heapfeed scratch sadece upload replay'e
 - [ ] 15f9ab83 — xmem sayfa sorgusu bölüm ödünçler
-- [ ] #44 — RT iş belleği basınç altında eski tamponlarla doldurulmaz
-- [ ] #165 — PC'ye kopya belleği kopya bitince serbest
+- [ ] #44 — RT iş belleği basınç altında doldurulmaz
+- [ ] #165 — PC'ye kopya belleği kopya bitince serbest (943bd8ff civarı)
 - [ ] #63 — dinlenen komut listeleri upload tamponlarını bırakır
-- [ ] 12 GB render-target paylaşımı + <14 GB küçük rezerv blokları + paylaşılan
-      bellekte yaprak güvencesi (`LARP_ALIAS_SHARE=0` ile kapanır)
-- [ ] 1.1.1 başlığı: 06f72da4 — ilk bind'ler sadece shader'ı ortak pipeline'ları
-      bekler (25 PC'de FG çökmesi; kararlılık için dalga A'ya alındı)
+- [ ] 06f72da4 — ilk bind'ler sadece shader'ı ortak pipeline'ları bekler (1.1.1 FG çökmesi)
+- [ ] ek perf serisi (5e00ed2a, d2321fe6, ba21acf9, 2687506f, c8d81894, 153f2880, 690d558c, 4978ac0e) — tek tek değerlendir
 
 ### Dalga B — takılma/yükleme (LARP_HITCH_MS ile ölçülür)
 

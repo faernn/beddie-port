@@ -12,6 +12,10 @@ Overlay: Beddie'nin Türkçe kelimeleri yeni `larp-overlay` crate'ine taşındı
 
 Launcher: Rust arka uç 0.9.2 ile birleşti (üç yönlü birleştirme, ata v0.7.6): ayar profilleri, `game_display`, onarım-yükleme, dxr/pagefile denetimleri, `LAUNCH_RT`, `compare_versions`. Beddie farkları korundu: safe_start, adopt_core, weather-fix varsayılanı, build.rs shader paketi özeti, beddie-port güncelleyicisi, kaya-tarama kayıt aktarımı, RTSS çökme kartının önceliği, oynanmış kayıtların üstüne içe aktarma (her şey yedeğe gider). Ön yüz 2.1'in bilinen-iyi hâli; 0.9.2'nin yeni sayfaları (benchmark, remap, PC Setup incelemesi, mod profilleri arayüzü, Vietnamca) 3.1'de bağlanacak — motor tarafı karşılıkları eksiksiz. Rain fix artık 0.9.2'nin kuralını izler: varsayılan açık, bir kez, dosyanın değeri neyse o.
 
+F9/F10 2.0 tasarımına döndü: başlık bandı (dolgulu şerit + alt çizgi), keskin güçlü çerçeve, 14/16 px yuvarlak köşeler (alpha blend ile oyun köşelerden görünüyor), tema listesi launcher'ınkine eşit. `runtime_status` düzeltmesi: arayüz yine dizi okuyor.
+
+**vodka-continued'dan bellek serisi** (dal `3.0-rebase`, cherry-pick, yazarlık korunur; GPL-3.0): boş title sayfaları RAM kıtayken çalışma setinden çıkarılır (`LARP_TRIM_EMPTY_PAGES=0` kapatır; PC belleği satırı `let_go_empty_mb` yazar — ClemEsBot1); okuma/geri-yazma tampon yığınları 32 MiB başlar; boşta upload arena'ları geri verilir (Ibn_batutta, #48 ailesi); upload bekleyenleri alan dönünce uyanır (#37); okuma sonrası tembelleşen sayfa blokları geri kazanılır (#41); mips tembel okuma blokları kaydırmadan emekliye ayrılır (#39), cap tahliyeleri trim başına bir kez sayılır; 12 GB kartlarda render hedefleri paylaşır, rezerv blokları küçülür (`SHARE_POOL_UNDER`). Oyunda ölçülmedi.
+
 ## 2.0: Beddie 1.0 ve VODKA 0.7.6 üstüne
 
 Taban Beddie 1.0.0 (`17954c3`), motor VODKA 0.7.6. 1.1'in VODKA 0.7.7 dalı (`beddie-077`) taban alınmadı. Değişiklik tarihi: 22 Aralık 2026. **Hiçbiri oyunda ölçülmedi.**
