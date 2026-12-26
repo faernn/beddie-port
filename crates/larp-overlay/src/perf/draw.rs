@@ -9,18 +9,15 @@ impl Layout<'_> {
         for (r, block) in self.blocks {
             let y = r.center().y;
             match block {
-                Block::Header(version) => {
+                Block::Header(_version) => {
                     // Beddie 2.0's title band: the elevated fill with a hair
-                    // under it, the brand inside, the version at the right.
+                    // under it, the crocodile inside, the version gone.
                     let band = Rect::new(1.0, 1.0, self.size.width - 2.0, r.height * 1.35);
                     canvas.surface(band, 0.0, t.panel);
                     canvas.fill(Rect::new(1.0, band.bottom() - 1.0, self.size.width - 1.0, band.bottom()), t.line);
-                    widgets::logo(&mut canvas, t, Point::new(r.x, r.y), ROW);
+                    let mark = widgets::logo(&mut canvas, t, Point::new(r.x, r.y), ROW);
                     let brand = TextStyle::new(Face::ItalicBlack, 15.0);
-                    // Beddie: the panels carry this port's name.
-                    let end = left(&mut canvas, r.x + ROW + 7.0, y, "Beddie", brand, t.fg);
-                    let version = fit(version, VALUE, r.right() - end - 10.0);
-                    right(&mut canvas, r.right(), y, &version, VALUE, t.muted);
+                    left(&mut canvas, r.x + mark + 6.0, y, "Beddie", brand, t.fg);
                 }
                 Block::Rate { displayed, real } => rate(&mut canvas, t, r, displayed, real),
                 Block::Resolution(render, fg) => resolution(&mut canvas, t, r, render, fg),
