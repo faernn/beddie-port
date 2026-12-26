@@ -33,9 +33,7 @@ fn centred(c: &mut Canvas, rect: Rect, s: &str, style: TextStyle, colour: Rgb) {
 fn header(c: &mut Canvas, t: &Theme, view: &SettingsView) {
     // The crocodile at the mark's own aspect: 28 wide would overlap the
     // first tab, so it draws a little shorter and centred in the mark's box.
-    // The crocodile at the mark's own aspect: 28 wide would overlap the
-    // first tab, so it draws a little shorter and centred in the mark's box.
-    widgets::logo(c, t, Point::new(LOGO.x, LOGO.y + 3.0), MARK * 0.8);
+    // Beddie: no mark — the tabs start right after the panel's edge.
     for (i, rect) in tabs(view) {
         let colour = if i == view.tab {
             widgets::accent_slab(c, t, slab(rect));
