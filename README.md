@@ -11,6 +11,11 @@
   &nbsp;·&nbsp; <a href="#türkçe">Türkçe</a> &nbsp;·&nbsp; <a href="#english">English</a>
 </p>
 
+<p align="center">
+  <a href="https://fluxer.gg/yPhZRkvX"><img src=".github/assets/buttons/fluxer.svg" height="60" alt="Fluxer · Topluluğa katıl / Join"></a>
+  <a href="https://x.com/beddieport"><img src=".github/assets/buttons/x.svg" height="60" alt="X · @beddieport · Resmi hesap / Official"></a>
+</p>
+
 ---
 
 ## Türkçe
