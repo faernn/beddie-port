@@ -87,7 +87,7 @@ fn lead(c: &mut Canvas, t: &Theme, view: &SettingsView) {
             }
         }
         let y = if detail.is_empty() { middle } else { middle - 9.5 };
-        let colour = if limit.urgent { t.warn } else { t.fg };
+        let colour = t.fg;
         text(c, EDGE, y, &fit(&limit.headline, TITLE, width), TITLE, colour);
         text(c, EDGE, middle + 11.5, &fit(&detail, NOTE, width), NOTE, t.muted);
     }
@@ -136,7 +136,7 @@ fn row(c: &mut Canvas, t: &Theme, view: &SettingsView, i: usize, rect: Rect, set
     let label = label(setting, control);
     text(c, LABEL_X, y, &label.text, LABEL, t.fg);
     if let (Some(tag), Some(bounds)) = (&setting.tag, label.tag) {
-        let (line, ink) = if tag.warn { (t.warn, t.warn) } else { (t.line_strong, t.muted) };
+        let (line, ink) = if tag.warn { (t.line_strong, t.fg) } else { (t.line_strong, t.muted) };
         c.outline(bounds, 5.0, 1.0, line);
         centred(c, bounds.inset(4.0), &tag.text, TAG, ink);
     }
@@ -247,7 +247,7 @@ fn info(c: &mut Canvas, t: &Theme, view: &SettingsView) {
     }
     y = layout.notice_y + NOTE_HEIGHT / 2.0;
     for line in &layout.notice {
-        text(c, x, y, line, BODY, t.warn);
+        text(c, x, y, line, BODY, t.fg);
         y += NOTE_HEIGHT;
     }
     y = layout.about_y + NOTE_HEIGHT / 2.0;

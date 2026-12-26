@@ -208,12 +208,21 @@ impl Canvas {
     /// A horizontal fade from `from` to `to`, drawn as thin solid
     /// strips: the panel raster has no per-pixel blend for this.
     pub fn gradient_h(&mut self, rect: Rect, from: Rgb, to: Rgb) {
-        const STEPS: usize = 32;
+        self.gradient_stops(rect, &[from, to]);
+    }
+
+    /// A horizontal fade through several stops (`gradient_h` with more
+    /// colours): each adjacent pair blends across its own span, so the
+    /// meets match exactly and the ramp reads as one.
+    pub fn gradient_stops(&mut self, rect: Rect, stops: &[Rgb]) {
+        const STEPS: usize = 48;
         let w = rect.width / STEPS as f32;
         for i in 0..STEPS {
-            let t = i as f32 / (STEPS - 1) as f32;
+            let t = i as f32 / (STEPS - 1) as f32 * (stops.len() - 1) as f32;
+            let at = t.floor().min((stops.len() - 2) as f32) as usize;
+            let c = stops[at].mix(stops[at + 1], t - at as f32);
             let x = rect.x + rect.width * i as f32 / STEPS as f32;
-            self.fill(Rect::new(x, rect.y, x + w + 0.5, rect.bottom()), from.mix(to, t));
+            self.fill(Rect::new(x, rect.y, x + w + 0.5, rect.bottom()), c);
         }
     }
 

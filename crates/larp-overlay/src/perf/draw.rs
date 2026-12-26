@@ -13,19 +13,19 @@ impl Layout<'_> {
                     // Beddie 2.0's title band: the elevated fill with a hair
                     // under it, the name inside. No mark, no version.
                     let band = Rect::new(1.0, 1.0, self.size.width - 2.0, r.height * 1.35);
-                    canvas.gradient_h(band, crate::SUNSET_PINK, crate::SUNSET_PURPLE);
+                    canvas.gradient_stops(band, &[crate::SUNSET_PURPLE, crate::SUNSET_PINK, crate::SUNSET_ORANGE]);
                     let brand = TextStyle::new(Face::ItalicBlack, 15.0);
-                    left(&mut canvas, r.x + 8.0, y, "Beddie", brand, Rgb([0xff, 0xff, 0xff]));
+                    left(&mut canvas, r.x + 8.0, y - 2.5, "Beddie", brand, Rgb([0xff, 0xff, 0xff]));
                 }
                 Block::Rate { displayed, real } => rate(&mut canvas, t, r, displayed, real),
                 Block::Resolution(render, fg) => resolution(&mut canvas, t, r, render, fg),
                 Block::Graph(view) => graph::draw(&mut canvas, t, r, view),
                 Block::Lows(lows) => trio(&mut canvas, t, r, lows),
-                Block::Limiter { heading, tip, urgent } => {
+                Block::Limiter { heading, tip, urgent: _ } => {
                     canvas.surface(r, 0.0, t.surface);
                     let mut middle = r.y + 9.0 + ROW / 2.0;
                     for line in heading {
-                        let tone = if urgent { t.warn } else { crate::SUNSET_PINK };
+                        let tone = crate::SUNSET_PINK;
                         left(&mut canvas, PAD, middle, &line, TITLE, tone);
                         middle += ROW;
                     }
@@ -34,19 +34,19 @@ impl Layout<'_> {
                         middle += ROW;
                     }
                 }
-                Block::Meter { label, value, fraction, warn } => {
+                Block::Meter { label, value, fraction, warn: _ } => {
                     let bar = Rect::new(r.x + 106.0, y - 2.5, r.width - 106.0 - 72.0, 5.0);
                     if let Some(f) = fraction.filter(|f| f.is_finite()) {
                         widgets::meter(&mut canvas, t, bar, f.clamp(0.0, 1.0), false);
                     }
                     left(&mut canvas, r.x, y, label, LABEL, t.muted);
-                    let colour = if warn { t.warn } else { crate::SUNSET_ORANGE };
+                    let colour = t.fg;
                     right(&mut canvas, r.right(), y, &fit(&value, VALUE, 62.0), VALUE, colour);
                 }
-                Block::Line { label, value, warn } => {
+                Block::Line { label, value, warn: _ } => {
                     let end = left(&mut canvas, r.x, y, label, LABEL, t.muted);
                     let width = if label.is_empty() { r.width } else { r.right() - end - 10.0 };
-                    let colour = if warn { t.warn } else { crate::SUNSET_ORANGE };
+                    let colour = t.fg;
                     right(&mut canvas, r.right(), y, &fit(&value, VALUE, width), VALUE, colour);
                 }
                 Block::Memory(vram) => memory(&mut canvas, t, r, vram),
@@ -157,7 +157,7 @@ fn memory(c: &mut Canvas, t: &Theme, r: Rect, vram: &Vram) {
     // Beddie: "of" says itself in the panels' language.
     let of = if target > 0 { format!(" {} {:.1} GB", crate::words::t("of"), gb(target)) } else { " GB".into() };
     let end = right(c, r.right(), y, &of, LABEL, t.muted);
-    let colour = if target > 0 && vram.used > target { t.warn } else { t.fg };
+    let colour = t.fg;
     right(c, end, y, &format!("{:.1}", gb(vram.used)), VALUE, colour);
 
     let bar = Rect::new(r.x, r.y + ROW + 6.0, r.width, 8.0);
