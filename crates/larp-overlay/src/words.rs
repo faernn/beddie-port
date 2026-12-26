@@ -9,10 +9,11 @@ use std::sync::OnceLock;
 const TURKISH: &str = include_str!("tr.txt");
 
 fn turkish() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| {
-        std::env::var("LARP_OVERLAY_LANG").is_ok_and(|v| v.trim().to_ascii_lowercase().starts_with("tr"))
-    })
+    // Beddie 3.0: the panels draw English. The embedded faces lack several
+    // Turkish glyphs (ş, ı, ğ fell back to '?'), so `LARP_OVERLAY_LANG=tr`
+    // is read but not applied; the table below stays for a fuller face.
+    let _ = TURKISH;
+    false
 }
 
 fn table() -> &'static HashMap<&'static str, &'static str> {

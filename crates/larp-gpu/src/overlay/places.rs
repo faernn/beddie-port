@@ -181,7 +181,9 @@ impl Job {
         };
         let Some(fit) = fit else { return Ok(None) };
         static THEME: OnceLock<Theme> = OnceLock::new();
-        let theme = THEME.get_or_init(|| Theme::parse(&std::env::var("LARP_OVERLAY_THEME").unwrap_or_default()));
+        // Beddie: the panels are always the mor theme — the user's choice —
+        // whatever the launcher's own theme is.
+        let theme = THEME.get_or_init(|| Theme::parse("mor"));
         let theme = &theme.for_opacity(self.output.opacity);
         let picture = match &*self.scene {
             Scene::Settings(view) => view.draw_with_opacity(theme, fit.scale, self.output.opacity),
