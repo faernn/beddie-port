@@ -11,7 +11,8 @@
 //! invalidations. Darner's offline conversion cache (`darner-pipeline`,
 //! GPL-3.0) is the idea; this one is written anew, at the layer's own detile.
 //!
-//! `LARP_PREPARED_TEXTURES=0` turns it off. `LARP_PREPARED_TEXTURES_GB` (12)
+//! `LARP_PREPARED_TEXTURES=1` turns it on (off by default: the content's hash
+//! is paid on every read — see `on`). `LARP_PREPARED_TEXTURES_GB` (12)
 //! caps what one run writes; `0` writes without a cap.
 
 use std::io::Write;
@@ -26,8 +27,26 @@ static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
 static WRITER: OnceLock<std::sync::mpsc::Sender<(PathBuf, Vec<u8>)>> = OnceLock::new();
 static WRITTEN: AtomicU64 = AtomicU64::new(0);
 
+/// Beddie: whether the prepared-texture cache is on. **Default off**: on this
+/// design the content's BLAKE3 is hashed on every read, and hashing the
+/// megabytes costs about as much as the detile itself (a 2048 BC7 read detiles
+/// in ~0.4 ms; its hash alone ~1.5 ms) — the cache pays only where the key can
+/// come cheap (a 2.3 candidate: key by the stream's coordinates, not content).
+/// `LARP_PREPARED_TEXTURES=1` turns it on for trials.
 fn on() -> bool {
-    crate::perf_flags::env_bool(&ON, "LARP_PREPARED_TEXTURES", "the streamed textures' detiled images kept on disk")
+    #[cfg(test)]
+    if TEST_ON.load(Ordering::Relaxed) {
+        return true;
+    }
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var_os("LARP_PREPARED_TEXTURES").is_some_and(|v| {
+            let v = v.to_string_lossy();
+            !(v.trim() == "0" || v.eq_ignore_ascii_case("off") || v.eq_ignore_ascii_case("false") || v.eq_ignore_ascii_case("no"))
+        });
+        tracing::info!(on, "perf: the streamed textures' detiled images kept on disk (LARP_PREPARED_TEXTURES)");
+        on
+    })
 }
 
 fn cap() -> u64 {
@@ -149,12 +168,17 @@ pub(crate) fn fingerprint_of(
 }
 
 #[cfg(test)]
+static TEST_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
     /// One shared folder for the process's tests: DIR is claimed once, so the
-    /// tests use distinct keys.
+    /// tests use distinct keys. The feature itself is forced on, whatever the
+    /// run's environment says.
     fn temp_dir() -> PathBuf {
+        TEST_ON.store(true, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!("beddie-prepared-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         DIR.set(Some(dir.clone())).ok();

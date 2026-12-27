@@ -197,6 +197,9 @@ residency alias pool). Eksik kalan kalıntılar:
 2. C1+C2+C3+C4 küçük dörtlü
 3. C5 akış bütçesi
 4. Özellik 1 doku ön-çevirme (ayrı dal, LARP_PREPARED_TEXTURES) → ✓ 2.2'de:
+   `crates/larp-gpu/src/prepared.rs` + `mips.rs` `detile`. **Kod incelemesi
+   varsayılanı KAPATTI** (içerik hash'i her okumada detileden pahalı);
+   2.3'te anahtar akış koordinatlarından gelecek → ✓ 2.2'de:
    yazma-bitti kurgusu (Darner'ın çevrimdışı aracı yerine, okuma anında ilk
    seferde üretip saklar) — `crates/larp-gpu/src/prepared.rs` + `mips.rs` `detile`
 5. C6/C7 ölçümle değerlendirme
