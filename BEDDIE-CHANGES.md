@@ -2,6 +2,19 @@
 
 Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 
+## 2.2: bellek dalga C (dal `3.0-rebase`)
+
+2.2 araştırması (26-27 Aralık 2026): Darner (`base-next` + `main`), larp-more-better 0.8.1 ve
+Tequila v0.7.1 native'i incelendi; plan `VC-PORT-PLAN.md`'de. Değişiklik tarihi: 27 Aralık 2026.
+**Oyunda ölçülmedi.**
+
+| Ne | Varsayılan | Anahtar | Nereden |
+|---|---|---|---|
+| Oyunun yerleştirilmiş salt-okunur dokularının havuzları WDDM residency LOW ister; render hedefi/derinlik havuzu HIGH kalır. Sistem bellek isterken önce akış dokularını karttan çıkarır, hedefler ve alias pool yerinde kalır (`d3d12ma/shim.cpp` `create`, `texheap.rs` `streamed_low`) | açık | `LARP_RESIDENCY_STREAMED_LOW=0` kapatır | Darner `DARNER_RESIDENCY_PRIORITY` fikri (tiers: hedef HIGH, akış LOW); kod D3DMA fork'unun hazır `POOL_DESC::ResidencyPriority` yoluyla yeniden yazıldı |
+| Sürücünün shader derlemesi başlamadan PC'nin kalan commit'i bakılır: commit tabanının altına düşecek derleme E_OUTOFMEMORY ile reddedilir ve yapan onu sonra yeniden yapar; boş fiziksel bellek yumuşak eşiğin altındaysa derlemeler tek tek başlar. Sayfa dosyası büyümesi de hesaba katılır (`memguard.rs`, `compilemem.rs`, `pipeline/blobs.rs` `pipeline`) | açık | `LARP_COMPILE_MEMORY=0` bileşeyi kaldırır; `LARP_MEMORY_FLOOR_MB` (1024) ve `LARP_COMMIT_FLOOR_MB` (4096) eşikleri; `LARP_COMMIT_GROWTH=0` sayfa dosyası büyümesini saymaz | Darner `memguard.rs` + `compilemem.rs` (GPL-3.0) — dosyalar olduğu gibi alındı, `crate::` yolları ve anahtar adları uyarllandı; bağlanma noktası bizim `pipeline::blobs::pipeline` |
+
+2.1'e alınmış sayılanlar (yeniden iş yok): pipeline blob disk önbelleği (Tequila v0.7.1 `compiled.rs` kurgusunun karşılığı — `pipeline/blobs.rs` zaten `GetCachedBlob`'u diske yazar), akış bütçesinin kategori koruması (`pager.rs` `scale_categories` — LMB v0.6.3'ten 18 Aralık'ta portlanmıştı), residency öncelik çekirdeği (`residency.rs` `LARP_RESIDENCY_ALIAS_POOL`).
+
 ## 2.1: VODKA 0.9.2 tabanı (dal `3.0-rebase`)
 
 Motor VODKA 0.9.2 (`695a384`) ile birleştirildi — VODKA'nın son sürümü; proje kapandı. Beddie 2.1'in tüm özellikleri yeni ağaca yeniden bağlandı. Değişiklik tarihi: 25-26 Aralık 2026. **Oyunda ölçülmedi.**

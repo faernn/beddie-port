@@ -113,3 +113,92 @@ Kaynak: PATCH-NOTES.md. Yöntem yine "fikir Nerr'den, kod baştan".
 2. Dalga A → 3.0test2 (ya da test3) + BEDDIE-CHANGES
 3. Dalga B → aynı test turu
 4. Oyunda ölçüm: 2.1test / 3.0test / 3.0test2 karşılaştırması → 3.0 damgası
+
+---
+
+# 2.2 planı — iki özellik + native yargısı (26-27 Ara 2026 araştırması)
+
+Kaynaklar (hepsi `_research/` altında klonlu, GPL-3.0 — yöntem: "fikir onlardan, kod baştan"):
+
+- **Darner** (`base-next` @ 49ed215, TrustNo1) — kendi PC-native motoru + taşınabilir alt sistemler
+- **LMB** (larp-more-better 0.8.1, engine ec5b73a, taban 0.6 → biz 0.9.2'deyiz, ağır çakışma beklenir)
+- **Tequila** (v0.7.1 tag'i — native ağacı orada; çalışma ağacı v0.6.0'da, larp-recomp orada ÇAĞRILMIYOR)
+
+## Özellik 1 — Dokuları önceden çevirme (çevrimdışı detile önbelleği)
+
+Durum: 0.9.2'de Xbox dokuları okuma anında CPU'da çözülüyor (`mips.rs` — dosyanın
+kendi notu: "detiling on the card would save..."). Üç porttan gerçek çevrimdışı
+karşılık yalnız Darner'da: `crates/darner-pipeline` — blake3 içerik-adresli önbellek,
+anahtar = dönüştürücü kimliği + sürümü + girdi baytları; geçersizleme anahtardan
+doğar (TTL yok); depo `%LOCALAPPDATA%\...` altında sürümlü klasör.
+
+- [ ] detile işini bağımsız CLI'a çıkar: dönüştürücü kimliği + sürüm alanı olan tek birim
+- [ ] blake3 içerik-adresli depo: `%LOCALAPPDATA%\beddie\prepared` (sürümlü klasör,
+      eski build önbelleğine dokunma); kaynak ağacın içine yazmayı reddeden kök koruması
+- [ ] okuma hattına: önbellek isabeti → diskten doğrudan; ıskalama → mevcut CPU detile
+- [ ] kapasite kelepçesi 12-18 GB (env) + LRU tahliye; "en çok kullanılan" seçimi
+      cardmem'in Streamed havuz sayaçlarından
+- [ ] `LARP_PREPARED_TEXTURES` (varsayılan kapalı ilk tur) + BEDDIE-CHANGES + testler
+- [ ] beklenti: bölge geçişi/hızlı araç takılmaları azalır; ortalama FPS değişmez;
+      ilk hazırlık uzar, disk gider
+
+İş: ORTA. Referans: darner-pipeline (cache.rs:25-33 anahtar kurgusu), LMB'nin
+untile ring'i (GPU-compute, yükleme anı — fikir olarak bizim hit/miss hattına).
+
+## Özellik 2 — PC'ye göre bellek yönetimi (Dalga C)
+
+Durum: 2.1'in en güçlü tarafı (VC Dalga A 13 yama + PengVIn basınç makinesi +
+residency alias pool). Eksik kalan kalıntılar:
+
+- [x] **C1 residency öncelik katmanları** — streamed doku havuzları LOW, hedef havuzu HIGH
+      (`LARP_RESIDENCY_STREAMED_LOW`); D3DMA fork'unun hazır `POOL_DESC::ResidencyPriority`
+      yoluyla. Darner fikri, kod shim'de yeniden yazıldı. ✓ 2.2
+- [ ] **C2 card_budget kelepçesi + raw-RR sırasında paylaşılan GPU belleğini kapama**
+      (LMB) — 16 GB kartların olayı; 6 GB kartta etkisiz, ertelendi.
+- [x] **C3 RAM koruma katmanı** — Darner'ın `memguard.rs` + `compilemem.rs` dosyaları
+      olduğu gibi alındı (GPL-3.0, uyarllandı); `pipeline::blobs::pipeline`'a bağlandı
+      (`LARP_COMPILE_MEMORY`, `LARP_MEMORY_FLOOR_MB`, `LARP_COMMIT_FLOOR_MB`,
+      `LARP_COMMIT_GROWTH`). Nerr'in pagefile adayının büyük kısmı bununla geldi. ✓ 2.2
+- [x] **N1 pipeline ön-derleme + derlenmiş-blob önbelleği** — 0.9.2'de ZATEN VAR
+      (`pipeline/blobs.rs` GetCachedBlob disk önbelleği); araştırma bunu doğruladı. ✓
+- [ ] **C4 otomatik doku LOD histerezi** (Darner; KÜÇÜK) — bütçe üstünde/altında
+      ~2 sn / ~30 sn ile bir mip düşür/geri al; mevcut mip-drop üstüne politika.
+- [ ] **C5 otomatik akış bütçesi** (Darner pager.rs:190-331; ORTA) — oyunun
+      ana havuz + 10 kategori bütçesini mapped image'ta 6 GB'a göre yeniden yazar.
+      6 GB kartta kalan en büyük kazanım; `DARNER_STREAM_HARD_CAP` karşılığı env.
+- [ ] **C6 basınç histerezi + hızlı trim toparlanması** (LMB cardmem; ORTA) —
+      bizim kuyruk yamalarıyla aynı dosyaya dokunur; çakışma çözümü gerekir.
+      Değerlendirme ölçüme bağlanır.
+- [ ] **C7 granül let-go + dökme modeli** (Tequila native space.rs/limit.rs fikri;
+      ORTA-BÜYÜK) — 64 KiB granül BAR modeli REBAR ister; bizim REBAR'sız hatta
+      uyarlanışı: render hedefleri kartta kalır, dosya dokuları basınçta RAM'e
+      döner. REBAR durumu launcher log'undan doğrulanmadan başlamaz.
+
+## Native yargısı (Tequila v0.7.1 derin inceleme)
+
+- Tam motor: 16 crate, ~245k satır; launcher yalnız izleyici (tether), girdi/ses/
+  kayıt/F10 dahil her şeyi kendisi taşır; `game_scarlett_master.exe` BLAKE3 + ~100
+  sabit offset'e kilitli → **60-120 kişi-gün, tek oyun sürümü. 2.2'ye gelmez.**
+- 6 GB kartta çalışma yolu kuramsal olarak var (`card_budget=6144` + RAM dökme +
+  NVAPI cvv REBAR-yedeği) ama hiçbir 6 GB testi kayıtlı değil.
+- Yine de iki alt sistem klasik hattımıza uyarlanabilir (native gerektirmeden):
+  - [ ] **N1 pipeline ön-derleme + derlenmiş-blob önbelleği** (Tequila
+        compiled.rs/finished.rs/prepare.rs kurgusu; ~5-10 kişi-gün) — sürüm +
+        kart + sürücü + D3D12Core anahtarlı; ilk açılış takılmalarını öldürür.
+        Bizim warm manifest'in büyük kardeşi; 2.1'deki 100k pipeline hazırlık
+        acısına doğrudan cevap. **Öncelik: C dalından önce.**
+  - [ ] **N2** = C7 (üstte).
+- LMB SGA step3/step4 (14k satır, RVA'lar 1.0.2.1'e kilitli): 3.2/4.0 PoC —
+  tek fonksiyon (descriptor doldurucu) kanıt hedefi.
+
+## 2.2 sırası
+
+1. N1 pipeline blob önbelleği (ilk açılış takılmaları — ölçülebilir en hızlı kazanım)
+2. C1+C2+C3+C4 küçük dörtlü
+3. C5 akış bütçesi
+4. Özellik 1 doku ön-çevirme (ayrı dal, LARP_PREPARED_TEXTURES)
+5. C6/C7 ölçümle değerlendirme
+6. Ölçüm: 2.1 vs 2.2 — hitch/oturum, VRAM medyan, İLK AÇILIŞ hazırlık süresi
+   (2.1: 100.351 pipeline), 1% low; hazırlık %100 bitmiş uzun oturum
+
+Kural aynen: tek commit + test + LARP anahtarı + BEDDIE-CHANGES'te kaynak satırı.
