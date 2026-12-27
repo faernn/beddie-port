@@ -32,6 +32,7 @@ function actionbar(): string {
       <button type="button" class="btn primary" id="launch-more" popovertarget="launch-menu" aria-label="${tx('More launch options')}" title="${tx('More launch options')}">${icons.chevron}</button>
       <div class="action-menu" popover id="launch-menu" role="group" aria-label="${tx('More launch options')}">
         <button type="button" data-process="play">${icons.play}<span id="launch-now">${tx('Play now (may stutter)')}</span></button>
+        <button type="button" data-action="native-play" id="native-play">${icons.play}${tx('Native (experimental)')}</button>
         <button type="button" data-action="prepare-play" id="prepare-play">${icons.shaders}${tx('Prepare & play')}</button>
         <button type="button" data-process="shaders">${icons.shaders}${tx('Prepare shaders only')}</button>
       </div>

@@ -123,5 +123,34 @@ fn main() {
     println!("cargo:rustc-env=VODKA_SOURCE_COMMIT={commit}");
     emit_shipped_shaders();
     limit_imports_to_system32();
+    bundle_native();
     tauri_build::build();
+}
+
+/// Beddie: Tequila's `bundle_native` (apps/larp/build.rs, GPL-3.0-or-later),
+/// written anew. `TEQUILA_NATIVE_DIR=<folder>`: the native workspace's
+/// `tequila_native.dll` and `tequila-native.exe` go into the launcher deflated,
+/// with their BLAKE3; a native start writes them to `native\` beside it
+/// (`src/native/parts.rs`). Without the variable none are carried.
+fn bundle_native() {
+    println!("cargo:rerun-if-env-changed=TEQUILA_NATIVE_DIR");
+    let out = PathBuf::from(env::var("OUT_DIR").expect("Cargo sets OUT_DIR"));
+    let named = |v: &str| env::var_os(v).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let part = |file: &std::path::Path, name: &str| {
+        use std::io::Write;
+        println!("cargo:rerun-if-changed={}", file.display());
+        let bytes = fs::read(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+        let mut packed = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::best());
+        packed.write_all(&bytes).expect("deflate");
+        let to = out.join(format!("{name}.z"));
+        fs::write(&to, packed.finish().expect("deflate")).unwrap_or_else(|e| panic!("{}: {e}", to.display()));
+        format!("Part {{ name: {name:?}, hash: \"{}\", packed: include_bytes!({to:?}) }}", blake3::hash(&bytes))
+    };
+    let _ = &part; // (used below once the native binaries are built into the release)
+    let parts: Vec<String> = named("TEQUILA_NATIVE_DIR")
+        .iter()
+        .flat_map(|dir| ["tequila_native.dll", "tequila-native.exe"].map(|name| part(&dir.join(name), name)))
+        .collect();
+    let text = format!("pub(super) static PARTS: &[Part] = &[{}];\npub(super) static GIVEN: Option<Part> = None;\nstatic CORE: Option<Part> = None;\n", parts.join(", "));
+    fs::write(out.join("bundled_native.rs"), text).expect("writing bundled_native.rs");
 }

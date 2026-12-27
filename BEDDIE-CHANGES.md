@@ -2,11 +2,25 @@
 
 Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 
-## 2.2: bellek dalga C (dal `3.0-rebase`)
+## 2.2: bellek dalga C + native motor (dal `3.0-rebase`)
 
 2.2 araştırması (26-27 Aralık 2026): Darner (`base-next` + `main`), larp-more-better 0.8.1 ve
 Tequila v0.7.1 native'i incelendi; plan `VC-PORT-PLAN.md`'de. Değişiklik tarihi: 27 Aralık 2026.
 **Oyunda ölçülmedi.**
+
+**Native motor girdi** (`native/` + `native/pack/`, GPL-3.0 — Tequila v0.7.1'den, onlar da
+Darner/Hustler'dan): Tequila'nın native PC motoru kendi Cargo workspace'i olarak `native/`
+altında (16 crate, girdi/ses/kayıt/panel dahil her şey; klasik motorla ortak hiçbir build'i
+yok), render.pack üretici zinciri `native/pack/` altında (larp-pack + larp-archive +
+larp-shader + consumables `native/shaders/`). Launcher'a "Native (deneysel)" başlatma yolu:
+Play menüsündeki düğme `native_play` komutunu çağırır; launcher tarafı akış Tequila'nın
+`apps/larp/src/native` modülleridir (uyarllandı: bizim veri/önbellek klasörlerimiz, kayıt
+kilidi `save_import::TITLE` üzerinden, karta göre tür cetveli `card.rs`'e taşındı,
+`LARP_ENGINE=native` / menü `engine = native` seçer, native başlamazsa klasik motor devralır).
+EXE kilidi: motor Tequila'nın sabitlediği oyun derlemesine göre (BLAKE3 `b99f876b…`); başka
+derlemde "its BLAKE3 is …" der. **Hiçbir kartta Beddie ile ölçülmedi; 6 GB yol Tequila'nın
+`card_budget=6144` hazır ayarıdır.** İkililer (tequila-native.exe + tequila_native.dll)
+`native/` workspace'inden release'te derlenip paketlenecek.
 
 | Ne | Varsayılan | Anahtar | Nereden |
 |---|---|---|---|

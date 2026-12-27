@@ -12,6 +12,7 @@ mod hardware;
 mod instance;
 mod memory;
 mod mods;
+mod native;
 mod pcsetup;
 mod platform;
 mod playtime;
@@ -551,6 +552,30 @@ fn stop_process(state: State<'_, Launcher>) -> Reply<()> {
     reply(state.runner.stop())
 }
 
+/// Beddie: the experimental native engine (`native/`, from Tequila v0.7.1).
+/// Runs the native program and stays on this thread until the game is over.
+/// `Ok("classic")`: the native one could not start (or the player chose the
+/// classic one) — the frontend starts the classic engine instead.
+#[tauri::command]
+async fn native_play(state: State<'_, Launcher>, config: Config) -> Reply<String> {
+    if state.runner.busy() {
+        return Err("An operation is already running".into());
+    }
+    let game = config.paths.game_dir.join("game_scarlett_master.exe");
+    let data_dir = config.paths.data_dir;
+    let cache_dir = config.paths.cache_dir;
+    async_runtime::spawn_blocking(move || {
+        let run = native::Run { game: &game, series_s: false, stream_budget: None, card_budget: None, arguments: &[] };
+        match native::start(&run, &data_dir, &cache_dir) {
+            native::Start::Over(code) if code == 0 => Ok("over".into()),
+            native::Start::Over(code) => Err(format!("the native game ended with {code}")),
+            native::Start::Classic => Ok("classic".into()),
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 async fn runtime_status(larp_exe: PathBuf) -> Reply<Vec<runtimes::Status>> {
     async_runtime::spawn_blocking(move || {
@@ -1084,6 +1109,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             bootstrap,
             finish_close,
+            native_play,
             platform::check_setup,
             platform::install_compiler_ipc,
             platform::import_launcher_settings,

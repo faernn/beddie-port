@@ -6,13 +6,20 @@ edition = "2024"
 [workspace]
 
 [build-dependencies]
+blake3 = "1.8.7"
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
 sha2 = "0.10"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
 anyhow = "1"
+blake3 = "1.8.7"
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+larp-pe = { path = "../../native/crates/larp-pe" }
+memchr = "2.8.3"
 quick-xml = "0.42"
 regex = "1"
+tracing = "0.1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
 same-file = "1"
 serde = { version = "1", features = ["derive"] }
@@ -29,4 +36,5 @@ zip = { version = "4", default-features = false, features = ["deflate"] }
 rustix = { version = "1", features = ["process", "fs"] }
 
 [target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading"] }
 windows = { version = "0.61", features = ["Win32_Devices_Display", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D12", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_LibraryLoader", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_Com", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_SystemInformation", "Wdk_System_SystemServices", "Wdk_Graphics_Direct3D"] }

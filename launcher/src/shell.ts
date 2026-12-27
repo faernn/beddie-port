@@ -391,6 +391,27 @@ async function launchProcess(kind: ProcessKind, playAfter = false): Promise<void
   }
 }
 
+/** Beddie: the experimental native engine. `classic` — the native one could not
+ * start or the player chose the classic one — starts the classic engine. */
+async function nativePlay(): Promise<void> {
+  if (isBusyProcess() || state.starting || state.updateInstalling) return
+  state.starting = true
+  updateChrome()
+  try {
+    setNotice()
+    const came = await invoke<string>('native_play', { config: state.config })
+    if (came === 'classic') {
+      await launchProcess('play')
+    }
+  } catch (error) {
+    state.telemetry.startedAt = null
+    setNotice(error, true)
+  } finally {
+    state.starting = false
+    updateChrome()
+  }
+}
+
 async function stopProcess(): Promise<void> {
   if (state.stopping || !state.process?.active) return
   setPlayWhenDone(false)
@@ -450,6 +471,9 @@ function selectTab(destination: string, focus = false): void {
 
 async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<void> {
   switch (name) {
+    case 'native-play':
+      await nativePlay()
+      break
     case 'mods-refresh':
     case 'mods-open':
     case 'mods-clear':

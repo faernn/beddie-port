@@ -1393,6 +1393,7 @@ export default {
   "Motion blur and depth of field {0}": "Hareket bulanıklığı ve alan derinliği: {0}",
   "Native": "Doğal",
   "Other versions": "Diğer sürümler",
+  "Native (experimental)": "Native (deneysel)",
   "PC recommendations · {0}": "Bilgisayar önerileri · {0}",
   "Play now (may stutter)": "Şimdi oyna (takılmalar olabilir)",
   "Start the game when done": "Bitince oyunu başlat",
