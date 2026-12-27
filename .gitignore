@@ -42,3 +42,5 @@ node_modules/
 
 # Port-source research clones (read-only copies of other projects)
 /_research/
+
+native/target/
