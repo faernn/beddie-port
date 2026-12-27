@@ -2326,6 +2326,21 @@ fn detile(
     if cpu_parts.is_empty() {
         return d;
     }
+    // Beddie: a previous run's detile of these same bytes, kept on disk
+    // (`crate::prepared`). Only the whole texture's plain upload path: the
+    // kept-texture and hash paths need more than the upload memory holds.
+    let prepared = (whole && !cpu && !hashes && d.gpu.is_empty()).then(|| {
+        let fp = crate::prepared::fingerprint_of(
+            layout.desc.width,
+            layout.desc.height,
+            u32::from(layout.desc.mips),
+            layout.slices,
+            u32::from(layout.desc.element_bytes),
+            layout.desc.samples,
+            layout.thick,
+        );
+        crate::prepared::key(&fp, bytes)
+    });
     total = 0;
     for p in &mut cpu_parts {
         total = total.next_multiple_of(PLACEMENT);
@@ -2336,7 +2351,18 @@ fn detile(
         add(NO_UPLOAD, 1);
         return d;
     };
+    // A hit fills the upload region in one copy, in place of the detile.
+    let mut prepared_hit = false;
+    if let Some(key) = &prepared {
+        // SAFETY: the allocation above reserves `total` bytes at `data`.
+        let region = unsafe { std::slice::from_raw_parts_mut(data, total as usize) };
+        prepared_hit = crate::prepared::get(key, region);
+        if prepared_hit {
+            add(PREPARED_HIT, 1);
+        }
+    }
     let mut copies = Vec::with_capacity(cpu_parts.len());
+    let mut all_slices_done = true;
     let slices: BTreeSet<u32> = cpu_parts.iter().map(|p| p.1).collect();
     for slice in slices {
         // (The title's slice in the layout as it is; the one slice of a
@@ -2361,8 +2387,9 @@ fn detile(
             }
             detile_parts.push(part);
         }
-        if !detile_parts.is_empty() && !crate::texture::detile_into(&r, bytes, data, &detile_parts) {
+        if !prepared_hit && !detile_parts.is_empty() && !crate::texture::detile_into(&r, bytes, data, &detile_parts) {
             add(NOT_DETILED, 1);
+            all_slices_done = false;
             continue;
         }
         for &&(level, slice, sub, f, rows, row_bytes, _) in &these {
@@ -2391,6 +2418,16 @@ fn detile(
         }
     }
     if !copies.is_empty() {
+        // The region is the detile's own product: keep it for the next runs
+        // (one writer thread off this one). A slice that failed left the
+        // region partly unmade — only a whole, successful one is kept.
+        if let Some(key) = &prepared {
+            if all_slices_done {
+                // SAFETY: the region is fully written above.
+                let region = unsafe { std::slice::from_raw_parts(data, total as usize) }.to_vec();
+                crate::prepared::put(key, &region);
+            }
+        }
         d.upload = Some(Op::Upload { into: hosted.clone(), buffer, copies });
         d.base = data.wrapping_sub(at as usize).cast_const();
     }
@@ -4587,7 +4624,8 @@ const EARLY_PANICKED: usize = 51;
 const DEFERRED: usize = 52;
 const FALLBACK: usize = 53;
 const LANDING_US: usize = 54;
-const COUNTS: usize = 55;
+const PREPARED_HIT: usize = 55;
+const COUNTS: usize = 56;
 
 static FRAME: [AtomicU64; COUNTS] = [const { AtomicU64::new(0) }; COUNTS];
 

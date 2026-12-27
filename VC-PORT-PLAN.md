@@ -196,7 +196,9 @@ residency alias pool). Eksik kalan kalıntılar:
 1. N1 pipeline blob önbelleği (ilk açılış takılmaları — ölçülebilir en hızlı kazanım)
 2. C1+C2+C3+C4 küçük dörtlü
 3. C5 akış bütçesi
-4. Özellik 1 doku ön-çevirme (ayrı dal, LARP_PREPARED_TEXTURES)
+4. Özellik 1 doku ön-çevirme (ayrı dal, LARP_PREPARED_TEXTURES) → ✓ 2.2'de:
+   yazma-bitti kurgusu (Darner'ın çevrimdışı aracı yerine, okuma anında ilk
+   seferde üretip saklar) — `crates/larp-gpu/src/prepared.rs` + `mips.rs` `detile`
 5. C6/C7 ölçümle değerlendirme
 6. Ölçüm: 2.1 vs 2.2 — hitch/oturum, VRAM medyan, İLK AÇILIŞ hazırlık süresi
    (2.1: 100.351 pipeline), 1% low; hazırlık %100 bitmiş uzun oturum
