@@ -65,7 +65,11 @@ const LINE_MS: u64 = 5_000;
 /// put off (the pipeline is made again a second later); any other thread (a
 /// draw that cannot wait) waits less.
 const WAIT_WORKER: Duration = Duration::from_secs(10);
-const WAIT_OTHER: Duration = Duration::from_millis(1000);
+/// Beddie: 1 s at the review's word — a thread the title waits on holds its
+/// frame for the whole patience, and a few hundred milliseconds is enough for
+/// a running compile to end and free its room. The put-off's cost (the
+/// pipeline is made again later) is smaller than the frame's.
+const WAIT_OTHER: Duration = Duration::from_millis(200);
 
 /// Whether compiles are admitted by memory (`LARP_COMPILE_MEMORY`, on).
 fn on() -> bool {

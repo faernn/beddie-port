@@ -222,6 +222,7 @@ Kural aynen: tek commit + test + LARP anahtarı + BEDDIE-CHANGES'te kaynak satı
       ölçümle.
 - [ ] **Derleme beklemesinin kısılması** — `compilemem.rs` `WAIT_OTHER` 1000 ms →
       ~200 ms adayı; oyunun beklediği iş parçacığı daha az durur, erteleme artar.
+      ✓ **2.2'de yapıldı** (200 ms; 2881 test yeşil)
 - [ ] **Kademeli doku kalitesi** (= Dalga C'nin C4'ü, Darner histerezisi)
 - [ ] **Canlı doku bütçesi** — açılışta bütçe/2 yerine boş VRAM'e göre yumuşak hedef
 - [ ] **Yönlü ön yükleme** — hızlı araçta gidilen yönün dokuları önce
