@@ -80,6 +80,11 @@ mod constcheck;
 pub mod passrec;
 #[cfg(feature = "diagnostics")]
 mod copystat;
+/// Beddie: the driver's compiles are held to the PC's memory before they
+/// start (Darner's memguard, written anew).
+mod memguard;
+/// The admission gate in front of a driver compile (`memguard`).
+mod compilemem;
 /// The diagnostics build's counting allocator, for the binary to wrap its
 /// own in.
 #[cfg(feature = "diagnostics")]

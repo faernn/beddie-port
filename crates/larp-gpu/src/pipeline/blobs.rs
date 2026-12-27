@@ -756,6 +756,11 @@ pub(super) fn pipeline(
     if pass_over_if_on_disk(kind, name) {
         return Err(windows::core::Error::from(windows::Win32::Foundation::E_ABORT));
     }
+    // Beddie: the driver's compile runs in this process and cannot be undone
+    // half way; before it starts, the PC's commit is looked at (Darner's
+    // memguard and compilemem, written anew). Put off: E_OUTOFMEMORY, and
+    // the pipeline's maker makes it again later.
+    let _permit = crate::compilemem::begin(name).ok_or_else(crate::memguard::refusal)?;
     let kind = KINDS.iter().position(|&k| k == kind).unwrap_or(KINDS.len() - 1);
     let began = Instant::now();
     let (found, replace) = match read(name) {
