@@ -1,4 +1,8 @@
-﻿# Changelog
+## 2.2.1 - duzeltme: guncelleme native klasorunu atliyordu
+
+2.2.0'in updater izin listesi zip'teki `native\` klasorunu tanimiyordu: launcher icinden guncelleyen kurulumlarda native motorun iki dosyasi (tequila-native.exe, tequila_native.dll) kurulmuyor, "Native (deneysel)" bir saniyede klasik motora dusuyordu. Izin listesi genisletildi (yalniz bu iki dosya, baska bir sey degil).
+
+# Changelog
 
 ## 2.2.0 - Beddie: bellek korumaları, inceleme düzeltmeleri ve deneysel native motor
 
