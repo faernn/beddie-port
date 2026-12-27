@@ -1,5 +1,14 @@
-# Changelog
+﻿# Changelog
 
+## 2.2.0 - Beddie: bellek korumaları, inceleme düzeltmeleri ve deneysel native motor
+
+2.2'nin temaları: **koruma** (donma ve çökme yerine erteleme ve rütbe) ve **deneme** (native motor, doku önbelleği). Kaynak: Darner + larp-more-better + Tequila v0.7.1 incelemesi (26-27 Aralık 2026); hepsi BEDDIE-CHANGES.md'de tek tek.
+
+**Koruma (varsayılan açık):** akış dokularının WDDM residency rütbeleri — render hedefleri HIGH, akan dokular LOW, Windows bellek isterken önce yeniden yüklenebilirini indirir (Darner fikri; `LARP_RESIDENCY_STREAMED_LOW=0` kapatır). Sürücünün shader derlemesi öncesi PC'nin commit'i bakılır: yer yoksa derleme ertelenir ve sonra güvenle yapılır; RAM daraldıkça derlemeler tek tek başlar (Darner memguard; `LARP_COMPILE_MEMORY=0` kapatır). Oyunun beklediği iş parçacığının bekleme payı 1000 ms'den 200 ms'ye indi (topluluk incelemesi).
+
+**Deneysel native motor:** Tequila v0.7.1'in native PC motoru Beddie'de (kendi workspace'i, klasik motora dokunmaz). Play menüsündeki "Native (deneysel)" ile başlar; ilk açılışta shader dönüştürme ve pipeline hazırlığı yapılır. Native başlamazsa klasik motor otomatik devralır. 6 GB kartta Tequila tarafından hiç ölçülmedi — geri bildirim bekleniyor.
+
+**Deneysel doku önbelleği:** akış dokularının çevrilmiş hâli diske yazılır (`LARP_PREPARED_TEXTURES=1`). Kod incelemesi varsayılanı kapattı: içerik anahtarı çevirmenin kendisinden pahalı çıkıyor; 2.3'te koordinat-anahtarlı geri gelecek.
 ## 2.1.0 - Beddie on VODKA 0.9.2: Turkish F9, sunset panels, vodka-continued patches
 
 Beddie 2.1'in üstüne VODKA'nın son sürümü 0.9.2'nin motoru birleştirildi. VODKA projesi kapandığı için bu, projenin son upstream tabanıdır.
