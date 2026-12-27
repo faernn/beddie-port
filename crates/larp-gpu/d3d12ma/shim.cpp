@@ -79,6 +79,7 @@ extern std::atomic<bool> g_LarpTlsfNarrowSearch;
 // `larp_d3d12ma_create`'s flags.
 static const UINT32 LARP_D3D12MA_INFO_CACHE = 1;
 static const UINT32 LARP_D3D12MA_NARROW_SEARCH = 2;
+static const UINT32 LARP_D3D12MA_STREAMED_LOW = 4;
 
 // A description as a key: every field, no padding.
 struct InfoKey {
@@ -261,6 +262,12 @@ static HRESULT create(ID3D12Device* device, IDXGIAdapter* adapter, UINT64 block,
     made->block = block;
     made->cache = (flags & LARP_D3D12MA_INFO_CACHE) != 0;
     D3D12MA::g_LarpTlsfNarrowSearch.store((flags & LARP_D3D12MA_NARROW_SEARCH) != 0, std::memory_order_relaxed);
+    // Beddie: Darner's tiered residency (`DARNER_RESIDENCY_PRIORITY`, written anew).
+    // The targets' pool keeps the allocator's NORMAL (Windows rides HIGH on its
+    // own for render-target and depth heaps), the streamed read-only textures'
+    // pools ask LOW, so the system moves them out first when a new heap needs
+    // room and the targets and alias pool stay. `0` at the caller turns it off.
+    const bool streamed_low = (flags & LARP_D3D12MA_STREAMED_LOW) != 0;
     for (int i = 0; i < 5; ++i) made->sizes[i] = block_for_pool(block, i);
     HRESULT hr = D3D12MA::CreateAllocator(&desc, &made->allocator);
     for (int i = 0; SUCCEEDED(hr) && i < 5; ++i) {
@@ -269,6 +276,8 @@ static HRESULT create(ID3D12Device* device, IDXGIAdapter* adapter, UINT64 block,
         pool.HeapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
         pool.HeapFlags = holds(i == 1) | D3D12MA_RECOMMENDED_HEAP_FLAGS;
         pool.BlockSize = made->sizes[i];
+        if (streamed_low)
+            pool.ResidencyPriority = i == 1 ? D3D12_RESIDENCY_PRIORITY_HIGH : D3D12_RESIDENCY_PRIORITY_LOW;
         hr = made->allocator->CreatePool(&pool, &made->pools[i]);
     }
     if (FAILED(hr)) {

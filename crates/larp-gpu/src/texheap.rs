@@ -75,6 +75,7 @@ unsafe extern "C" {
 /// `larp_d3d12ma_create`'s flags (`d3d12ma/shim.cpp`).
 const INFO_CACHE: u32 = 1;
 const NARROW_SEARCH: u32 = 2;
+const STREAMED_LOW: u32 = 4;
 
 /// Whether the device's answers for a description are kept, and a
 /// texture's bytes taken from its placing.
@@ -89,8 +90,20 @@ fn narrow_search() -> bool {
     crate::perf_flags::env_bool(&ON, "LARP_TEXHEAP_FAST_SEARCH", "placed textures' heap search narrowed")
 }
 
+/// Darner's tiered residency, written anew: the title's placed render targets
+/// and depth buffers keep their HIGH, the streamed read-only textures' pools
+/// ask LOW, so the system moves them out first when a new heap needs room and
+/// the targets and the alias pool stay on the card
+/// (`LARP_RESIDENCY_STREAMED_LOW`, default on, `0` turns it off).
+fn streamed_low() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    crate::perf_flags::env_bool(&ON, "LARP_RESIDENCY_STREAMED_LOW", "the streamed textures' pools take WDDM residency LOW")
+}
+
 fn allocator_flags() -> u32 {
-    u32::from(info_cache()) * INFO_CACHE | u32::from(narrow_search()) * NARROW_SEARCH
+    u32::from(info_cache()) * INFO_CACHE
+        | u32::from(narrow_search()) * NARROW_SEARCH
+        | u32::from(streamed_low()) * STREAMED_LOW
 }
 
 // Larger blocks amortize driver heap creation, but each size pool can
