@@ -207,3 +207,29 @@ residency alias pool). Eksik kalan kalıntılar:
    (2.1: 100.351 pipeline), 1% low; hazırlık %100 bitmiş uzun oturum
 
 Kural aynen: tek commit + test + LARP anahtarı + BEDDIE-CHANGES'te kaynak satırı.
+
+# 2.3 aday listesi (28 Aralık 2026 kod incelemesinden)
+
+İnceleme bulguları (üçü de doğru; 1. tanesi 2.2'nin doku önbelleğini kapattı):
+
+- [ ] **Doku önbelleğinin anahtarı koordinat-tabanlı** — içerik BLAKE3'ü her okumada
+      detileden pahalı (2048 BC7: ~0,4 ms detile / ~1,5 ms hash). Anahtar = akışın
+      kimliği + offset + uzunluk + düzen parmak izi; hash yalnız yazım sırasında
+      ya da hiç. Mevcut kod `prepared.rs`'te duruyor, kapalı.
+- [ ] **RAM-VRAM baskısının ayrıştırılması** — `heaps.rs::ram_pressure` (2 GB gir /
+      3 GB çık) RAM kısayken VRAM büyümeyi keser; bilinçli upstream tasarımı
+      (JamesCicada #1675, VODKA cd44b4d4). Ayrıştırma sallantıyı geri getirebilir —
+      ölçümle.
+- [ ] **Derleme beklemesinin kısılması** — `compilemem.rs` `WAIT_OTHER` 1000 ms →
+      ~200 ms adayı; oyunun beklediği iş parçacığı daha az durur, erteleme artar.
+- [ ] **Kademeli doku kalitesi** (= Dalga C'nin C4'ü, Darner histerezisi)
+- [ ] **Canlı doku bütçesi** — açılışta bütçe/2 yerine boş VRAM'e göre yumuşak hedef
+- [ ] **Yönlü ön yükleme** — hızlı araçta gidilen yönün dokuları önce
+- [ ] **Kare süresi koruması** — kare gecikince doku yükleme + arka plan derlemesi o
+      kare için kısılır
+- [ ] **Ortak disk sınırı** — bütün önbellekler tek 12-18 GB tavan, LRU tahliye
+      (prepared.rs'in tavanı bugün açılış başına ve tahliyesiz)
+- [ ] **Takılma özeti** — oyun kapanınca tek satır: takılmaların çoğu nereden
+
+Denenecek mevcut anahtarlar (kodda hazır, varsayılan kapalı): `LARP_TTAS_SPINFIX=1`
+(işlemci beklemesi), `LARP_CARD_REPROMOTE=1` (VRAM toparlanması) — teker teker.
