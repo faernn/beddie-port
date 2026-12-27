@@ -502,6 +502,14 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
             Some(clean)
         }
         ("scripts", Some(file)) if file.as_os_str() == "get-runtimes.ps1" && iter.next().is_none() => Some(clean),
+        // Beddie: the experimental native engine's two parts ride in the
+        // release's `native\` folder (`src/native/parts.rs` writes beside them).
+        ("native", Some(file))
+            if iter.next().is_none()
+                && matches!(file.as_os_str().to_str()?, "tequila-native.exe" | "tequila_native.dll") =>
+        {
+            Some(clean)
+        }
         ("licenses", Some(file)) if iter.next().is_none() && matches!(
             file.as_os_str().to_str()?, "D3D12MA-LICENSE.txt" | "D3D12MA-NOTICES.txt" | "VI-Ultrawide-CREDITS.txt"
         ) => Some(clean),
@@ -841,6 +849,16 @@ mod tests {
         }
         for path in ["linux/build.sh", "linux/local.env", "linux/run.sh/extra", "linux/../run.sh"] {
             assert!(super::allowed_release_entry(path).is_none());
+        }
+    }
+
+    #[test]
+    fn the_native_parts_ride_the_release_allowlist() {
+        for name in ["tequila-native.exe", "tequila_native.dll"] {
+            assert!(super::allowed_release_entry(&format!("native/{name}")).is_some());
+        }
+        for path in ["native/other.exe", "native/tequila-native.exe/extra", "native/../vodka.exe", "native"] {
+            assert!(super::allowed_release_entry(path).is_none(), "{path:?}");
         }
     }
 
