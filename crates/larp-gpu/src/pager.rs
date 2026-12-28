@@ -91,7 +91,7 @@
 //! loudly ([`breach`]).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::{self, Relaxed}};
+use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering::{self, Relaxed}};
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -753,6 +753,94 @@ const NVIDIA_WINE_MOST: u64 = 3000 << 20;
 /// The total pool is host memory, not a hard limit on host VRAM; the card's
 /// allocations still obey the separate card-memory budget.
 ///
+/// Beddie: the category target while the game runs follows the card's free
+/// memory (vcrr 59a3d05's standing budget, written anew for the categories).
+/// The guess made at the start (`auto_category_target`) can sit a little
+/// under what a city block needs: categories held just under their need make
+/// the title thin and remake textures the whole time. So the standing target
+/// rises [`STAND_RAISE_STEP`] at a time while the card keeps room under its
+/// budget, and comes down only when the card is nearly full — never under
+/// the guess, never over the native pool. `LARP_STREAM_STANDING=0` turns it
+/// off. The writes are the same aligned u64 volatiles the open-time lowering
+/// makes; each is one whole word the title's fit reads.
+static STANDS: AtomicU64 = AtomicU64::new(0);
+static STANDS_MS: AtomicI64 = AtomicI64::new(i64::MIN);
+static ASKED_BASE: AtomicU64 = AtomicU64::new(0);
+const STAND_EVERY_MS: i64 = 5_000;
+const STAND_RAISE_STEP: u64 = 64 << 20;
+const STAND_RAISE_NEAR: u64 = 96 << 20;
+const STAND_LOWER_LEAST: u64 = 32 << 20;
+const STAND_KEEP_FREE: u64 = 128 << 20;
+const STAND_LEAST_FREE: u64 = 48 << 20;
+
+/// The next standing target, pure for the tests: `stands` is where the
+/// categories stand now, `free` the card's memory free under its budget,
+/// `used` the card's use, `budget` the card's budget, `own` the native pool,
+/// `asked` the guess the open made. The card's use holds the categories'
+/// card-resident part already, so the room a raise of the categories leaves
+/// is the free less what must stay: the same leaving vcrr's standing budget
+/// counts.
+fn standing_next(stands: u64, free: u64, used: u64, budget: u64, own: u64, asked: u64) -> u64 {
+    let leaving = |keep: u64| {
+        used.saturating_add(free).saturating_sub(keep).min(own).max(asked) & !0xFFFF
+    };
+    let least = leaving(STAND_LEAST_FREE);
+    if least.saturating_add(STAND_LOWER_LEAST) < stands {
+        return least;
+    }
+    let fits = leaving(STAND_KEEP_FREE);
+    if free >= STAND_KEEP_FREE
+        && used.saturating_add(STAND_RAISE_NEAR) > stands
+        && stands < own
+    {
+        return (stands + STAND_RAISE_STEP).min(fits).max(asked);
+    }
+    stands
+}
+
+/// Re-asks the categories for the standing target while the game runs, at
+/// most once every [`STAND_EVERY_MS`].
+fn restand_categories() {
+    if STANDS_MS.load(Ordering::Relaxed) != i64::MIN
+        && std::env::var_os("LARP_STREAM_STANDING").is_some_and(|v| {
+            let v = v.to_string_lossy();
+            v.trim() == "0" || v.eq_ignore_ascii_case("off")
+        })
+    {
+        return;
+    }
+    let now = crate::host::now_ms() as i64;
+    if now.saturating_sub(STANDS_MS.load(Ordering::Relaxed)) < STAND_EVERY_MS {
+        return;
+    }
+    STANDS_MS.store(now, Ordering::Relaxed);
+    let t = title();
+    // SAFETY: the title's native pool counter is live.
+    let own = unsafe { (t.budget as *const u64).read_volatile() };
+    if own == 0 {
+        return;
+    }
+    let asked = ASKED_BASE.load(Ordering::Relaxed).max(1);
+    let stands = STANDS.load(Ordering::Relaxed).max(asked);
+    let Some(f) = crate::cardmem::figures() else { return };
+    let free = f.budget.saturating_sub(f.used);
+    let to = standing_next(stands, free, f.used, f.budget, own, asked);
+    if to == stands {
+        return;
+    }
+    STANDS.store(to, Ordering::Relaxed);
+    // SAFETY: the title's counters and ten category budgets are live; each
+    // write is one aligned u64 the title's fit reads whole (the same writes
+    // the open-time lowering makes).
+    let _ = unsafe { scale_categories(&t, to) };
+    tracing::debug!(
+        from_mb = stands >> 20,
+        to_mb = to >> 20,
+        free_mb = free >> 20,
+        "streamed memory: the category target follows the card's free memory"
+    );
+}
+
 /// Called from [`open`]: the title's init calls the pager's init right
 /// after it has set the budgets and has read the pool's for nothing but
 /// that call's arguments, and no hand-out comes before it. A budget is a
@@ -768,6 +856,7 @@ fn lower_categories() {
     if asked == 0 {
         return;
     }
+    ASKED_BASE.store(asked, Ordering::Relaxed);
     let t = title();
     // SAFETY: init is paused and the title's native pool counter is live.
     let own = unsafe { (t.budget as *const u64).read_volatile() };
@@ -2230,6 +2319,9 @@ pub unsafe fn alloc_map(map: *mut u8) -> bool {
             breach(format_args!("a resource map's hand-out before the arena was opened; it is refused"));
             return false;
         };
+        // Beddie: the category target follows the card's free memory (K-25),
+        // gated to once every few seconds inside.
+        restand_categories();
         st.set_caps(caps);
         // SAFETY: the caller's map, with the title's lock held.
         let result = unsafe { alloc_map_locked_inner(&t, st, map, attempt < MAX_RECLAIM_RETRIES) };
@@ -5306,5 +5398,32 @@ mod tests {
         assert_eq!(TEST_USED.load(Relaxed), 0);
         assert_all_waiters_zero();
         assert_eq!(BREACHES.load(Relaxed), breaches_before);
+    }
+}
+
+#[cfg(test)]
+mod standing_tests {
+    use super::*;
+
+    const M: u64 = 1 << 20;
+    const G: u64 = 1 << 30;
+
+    #[test]
+    fn the_standing_target_rises_a_step_while_the_card_keeps_room() {
+        let (budget, own, asked) = (8 * G, 3977 * M, 2300 * M);
+        // The card nearly full under its budget: the target comes down, never
+        // under the guess.
+        let down = standing_next(asked + 256 * M, 40 * M, 7 * G, budget, own, asked);
+        assert!(down >= asked && down <= asked + 256 * M);
+        // Room and the target near its own use: one step up, never over the
+        // ceiling (the budget less what must stay free, under the pool).
+        let ceiling = (budget - 128 * M).min(own) & !0xFFFF;
+        let mut to = asked;
+        for _ in 0..80 {
+            to = standing_next(to, 200 * M, to, budget, own, asked);
+            assert!(to <= ceiling && to >= asked);
+        }
+        // The card under its keep-free line: the guess stands.
+        assert_eq!(standing_next(asked, 40 * M, 7 * G, budget, own, asked), asked);
     }
 }
