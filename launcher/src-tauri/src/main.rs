@@ -1076,6 +1076,14 @@ fn main() {
         }
         return;
     }
+    // Beddie: the native flow asks the card through a second instance of this
+    // program (`native/card.rs::ask`); answer on stdout and exit, before any
+    // window or single-instance forwarding.
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).as_deref() == Some("native-card".as_ref()) {
+        println!("{}", native::card::look());
+        return;
+    }
     #[cfg(all(target_os = "linux", not(test)))]
     if platform::lease::monitor_requested() {
         platform::lease::monitor().expect("Monitoring the runner lease");

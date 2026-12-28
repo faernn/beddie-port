@@ -17,7 +17,7 @@
 //!
 //! This process stays while the game runs ([`follow`]): the launcher takes its end for the game's, and ends it to stop the game.
 
-mod card;
+pub(crate) mod card;
 mod follow;
 mod list;
 mod making;

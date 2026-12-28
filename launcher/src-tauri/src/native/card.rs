@@ -82,7 +82,7 @@ fn read(said: &str) -> Option<Result<String>> {
 }
 
 /// The answer, as the line [`ask`] reads.
-pub(super) fn look() -> String {
+pub(crate) fn look() -> String {
     match find() {
         Ok(card) => format!("{CAN}{card}"),
         Err(why) => format!("{CANNOT}{why}"),
