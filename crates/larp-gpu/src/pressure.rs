@@ -76,16 +76,45 @@ impl Pressure {
 
 /// The state from the frame's figures and the RAM flag, before recovery:
 /// pure, for the tests.
+/// Whether the RAM's and the card's own pressure are judged apart
+/// (`LARP_PRESSURE_SPLIT`, default on; `0` couples them as upstream had).
+fn split() -> bool {
+    static SPLIT: OnceLock<bool> = OnceLock::new();
+    *SPLIT.get_or_init(|| {
+        std::env::var_os("LARP_PRESSURE_SPLIT").is_none_or(|v| {
+            let v = v.to_string_lossy();
+            !(v.trim() == "0" || v.eq_ignore_ascii_case("off") || v.eq_ignore_ascii_case("false") || v.eq_ignore_ascii_case("no"))
+        })
+    })
+}
+
 fn decide(f: Option<Figures>, low_ram: bool) -> Pressure {
+    decide_with(f, low_ram, split())
+}
+
+fn decide_with(f: Option<Figures>, low_ram: bool, split: bool) -> Pressure {
     let Some(f) = f else { return Pressure::Open };
     let over_budget = f.budget != 0 && f.used > f.budget;
     let over_target = f.used > f.target();
     let near_target = f.used + STEP > f.target();
     if over_budget || (over_target && low_ram) {
-        Pressure::Drain
-    } else if over_target || low_ram {
-        Pressure::Tight
-    } else if near_target {
+        return Pressure::Drain;
+    }
+    if over_target {
+        return Pressure::Tight;
+    }
+    // Beddie: the RAM's and the card's own pressure are judged apart (the
+    // review's word; K-10). Short RAM alone no longer freezes the card's
+    // growth when the card is under its target: one step at a time still
+    // goes, and K-1's bounded heaps keep the churn small. Over the target
+    // with short RAM stays a Drain; `0` couples them as upstream had.
+    if split && low_ram {
+        return Pressure::OnDemand;
+    }
+    if low_ram {
+        return Pressure::Tight;
+    }
+    if near_target {
         Pressure::OnDemand
     } else {
         Pressure::Open
@@ -247,11 +276,13 @@ mod tests {
         // Over the system's budget: Drain, whatever the target says.
         let (f, _) = figures(budget + 1);
         assert_eq!(decide(f, false), Pressure::Drain);
-        // Over the target with short RAM: Drain too; short RAM alone: Tight.
+        // Over the target with short RAM: Drain too; short RAM alone: one
+        // step still goes (Beddie's K-10 split) — coupled (`0`): Tight.
         let (f, _) = figures(target + 1);
         assert_eq!(decide(f, true), Pressure::Drain);
         let (f, _) = figures(target - 2 * STEP);
-        assert_eq!(decide(f, true), Pressure::Tight);
+        assert_eq!(decide(f, true), Pressure::OnDemand);
+        assert_eq!(decide_with(f, true, false), Pressure::Tight);
         // No figures: nothing is known, everything is Open.
         assert_eq!(decide(None, true), Pressure::Open);
     }
