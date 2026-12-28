@@ -2894,6 +2894,9 @@ pub fn use_pipeline_cache(dir: std::path::PathBuf) {
 }
 
 /// The folder compiled pipelines are kept in, if any.
+pub(crate) use make::loading_screen;
+
+/// The folder compiled pipelines are kept in, if any.
 pub(crate) fn cache_dir() -> Option<&'static std::path::PathBuf> {
     blobs::dir()
 }

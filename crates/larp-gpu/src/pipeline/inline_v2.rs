@@ -314,6 +314,8 @@ pub(super) fn legacy_pass() -> blake3::Hash {
         )
         .replace("pub(crate) mod inline_v2;\n\n", "")
         .replace("pub(crate) mod headroom;\n", "")
+        // Beddie: the loading-screen present cap is v2 wiring (make::).
+        .replace("pub(crate) use make::loading_screen;\n", "")
         .replace(
             "\n/// Whether startup or loading holds the title for pipeline compiles.\npub(crate) fn bulk_building() -> bool {\n    make::bulk_building()\n}\n",
             "",
@@ -788,7 +790,7 @@ mod tests {
         assert_eq!(
             legacy_pass().to_hex().as_str(),
             if include_str!("../pipeline.rs").contains("\r\n") {
-                "510417c17b413e9d01426ba0d58b3d4f6e68f3ac569b3ac6820fd82db88b0050"
+                "93cc5714668ada7d2ef378998f902c2b21904e3e08162edd1f25fbc33b23cf79"
             } else {
                 "e35a1c1c467577b3d2cc22a3090b26532f1e1cc7cde1f4f0fb00207b753db95b"
             }
