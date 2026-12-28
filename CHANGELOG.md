@@ -1,3 +1,6 @@
+## 2.2.3 - duzeltme: kart sorusu yanitsiz kaliyordu
+
+Native akisi ekran kartini kendi ikinci bir ornegine soruyor (native-card); launcher bu alt komutu tanimiyordu, GUI acilip sessizce cikiyordu (exit 0, bos cevap) ve native "the graphics card could not be asked" ile klasik motora dusuyordu. Artik native-card satirini yazip cikiyor.
 ## 2.2.2 - duzeltme: "Native (deneysel)" gercekten native baslatir
 
 Iki dugme hatasi: (1) dugme LARP_ENGINE=native set etmeden akisi baslatiyordu, choose() varsayilani Klasik oldugu icin aninda klasik motora dusuyordu; (2) red sebepleri GUI programinda stdout'a gittigi icin kayboluyordu — artik launcher'in bildiriminde gorunur. Ayarla native-pack derleme ozelligi acik: render.pack uretici zinciri (larp-pack) launcher'in icinde; native parcalari launcher tasiyor.

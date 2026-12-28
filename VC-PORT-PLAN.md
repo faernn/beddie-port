@@ -234,3 +234,66 @@ Kural aynen: tek commit + test + LARP anahtarı + BEDDIE-CHANGES'te kaynak satı
 
 Denenecek mevcut anahtarlar (kodda hazır, varsayılan kapalı): `LARP_TTAS_SPINFIX=1`
 (işlemci beklemesi), `LARP_CARD_REPROMOTE=1` (VRAM toparlanması) — teker teker.
+
+---
+
+# 2.3 planı — 28 Aralık 2026 araştırması (Tequila 0.8.1, Darner 27.01, LMB 0.9.1, VC 1.1.4, Clancy 3.1.1)
+
+Öncelik sırası: etki × kesinlik ÷ emek. Kaynakların hepsi `_research/` altında güncel.
+
+## Hat 1 — Native motoru v0.8.1'e yükselt (başlık işi)
+
+Gömülü motor v0.7.1; 0.8.1'de native tarafta 125 commit + 80k satır, **crate yapısı
+aynı** (temiz re-vendor). Topluluğun "stutter ciddi azaldı, 1% low daha iyi" dediği
+küme burada:
+
+- [ ] **N-1 re-vendor**: `native/`'i v0.8.1'den yeniden al; bizim 3 uyarlamayı redo
+      (tequila-overlay vendor dosyaları + modman yolu + pack workspace). ORTA (mekanik)
+- [ ] **N-2 stuck-pipeline**: 30 sn'den uzun derlenen pipeline kareyi bloklamaz,
+      çizimleri atlanır (tequila-pc render/pipelines.rs:138). KÜÇÜK
+- [ ] **N-3 pacing**: geç resim toleransı (≤2 ms), yeniden çapa (pace.rs/vblanks.rs). ORTA
+- [ ] **N-4 ön-derleme**: +659 pipeline, cache yeniden kullanımı, sampler-probe
+      zehirlenmesinin önü (pipelines.rs:194). KÜÇÜK
+- [ ] **N-5 kilit trafiği serisi**: descriptor/lists/overlap/presents/texture-upload
+      kilit dışı serisi + `LARP_PC_FUTEX_OPT`/`JOBS_OPT2`/`COMMANDS_OPT`. ORTA (seri halinde)
+- [ ] **N-6 0.8.1 VRAM**: 4→1 MiB buffer heap'leri, toplu doku bırakma + PDH'li
+      tahliye-geri-kazanımı, 50→8 ms bekleme, prepare RAM üst sınırı + sürücü-derleyici
+      çökmesine dayanıklılık. KÜÇÜK-ORTA
+- [ ] **N-7 GI/ghosting** (Steady Indirect Light + GI izleri + RR history): **varsayılan
+      KAPALI** (upstream 0.8.1 de öyle) — shader override DXIL'leriyle. ORTA-YÜKSEK
+- Klasik taraftan (farklı ağaç, yeniden yazım): başlangıç çökme korumaları (0.8.1),
+      AMD foliage fix, sarı filtre, F9 overlay döngüsü — ayrı iş.
+
+## Hat 2 — Klasik motor (0.9.2 tabanı) küçük-orta işler
+
+- [ ] **K-1 Clancy second-empty-heap kuralı** → `heaps.rs`: upload yedek heap'i
+      düşük RAM'de 1'e düşürmek dakikada 10-25 kez kur/yık döngüsü yapıyor; kural:
+      2 yedek kalır, yalnız commit sıkı **ve** fiziksel baskı kritikse düşer
+      (Clancy ea459c35 + 6425ba12). KÜÇÜK — ilk iş.
+- [ ] **K-2 VC `14e5476b`**: bellek için atlanan pipeline'lar dünya çalışınca yapılır
+      (prepare-stall bölgemiz). KÜÇÜK-ORTA
+- [ ] **K-3 LMB calm.rs**: kept-mip TTL tahliyesi (45 sn, 8 MiB üst sınırı) —
+      churn pop-in'i azaltır, ~130 satır kendine yeten. KÜÇÜK
+- [ ] **K-4 LMB mips retry sıralaması** (mips.rs:2583-2760): reddedilen büyüme
+      sonrası yeni istek korunur, retry seviyeleri yeniden ister. ORTA
+- [ ] **K-5 LMB pager**: `limit_growth_to_free_memory` + title bellek yöneticisine
+      karşı deadlock tespiti/kurtarma (pager.rs:522, 816-824). ORTA
+- [ ] **K-6 VC `2bfc2617` + `a0fc495e`**: frame-pool bekleme + script-list guard;
+      "Windows bellek limiti" overlay'i. KÜÇÜK
+- [ ] **K-7 koordinat-anahtarlı doku önbelleği** (2.2 incelemesinden): anahtar
+      akış koordinatlarından, hash yalnız yazımda. ORTA
+- [ ] **K-8 VC perf serisi seçme**: `acb82330` (loaded-mip bekleme kuyrukları),
+      `11017463`/`c8b1bb11` (kuyruk), `86057e9a` (blob arama shard), `212ca3c1`
+      (bağlama kararları önceden). HER BİRİ KÜÇÜK
+- [ ] **K-9 VC serbest-bellek tutma ailesi** (`d1168b59` + `a61461ef` + `3f0c1baf`):
+      döngünün en büyük VRAM/use-after-free düzeltmesi — kendi dalgası, 2.4'e
+      taşınabilir. BÜYÜK
+- [ ] **K-10 RAM-VRAM baskı ayrıştırması** — ölçüm şartıyla (2.2 incelemesi).
+- Kapsam dışı: segment heap (Clancy'nin kendi ölçümü kazanç göstermedi),
+  path tracing, Anti-Lag 2 (AMD), native-engine commitleri (bizim native Tequila).
+
+## Sıra
+
+1. K-1 (küçük, hemen) → 2. N-1 re-vendor (başlık) → 3. K-3 + K-2 → 4. N-2/N-4/N-6
+   → 5. K-4/K-5 → 6. N-3/N-5 → 7. K-7 → 8. K-6/K-8 → 9. K-9 (2.4 olabilir)
+Ölçüm: 2.2.2 vs 2.3 — hitch/oturum, 1% low, native açılış süresi, pop-in şikayetleri.
