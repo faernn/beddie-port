@@ -1,3 +1,6 @@
+## 2.2.4 - duzeltme: native'in uzun adimlari kendi sureclerinde calisir
+
+Native akisi render.pack uretimini (shader donusturme, ~10 dk) ve pipeline hazirligini kendi ikinci orneklerinde calistirir; launcher bu alt komutlari (native-make, native-prepare, native-later) tanimiyordu — ikinci ornek GUI acip cikiyor, render.pack hic uretilmiyor ve oyun "render.pack bulunamadi" diyordu. Artik hepsi dispatcher'da.
 ## 2.2.3 - duzeltme: kart sorusu yanitsiz kaliyordu
 
 Native akisi ekran kartini kendi ikinci bir ornegine soruyor (native-card); launcher bu alt komutu tanimiyordu, GUI acilip sessizce cikiyordu (exit 0, bos cevap) ve native "the graphics card could not be asked" ile klasik motora dusuyordu. Artik native-card satirini yazip cikiyor.

@@ -2041,7 +2041,7 @@ dependencies = [
 
 [[package]]
 name = "larp-launcher"
-version = "2.2.3"
+version = "2.2.4"
 dependencies = [
  "anyhow",
  "blake3",
