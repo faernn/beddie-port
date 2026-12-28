@@ -300,6 +300,64 @@ küme burada:
 
 ---
 
+# 2.3 ekleme 2 — vcrr 0.6.1 / PengVIn 0.3.3 / vodka-rdna 1.5.0-pre (29 Aralık)
+
+## En yüksek değerli yeni madde
+
+- [ ] **V-1 Prewarm tier varsayılanı "essential" + ölçülmüş seed listesi + arka plan
+      boşaltması** (vcrr `290348c` + `278d6fe`, engine_defaults.rs:23, seed_pipelines.rs):
+      **pipeline sayısı 99k → 10k** — sihir değil, varsayılan çevirişi + ölçülmüş
+      liste. Bizim prewarm/manifest makinası (preload_no_depth_mode + drawn floor +
+      K-2'nin later pass'i) bunun karşılığı; yapılacak: varsayılan katmanı küçült,
+      RTX 4050'de ölçülmüş seed listesini büyüt, kalanı arka plana at. KÜÇÜK.
+      **2.3'ün en yüksek değerli tek maddesi** (2.2.3'te 100.351 pipeline hazırlığı
+      yaşandı).
+
+## Hat 2'ye eklenenler
+
+- [ ] **K-19 STREAMED_RETURNS + STREAMED_SHARE** (PengVIn 0.3.3, pager_vram.rs):
+      RAM'e düşen doku blokları kartta yer açılınca **tekrar VRAM'e yükseltilir**
+      (8/tick); akan geometriye VRAM'in ⅛'ü korunaklı taban, açlıkta önce başkaları
+      boşaltılır. Bizim pressure makinesinin üstüne oturur — bizde tek yön aşağıydı.
+      ORTA — 6 GB için en yüksek değerli bellek maddesi.
+- [ ] **K-20 SMALL_BLOCK_RESERVE** (PengVIn pager_vram.rs:873-889): idle rezerv
+      32→8 + hevesli doldurma. KÜÇÜK.
+- [ ] **K-21 XeSS 6x FG kilidi açılır** (vodka-rdna xeunlock.rs:175): libxess_fg.dll
+      1.3.1.78'i desen-doğrulamalı bayt yamayla 2..=5 kare; NVIDIA'da da çalışır
+      (biz XeSS FG'yi NVIDIA'da 2x ile sınırlıyoruz). KÜÇÜK-ORTA.
+- [ ] **K-22 Jaxe bellek tasarrufu** (vodka-rdna `bdfbcd7`, residency_priority.rs +
+      memory_saver.rs + kademeli kept-mip): **K-1 residency rütbeleriyle ÇAKIŞIR —
+      birleştir**, ayrı yapılan kısımlar: upload/streamed'in RT'den önce tahliyesi +
+      kademeli kept-mip mağazası (`LARP_SMART_TRIM`). ORTA.
+- [ ] **K-23 Streaming işçi havuzu** (vodka-rdna PR 8/9, mips.rs:1473): çok işçili
+      mips-ahead, dalga-batch detile, bütçeli kare-başına drenaj. ORTA.
+- [ ] **K-24 `LARP_PIPELINE_CLAIM_DIRECT`** (vodka-rdna make.rs:818): bekleyen iş
+      parçacığı kuyruğa girmeden pipeline'ı kendisi yapar — bizim deferred-requeue
+      fix'inin (2.2.3) tamamları: kuyruk beklemeden draw thread'i direkt yapar. KÜÇÜK.
+- [ ] **K-25 Streaming bütçesi boş VRAM'i izler + tam-tarama atlama** (vcrr
+      `59a3d05` + `97c7fcf`): 1,4-5,2 M ret/dk → sıfır; streaming thread zamanının
+      %16,6'sı boşalanların taramasından kurtulur. ORTA.
+- [ ] **K-26 Yükleme ekranında present üst sınırı + sürücü derleme iş parçacıklarını
+      son çekirdeklere sabitleme** (vcrr `97a40c1` + `fc3e33c`). KÜÇÜK.
+- [ ] **K-27 Ray-query guard denetimi** (vodka-rdna #349): shader pack'indeki
+      replacement'lar hit verisini hit testinden önce okuyabilir (RDNA 4'te ölümcül,
+      NVIDIA'da sessiz) — paketteki 13 shader'ı denetle. KÜÇÜK (doğruluk).
+- [ ] **K-28 START_EARLY pacing + GLCache 4 GB üstü tamiri** (PengVIn). KÜÇÜK.
+
+## Güncellenmiş 2.3 sırası (etki × kesinlik ÷ emek, RTX 4050 6 GB)
+
+1. **V-1 pipeline sayısını düşür** (küçük, en büyük görünür kazanım)
+2. K-1 heap kuralı ✓ (2.2.4'te) + **K-2 later pass** ✓ (2.2.4'te)
+3. **K-19 STREAMED_RETURNS/SHARE** (6 GB belleğin en büyüğü)
+4. K-11 shader kapısı program-bazlı + **K-24 claim-direct** (erteleyen akışın tamamları)
+5. N-8 FG VRAM rezervi + K-15/K-16 baskıya göre süreler/kart-bilinçli VRAM %
+6. K-3 sakin mip + K-4 retry + K-22 jaxe birleşimi
+7. N-1 native re-vendor 0.8.1 (paralel dal, başlık)
+8. K-12/K-13 (Coroq yükleme) + K-25 streaming bütçesi + K-20/K-21/K-26/K-27/K-28
+9. K-9 serbest bellek tutma + K-10 baskı ayrıştırması (ölçüm şartı, 2.4'e kayabilir)
+
+---
+
 # 2.3 ekleme — Coroq 1.5.1 / Nerr 7.2 / victory-bogdy (28 Aralık)
 
 ## Hat 1'e (native) eklenecekler
