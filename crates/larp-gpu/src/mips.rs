@@ -2329,7 +2329,9 @@ fn detile(
     // Beddie: a previous run's detile of these same bytes, kept on disk
     // (`crate::prepared`). Only the whole texture's plain upload path: the
     // kept-texture and hash paths need more than the upload memory holds.
-    let prepared = (whole && !cpu && !hashes && d.gpu.is_empty()).then(|| {
+    // Nothing here runs while the cache is off — the key's hash alone costs
+    // about as much as the detile (the review's word).
+    let prepared = (whole && !cpu && !hashes && d.gpu.is_empty() && crate::prepared::on()).then(|| {
         let fp = crate::prepared::fingerprint_of(
             layout.desc.width,
             layout.desc.height,

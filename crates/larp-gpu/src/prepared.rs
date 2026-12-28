@@ -33,7 +33,7 @@ static WRITTEN: AtomicU64 = AtomicU64::new(0);
 /// in ~0.4 ms; its hash alone ~1.5 ms) — the cache pays only where the key can
 /// come cheap (a 2.3 candidate: key by the stream's coordinates, not content).
 /// `LARP_PREPARED_TEXTURES=1` turns it on for trials.
-fn on() -> bool {
+pub(crate) fn on() -> bool {
     #[cfg(test)]
     if TEST_ON.load(Ordering::Relaxed) {
         return true;

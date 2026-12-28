@@ -651,6 +651,15 @@ impl Pending {
             super::manifest::SKIPPED.fetch_add(1, Ordering::Relaxed);
         }
         let Some(mut made) = warmed else {
+            // Beddie: a compile the memory guard put off is not a broken
+            // pipeline. Hand it back to the queue, so the next draw or worker
+            // makes it (the review's word: the deferred flag was never read
+            // here, and the state stayed MAKING — no retry ever came).
+            if crate::memguard::take_deferred() {
+                self.queue_state.store(QUEUED, Ordering::Relaxed);
+                DEFERRED_REQUEUED.fetch_add(1, Ordering::Relaxed);
+                tracing::debug!(pipeline = %self.key, "a compile the memory guard put off goes back in the queue");
+            }
             notify_done();
             return;
         };
@@ -1600,6 +1609,10 @@ fn claim(p: &Pending) -> bool {
 // separately so consecutive short compiles cannot add up to a long wait.
 #[derive(Default)]
 struct CompileStarts(Mutex<Vec<Instant>>);
+
+/// The pipelines the memory guard put off and that went back in the queue,
+/// since the start.
+static DEFERRED_REQUEUED: AtomicU64 = AtomicU64::new(0);
 
 impl CompileStarts {
     fn begin(&self, start: Instant) -> impl Drop + '_ {
