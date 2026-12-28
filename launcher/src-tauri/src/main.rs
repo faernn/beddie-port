@@ -1076,12 +1076,15 @@ fn main() {
         }
         return;
     }
-    // Beddie: the native flow asks the card through a second instance of this
-    // program (`native/card.rs::ask`); answer on stdout and exit, before any
-    // window or single-instance forwarding.
+    // Beddie: the native flow asks the card and runs its long steps through
+    // second instances of this program (`native/card.rs::ask`,
+    // `native/making.rs::all`, `native/prepare.rs`); answer and exit, before
+    // any window or single-instance forwarding.
     #[cfg(windows)]
-    if std::env::args_os().nth(1).as_deref() == Some("native-card".as_ref()) {
-        println!("{}", native::card::look());
+    if let Some(code) = native::subcommand() {
+        if code != 0 {
+            std::process::exit(code);
+        }
         return;
     }
     #[cfg(all(target_os = "linux", not(test)))]

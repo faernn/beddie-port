@@ -409,6 +409,37 @@ impl Native<'_> {
     }
 }
 
+/// The native flow's own subcommands, run in a second instance of this
+/// program (Tequila's launcher does the same: the long steps live in a
+/// process of their own, with the progress window reading their stdout).
+/// `Some(code)`: this start was one of them — the caller exits with it.
+pub(crate) fn subcommand() -> Option<i32> {
+    let own: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let code = match own.first().and_then(|a| a.to_str()) {
+        Some("native-card") if own.len() == 1 => {
+            println!("{}", card::look());
+            Ok(0)
+        }
+        Some("native-make") if own.len() == 5 => {
+            let source = making::Source { build: &own[3].to_string_lossy(), by: &own[4].to_string_lossy() };
+            making::all(&own[1], &own[2], &source, &making::STEPS).map(|()| 0)
+        }
+        Some("native-prepare") if own.len() == 5 => {
+            prepare::Job::read(&own[1..]).and_then(|job| job.before_play())
+        }
+        Some("native-later") if own.len() == 5 => {
+            prepare::Job::read(&own[1..]).and_then(|job| job.behind_the_game())
+        }
+        _ => return None,
+    };
+    let code = code.unwrap_or_else(|why| {
+        // The progress window reads this mark and shows the reason.
+        println!("{}{why:#}", window::FAILED);
+        1
+    });
+    Some(code)
+}
+
 /// The logs of the last session's further starts (`x-again2.log`) go with the first one's, which this session writes anew.
 fn forget_logs(log: &Path) {
     let first = format!("{}-again", log.file_stem().unwrap_or_default().to_string_lossy());
