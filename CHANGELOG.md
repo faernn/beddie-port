@@ -1,3 +1,6 @@
+## 2.2.2 - duzeltme: "Native (deneysel)" gercekten native baslatir
+
+Iki dugme hatasi: (1) dugme LARP_ENGINE=native set etmeden akisi baslatiyordu, choose() varsayilani Klasik oldugu icin aninda klasik motora dusuyordu; (2) red sebepleri GUI programinda stdout'a gittigi icin kayboluyordu — artik launcher'in bildiriminde gorunur. Ayarla native-pack derleme ozelligi acik: render.pack uretici zinciri (larp-pack) launcher'in icinde; native parcalari launcher tasiyor.
 ## 2.2.1 - duzeltme: guncelleme native klasorunu atliyordu
 
 2.2.0'in updater izin listesi zip'teki `native\` klasorunu tanimiyordu: launcher icinden guncelleyen kurulumlarda native motorun iki dosyasi (tequila-native.exe, tequila_native.dll) kurulmuyor, "Native (deneysel)" bir saniyede klasik motora dusuyordu. Izin listesi genisletildi (yalniz bu iki dosya, baska bir sey degil).

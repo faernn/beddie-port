@@ -2030,12 +2030,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "larp-archive"
+version = "0.7.1"
+dependencies = [
+ "blake3",
+ "larp-shader",
+ "memchr",
+ "zlib-rs",
+]
+
+[[package]]
 name = "larp-launcher"
-version = "2.2.1"
+version = "2.2.2"
 dependencies = [
  "anyhow",
  "blake3",
  "flate2",
+ "larp-pack",
  "larp-pe",
  "memchr",
  "quick-xml",
@@ -2059,12 +2070,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "larp-pack"
+version = "0.7.1"
+dependencies = [
+ "blake3",
+ "larp-archive",
+ "larp-shader",
+]
+
+[[package]]
 name = "larp-pe"
 version = "0.1.0"
 dependencies = [
  "object",
  "thiserror 2.0.21",
 ]
+
+[[package]]
+name = "larp-shader"
+version = "0.7.1"
+dependencies = [
+ "blake3",
+ "larp-tracy",
+ "thiserror 2.0.21",
+ "windows-sys 0.61.2",
+ "zlib-rs",
+]
+
+[[package]]
+name = "larp-tracy"
+version = "0.7.1"
 
 [[package]]
 name = "libappindicator"

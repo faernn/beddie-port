@@ -32,6 +32,7 @@ mod window;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
@@ -42,7 +43,7 @@ use window::{Look, Outcome};
 
 /// Which version starts where nobody says which.
 const DEFAULT: Engine = Engine::Classic;
-const ENGINE: &str = "LARP_ENGINE";
+pub(crate) const ENGINE: &str = "LARP_ENGINE";
 
 /// Beddie: the data and cache folders our launcher already knows, where
 /// Tequila's `larp_core::Config` stood. `game_dir` stays for the tests.
@@ -130,6 +131,14 @@ static PREPARING: Look = Look {
     play_about: "Play now keeps what is built; the rest is built after you close the game.",
 };
 
+/// The native flow's last refusal, for the launcher to show (stdout is lost
+/// in a Windows GUI program).
+pub(crate) fn last_why() -> Option<String> {
+    WHY.get().cloned()
+}
+
+static WHY: OnceLock<String> = OnceLock::new();
+
 /// Starts the game's Windows program and stays until the game is over, or says why the classic version starts.
 pub(crate) fn start(run: &Run, data_dir: &Path, cache_dir: &Path) -> Start {
     // (The classic version begins anew by itself, and stays what it is.)
@@ -138,7 +147,10 @@ pub(crate) fn start(run: &Run, data_dir: &Path, cache_dir: &Path) -> Start {
     match came {
         Ok(Start::Over(code)) => return Start::Over(code),
         Ok(Start::Classic) => {}
-        Err(why) => println!("engine         native: not used: {why:#}"),
+        Err(why) => {
+            let _ = WHY.set(format!("{why:#}"));
+            println!("engine         native: not used: {why:#}");
+        }
     }
     if !anew {
         println!("engine         classic");

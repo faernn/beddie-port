@@ -391,8 +391,8 @@ async function launchProcess(kind: ProcessKind, playAfter = false): Promise<void
   }
 }
 
-/** Beddie: the experimental native engine. `classic` — the native one could not
- * start or the player chose the classic one — starts the classic engine. */
+/** Beddie: the experimental native engine. `classic|reason` — the native one
+ * could not start — shows the reason and starts the classic engine. */
 async function nativePlay(): Promise<void> {
   if (isBusyProcess() || state.starting || state.updateInstalling) return
   state.starting = true
@@ -400,7 +400,9 @@ async function nativePlay(): Promise<void> {
   try {
     setNotice()
     const came = await invoke<string>('native_play', { config: state.config })
-    if (came === 'classic') {
+    if (came.startsWith('classic')) {
+      const why = came.slice('classic'.length).replace(/^\|/, '').trim()
+      if (why) setNotice(`Native: ${why} — starting the classic engine`)
       await launchProcess('play')
     }
   } catch (error) {

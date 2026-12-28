@@ -565,11 +565,18 @@ async fn native_play(state: State<'_, Launcher>, config: Config) -> Reply<String
     let data_dir = config.paths.data_dir;
     let cache_dir = config.paths.cache_dir;
     async_runtime::spawn_blocking(move || {
+        // The button means native: choose() reads this (its default is the
+        // classic engine).
+        // SAFETY: only this thread runs yet that reads or writes the variable.
+        unsafe { std::env::set_var(native::ENGINE, "native") };
         let run = native::Run { game: &game, series_s: false, stream_budget: None, card_budget: None, arguments: &[] };
         match native::start(&run, &data_dir, &cache_dir) {
             native::Start::Over(code) if code == 0 => Ok("over".into()),
             native::Start::Over(code) => Err(format!("the native game ended with {code}")),
-            native::Start::Classic => Ok("classic".into()),
+            native::Start::Classic => {
+                let why = native::last_why().unwrap_or_default();
+                Ok(format!("classic|{why}"))
+            }
         }
     })
     .await
