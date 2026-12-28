@@ -23132,15 +23132,20 @@ impl Host {
         // Beddie: on a loading screen the title can present many hundreds of
         // simple frames a second. Cap that to about 125, saving the card and
         // the processor for the shader preparation that runs beside it
-        // (vcrr 97a40c1's word, written anew).
+        // (vcrr 97a40c1's word, written anew). Instant-based: millisecond
+        // granularity measured the cap at about 222.
         if crate::pipeline::loading_screen() {
-            static LAST_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-            let now_ms = crate::host::now_ms();
-            let last = LAST_MS.swap(now_ms, Ordering::Relaxed);
-            let spent = now_ms.saturating_sub(last);
-            if spent < 8 {
-                std::thread::sleep(std::time::Duration::from_millis(8 - spent));
+            use std::time::Instant;
+            static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+            let cap = std::time::Duration::from_millis(8);
+            let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(prev) = *last {
+                let spent = prev.elapsed();
+                if spent < cap {
+                    std::thread::sleep(cap - spent);
+                }
             }
+            *last = Some(Instant::now());
         }
         let texture = &shown.texture;
         // SAFETY: a live resource.

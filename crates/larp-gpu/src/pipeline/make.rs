@@ -2280,13 +2280,14 @@ const HOLD_EMPTY: Duration = Duration::from_secs(3);
 /// Whether the title stands in [`wait_until_all_made`] (its watchdog is
 /// fed meanwhile, [`feeder`]).
 static AT_PHASES: AtomicBool = AtomicBool::new(false);
-/// Beddie: whether the title is still on its way in — the pipeline queue has
-/// work or the render phases are not built yet (a loading screen). The
-/// present path caps its rate here, so a simple loading picture does not
-/// burn the card at many hundreds of frames a second (vcrr 97a40c1's word,
-/// written anew).
+/// Beddie: whether the title is still on its way in — the render phases are
+/// not built yet (a loading screen). The present path caps its rate here, so
+/// a simple loading picture does not burn the card at many hundreds of
+/// frames a second (vcrr 97a40c1's word, written anew). Only the phases
+/// count: the later pass queues work during play too, and that is no
+/// loading screen.
 pub(crate) fn loading_screen() -> bool {
-    WAITING.load(Ordering::Relaxed) > 0 || !AT_PHASES.load(Ordering::Relaxed)
+    !AT_PHASES.load(Ordering::Relaxed)
 }
 
 // A worker may pick up a previously drawn pipeline during the constructor,
@@ -4405,6 +4406,9 @@ fn spawn_worker(
                 };
                 job.prepare();
                 worker_makes(&job.p, asked, |p| p.make(prebind_on_worker));
+                // Beddie: a worker is through with it — the later pass learns
+                // whether the start left it out for want of memory (K-2).
+                later::note(&job.p);
             }
         });
     spawned

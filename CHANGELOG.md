@@ -1,3 +1,12 @@
+## 2.3.0 - bellek dengesi, inceleme duzeltmeleri ve siyah paneller
+
+2.3'un temasi: **denge** (RAM ve kart baskisinin ayri yargilanmasi, akis hedefinin kartin gercek bos belleigini izlemesi) ve **gorunum** (onaylanan siyah F9/F10, yeni kare uygulama ikonu).
+
+**Bellek dengesi:** yedek heap kurali (Clancy) - commit ve fiziksel bellek ikisi de sinirin uzerindeiken iki yedek kalir, tek yedek surekli kurulup yikilmaz. Kategori hedefi kartin bos belleigini izler - acilistaki tahmin kucuk kalirsa hedef 64 MB adimlarla yukselir, kart dolunca kademeli iner (vcrr 59a3d05 fikri). RAM kisaiken kart hedefin altindaysa buyume artik tamamen donmez, tek adim devam eder (incelemenin K-10'u; LARP_PRESSURE_SPLIT=0 birlestirir).
+
+**Inceleme duzeltmeleri:** ertelenen shader derlemesi artik kuyruga geri girer (once hicbir zaman denenmiyordu); doku onbellek kapaliyken tamamen uyur (hash/kopya calisiyordu); yukleme ekrani present ~125 ile sinirli (ms granularligi 222 gostermisti); derleyici is parcaliklari son cekirdeklere sabitlenebilir (LARP_PIN_NV_COMPILER=1); later pass notu worker'a baglandi.
+
+**Gorunum:** siyah opak F9/F10 (onaylanan onizleme) - baslikta beyaz Beddie + logo gradyaninda 2 px cizgi, F10'da gradyan cerceveli aktif sekme; mor tema LARP_OVERLAY_THEME=mor ile durur. Yeni kare uygulama ikonu (16-256 px gercek boyutlar).
 ## 2.2.4 - duzeltme: native'in uzun adimlari kendi sureclerinde calisir
 
 Native akisi render.pack uretimini (shader donusturme, ~10 dk) ve pipeline hazirligini kendi ikinci orneklerinde calistirir; launcher bu alt komutlari (native-make, native-prepare, native-later) tanimiyordu — ikinci ornek GUI acip cikiyor, render.pack hic uretilmiyor ve oyun "render.pack bulunamadi" diyordu. Artik hepsi dispatcher'da.

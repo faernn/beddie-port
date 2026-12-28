@@ -772,6 +772,9 @@ const STAND_RAISE_NEAR: u64 = 96 << 20;
 const STAND_LOWER_LEAST: u64 = 32 << 20;
 const STAND_KEEP_FREE: u64 = 128 << 20;
 const STAND_LEAST_FREE: u64 = 48 << 20;
+/// The frame generation's own reserve, which the card must keep beside what
+/// the categories take (crate::cardmem's fg_headroom at 2x).
+const STAND_FG_RESERVE: u64 = 384 << 20;
 
 /// The next standing target, pure for the tests: `stands` is where the
 /// categories stand now, `free` the card's memory free under its budget,
@@ -781,15 +784,24 @@ const STAND_LEAST_FREE: u64 = 48 << 20;
 /// is the free less what must stay: the same leaving vcrr's standing budget
 /// counts.
 fn standing_next(stands: u64, free: u64, used: u64, budget: u64, own: u64, asked: u64) -> u64 {
+    // Beddie: the frame generation's own reserve (384 MiB at 2x) is part of
+    // what the card must keep — the raise and the floor both sit above it.
+    let keep_raise = STAND_KEEP_FREE + STAND_FG_RESERVE;
+    let keep_least = STAND_LEAST_FREE + STAND_FG_RESERVE;
     let leaving = |keep: u64| {
         used.saturating_add(free).saturating_sub(keep).min(own).max(asked) & !0xFFFF
     };
-    let least = leaving(STAND_LEAST_FREE);
+    let least = leaving(keep_least);
     if least.saturating_add(STAND_LOWER_LEAST) < stands {
         return least;
     }
-    let fits = leaving(STAND_KEEP_FREE);
-    if free >= STAND_KEEP_FREE
+    // The card under its keep-free line: come down one step at a time toward
+    // the guess, so a target that climbed too high always finds its way back.
+    if free < keep_least && stands > asked {
+        return stands.saturating_sub(STAND_RAISE_STEP).max(asked);
+    }
+    let fits = leaving(keep_raise);
+    if free >= keep_raise
         && used.saturating_add(STAND_RAISE_NEAR) > stands
         && stands < own
     {
@@ -800,13 +812,21 @@ fn standing_next(stands: u64, free: u64, used: u64, budget: u64, own: u64, asked
 
 /// Re-asks the categories for the standing target while the game runs, at
 /// most once every [`STAND_EVERY_MS`].
+/// Beddie: whether the standing target is on. **Default off** until the
+/// descent is verified in game (the review's word): `LARP_STREAM_STANDING=1`
+/// turns it on for trials.
+fn standing_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        std::env::var("LARP_STREAM_STANDING")
+            .ok()
+            .and_then(|v| v.trim().parse::<u8>().ok())
+            .map_or(false, |on| on != 0)
+    })
+}
+
 fn restand_categories() {
-    if STANDS_MS.load(Ordering::Relaxed) != i64::MIN
-        && std::env::var_os("LARP_STREAM_STANDING").is_some_and(|v| {
-            let v = v.to_string_lossy();
-            v.trim() == "0" || v.eq_ignore_ascii_case("off")
-        })
-    {
+    if !standing_enabled() {
         return;
     }
     let now = crate::host::now_ms() as i64;

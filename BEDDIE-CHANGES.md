@@ -6,6 +6,7 @@ Taban: VODKA 0.7.6 (`0f331e0`). Değişiklik tarihi: 16 Aralık 2026.
 
 2.2 araştırması (26-27 Aralık 2026): Darner (`base-next` + `main`), larp-more-better 0.8.1 ve
 Tequila v0.7.1 native'i incelendi; plan `VC-PORT-PLAN.md`'de. Değişiklik tarihi: 27 Aralık 2026.
+Darner'dan kod alındı: memguard/compilemem dosyaları ve residency fikri; vcrr 0.6.1'den standing-budget fikri alındı; jaxe'den kod alınmadı, fikir seviyesinde.
 **Oyunda ölçülmedi.**
 
 **Native motor girdi** (`native/` + `native/pack/`, GPL-3.0 — Tequila v0.7.1'den, onlar da

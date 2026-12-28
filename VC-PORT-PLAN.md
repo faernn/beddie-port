@@ -296,7 +296,7 @@ küme burada:
 
 1. K-1 (küçük, hemen) → 2. N-1 re-vendor (başlık) → 3. K-3 + K-2 → 4. N-2/N-4/N-6
    → 5. K-4/K-5 → 6. N-3/N-5 → 7. K-7 → 8. K-6/K-8 → 9. K-9 (2.4 olabilir)
-## 2.3 kesinleşen kapsam (30 Aralık — kullanıcının seçimi)
+## 2.3 kesinleşen kapsam (29 Aralık — kullanıcının seçimi)
 
 - ✅ **K-1** heap kuralı — 2.2.4'te gönderildi (e38bc622)
 - ✅ **K-2** later pass — 2.2.4'te gönderildi (e38bc622)
