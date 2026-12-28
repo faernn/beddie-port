@@ -409,9 +409,20 @@ fn upload_spares(ram: bool, headroom: Option<(u64, u64)>, video: Option<[u64; 4]
     if !ram {
         return UPLOAD_LIMIT;
     }
-    // Match the pipeline workers' critical floor. A failed sample must
+    // Beddie: Clancy's second-empty-heap rule (ea459c35 + 6425ba12, adapted) —
+    // a lone upload spare had one 64 MiB heap made and given back 10 to 25
+    // times a minute while three or four were in use. Two spares stay while
+    // the commit and the physical memory both have headroom; one while only
+    // one of them is over its floor; nought under both. A failed sample must
     // not relax an existing critical limit.
-    headroom.map_or(previous.min(1), |(commit, physical)| usize::from(commit.min(physical) >= 1 << 30))
+    headroom.map_or(previous.min(2), |(commit, physical)| {
+        let both = commit.min(physical);
+        if both >= 3 << 30 {
+            2
+        } else {
+            usize::from(both >= 1 << 30)
+        }
+    })
 }
 
 /// Whether a heap may be made ahead of need. Not from the first second the PC
@@ -1223,6 +1234,12 @@ mod tests {
         }
         assert_eq!(upload_spares(true, None, None, 0), 0);
         assert_eq!(upload_spares(true, None, None, 1), 1);
+        // Beddie: Clancy's second-empty-heap rule — two spares while both the
+        // commit and the physical memory have headroom, one while only one of
+        // them does, nought under both.
+        assert_eq!(upload_spares(true, Some((4 << 30, 4 << 30)), None, 8), 2);
+        assert_eq!(upload_spares(true, Some((1 << 30, 1 << 30)), None, 8), 1);
+        assert_eq!(upload_spares(true, Some((1 << 30, 512 << 20)), None, 8), 0);
         assert_eq!(upload_spares(false, None, Some([0, 0, 100, 76]), 1), 0);
         assert_eq!(upload_spares(false, None, Some([0, 0, 100, 75]), 1), UPLOAD_LIMIT);
         assert_eq!(upload_spares(false, None, Some([0, 0, 0, 76]), 1), UPLOAD_LIMIT);

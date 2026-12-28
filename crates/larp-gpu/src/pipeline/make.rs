@@ -40,6 +40,7 @@ use crate::list::{WorkerSlot, pack_owner, unpack_owner};
 use super::{Shader, headroom};
 use super::host::{GraphicsState, HostPipeline};
 
+mod later;
 mod prebind;
 
 /// Startup preload priority tiers for graphics pipelines kept resident in RAM.
@@ -411,6 +412,8 @@ pub(crate) struct Pending {
     /// ([`Pending::make`]): the title's creation of it queues it no more
     /// ([`queue`]), the first draw or dispatch with it does.
     warmed: AtomicBool,
+    /// Whether the start left it out for want of memory ([`later`]).
+    later: AtomicU8,
     /// A world wait expired. Further requests leave this compile with the
     /// workers. Only lasting work ([`Pending::lasting`]) still waits for it,
     /// within the frame's budget.
@@ -467,6 +470,7 @@ impl Pending {
             key,
             asked: AtomicU64::new(u64::MAX),
             warmed: AtomicBool::new(false),
+            later: AtomicU8::new(later::NO),
             slow: AtomicBool::new(false),
             #[cfg(feature = "diagnostics")]
             dropped: Mutex::new(None),
@@ -491,6 +495,7 @@ impl Pending {
             key: quad_key(&base.key),
             asked: AtomicU64::new(u64::MAX),
             warmed: AtomicBool::new(false),
+            later: AtomicU8::new(later::NO),
             slow: AtomicBool::new(false),
             #[cfg(feature = "diagnostics")]
             dropped: Mutex::new(None),
@@ -513,6 +518,11 @@ impl Pending {
     fn should_preload_keep(&self) -> bool {
         if self.computes() {
             return false;
+        }
+        // Beddie: what the start left out for want of memory is kept once it
+        // was queued again from here (VC's 14e5476b, `later`).
+        if let Some(keep) = later::keeps(self) {
+            return keep;
         }
         let tier = self.preload_tier();
         if tier == TIER_PREDICTED {
@@ -598,6 +608,12 @@ impl Pending {
             PREDICTIONS_SKIPPED.fetch_add(1, Ordering::Relaxed);
             notify_done();
             return;
+        }
+        // Beddie: the start left it out for want of memory — noted for the
+        // later pass (`later`), which makes it a few at a time once the world
+        // runs (VC's 14e5476b).
+        if !keep_preload {
+            later::left_out(self);
         }
         let is_compute = self.computes();
         let warming = !is_compute && !keep_preload && self.asked.load(Ordering::Relaxed) == u64::MAX;
@@ -2408,6 +2424,7 @@ pub fn wait_until_all_made() {
         crate::host::apply_background_mode(h);
     }
     super::shed_dxil();
+    later::phases_built();
     let held_ms = began.elapsed().as_millis() as u64;
     super::blobs::report_cache_reuse("render phases");
     tracing::info!(
@@ -2752,6 +2769,10 @@ fn progress(baseline: ProgressCounts) {
             // Report once per stall, even with the banner hidden.
             stall.check(waiting, finished, Instant::now(), || report_stall(waiting, finished));
             if waiting == 0 {
+                    // Beddie: the queue is empty and the start is over — the pipelines left out for want of memory are made now (VC 14e5476b).
+                    if !phases_pending(&LISTING, &WAITING) && !AT_PHASES.load(Ordering::Relaxed) {
+                        later::tick();
+                    }
                 let since = *empty_since.get_or_insert_with(Instant::now);
                 if hold && !phases_pending(&LISTING, &WAITING) && since.elapsed() >= HOLD_EMPTY {
                     end_startup();
@@ -4389,7 +4410,7 @@ fn say_drained() {
     let peak = PEAK.swap(0, Ordering::Relaxed);
     if peak >= 10 {
         super::shed_dxil();
-        tracing::debug!(
+        tracing::info!(
             made = MADE.load(Ordering::Relaxed),
             loaded = LOADED.load(Ordering::Relaxed),
             made_by_title_threads = MADE_HERE.load(Ordering::Relaxed),
