@@ -297,3 +297,55 @@ küme burada:
 1. K-1 (küçük, hemen) → 2. N-1 re-vendor (başlık) → 3. K-3 + K-2 → 4. N-2/N-4/N-6
    → 5. K-4/K-5 → 6. N-3/N-5 → 7. K-7 → 8. K-6/K-8 → 9. K-9 (2.4 olabilir)
 Ölçüm: 2.2.2 vs 2.3 — hitch/oturum, 1% low, native açılış süresi, pop-in şikayetleri.
+
+---
+
+# 2.3 ekleme — Coroq 1.5.1 / Nerr 7.2 / victory-bogdy (28 Aralık)
+
+## Hat 1'e (native) eklenecekler
+
+- [ ] **N-8 FG VRAM rezervi + histerezi** (Nerr `86c66a5`, card.rs): FG açıkken kısa
+      VRAM'de 1 GiB rezerv, 256 MiB anti-thrash, uyarlanabilir cache kırpma. KÜÇÜK —
+      "en iyi küçük kazanım".
+- [ ] **N-9 RR firefly clamp** (Nerr `2cb070b`, rr_guides.hlsl:108-176): derinlik-
+      duyarlı 3×3 HDR clamp — koyu çatılardaki 1-2 px ateşböceklerini öldürür, teller/
+      ışıklar korunur. Beer RR guide geçidi gerektirir (bizde raw reflections var).
+      KÜÇÜK-ORTA.
+- [ ] **N-10 Uyarlanabilir BLAS bayrakları** (Nerr `33220df`, rays.rs:97-125):
+      ≤16 GiB kartta statik BLAS'lar FAST_TRACE yerine Default — VRAM kazancı.
+      `LARP_RT_ADAPTIVE_MEM` geri çekme. KÜÇÜK.
+- [ ] **N-11 Native 0.8.1'in pacing/VRAM işleri** yukarıda N-3/N-6 (zaten listede).
+
+## Hat 2'ye (klasik) eklenecekler
+
+- [ ] **K-11 Shader kapısı program-bazlı** (Coroq `87efdf47`, shader_gate.rs): 256
+      kova kilidi yerine **program ailesi başına bekleme** — blob'dan milisaniyeler
+      içinde yüklenen pipeline, alakasız ağır derleme yüzünden beklemiyordu (39 sn'lik
+      birikmiş bekleme). Bizim 200 ms zaman sınırımızın YANINA aile-bazlı geçvar.
+      KÜÇÜK-ORTA.
+- [ ] **K-12 Yükleme okuma önceliği** (Coroq `28eb3158` + dstorage.rs:706): ≤6-8
+      çekirdekte acil dosya okumaları FIFO'dan çıkıyor, dünya yükleyicisi ~33 ms'yi
+      aşınca öncelikleniyor — senin 4P+4E tam bu profil. KÜÇÜK.
+- [ ] **K-13 Twin-page bırakma turları** (Coroq `ca60a9cc`, twin_pages.rs:39): gölge
+      haritası ikiz sayfaları 240'ar yerine 8'er döner — 48 ms'lik spike. KÜÇÜK.
+- [ ] **K-14 DLSS baştan başlama** (Coroq `96e19fe2`): NGX kendi iş parçacığında
+      kurulur — pencereye kadar −2,6 sn. KÜÇÜK-ORTA.
+- [ ] **K-15 Baskıya göre boşta kalma süreleri** (victory-bogdy host.rs:136-174):
+      VRAM ≥%75 → 5 sn yerine 2,5 sn; ≥%85 → 1 sn; RAM önbellekleri de küçülür.
+      KÜÇÜK.
+- [ ] **K-16 Kart-bilinçli VRAM yüzdesi** (victory-bogdy memory.rs:17-56): ≤6,5 GB
+      kartta otomatik %78 hedef, asla 80 değil, %88 üstü uyarı (85'te TDR görülmüş).
+      KÜÇÜK.
+- [ ] **K-17 Bütçe-ertelenmiş yükleme + retry** (victory-bogdy descriptor/host.rs):
+      bütçe sıkışıkken doku yüklemeleri ertelenir, baskı geçince otomatik retry.
+      ORTA.
+- [ ] **K-18 Launcher uzun oturum fikirleri** (victory-bogdy): failed_early çökme
+      sınıflandırması + sürüm başına oturum/FPS geçmişi + tek tık motor rollback.
+      ORTA (launcher tarafı).
+
+## 2.3 önerilen sıra (etki × kesinlik ÷ emek, senin makineye göre)
+
+1. K-1 heap kuralı (başladı) → 2. N-8 FG rezervi → 3. K-11 shader kapısı →
+4. K-2 + K-6 → 5. K-3 → 6. K-12 + K-13 → 7. N-1 re-vendor 0.8.1 (başlık, paralel dal)
+→ 8. K-15/K-16 → 9. K-4/K-5 → 10. N-9/N-10 → 11. K-7 (kapalı-deneysel) →
+12. K-14/K-17/K-18 → 13. K-9/K-10 (ölçüm şartı, 2.4'e kayabilir)
