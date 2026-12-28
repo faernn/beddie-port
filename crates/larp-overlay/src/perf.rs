@@ -250,3 +250,29 @@ mod tests {
         check_size(&v, 1.0);
     }
 }
+
+    // Beddie: temporary render dump for the black-design review (delete me).
+    #[test]
+    fn debug_render_black_panels() {
+        fn write_ppm(name: &str, p: &crate::Picture) {
+            let mut out = format!("P6\n{} {}\n255\n", p.width, p.height).into_bytes();
+            for i in 0..(p.width * p.height) as usize {
+                out.extend_from_slice(&p.pixels[i]);
+            }
+            let path = format!(r"C:\Users\guler\AppData\Local\Temp\opencode\{}.ppm", name);
+            std::fs::write(path, out).unwrap();
+        }
+        let t = crate::Theme::parse("siyah");
+        let view = PerfView {
+            version: "0.9.2".into(),
+            fps: Some(40.0),
+            frame_ms: Some(25.0),
+            lows: Some(Lows { one_percent_ms: 38.0, tenth_percent_ms: 31.0, longest_ms: 48.2 }),
+            limiter: Some(Limiter {
+                headline: "Capped at 40 FPS".into(), figure: None,
+                tip: Some("Raise the frame rate limit in Settings".into()), urgent: false,
+            }),
+            ..PerfView::default()
+        };
+        write_ppm("f9-siyah", &view.draw(&t, 1.35));
+    }

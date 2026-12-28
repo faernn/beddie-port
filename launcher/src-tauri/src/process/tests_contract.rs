@@ -65,9 +65,10 @@ fn play() -> Env {
         ("LARP_DS_TRIGGER_STRENGTH", "strong"),
         ("LARP_LAZY_PIPELINES", "0"),
         ("LARP_MNK_BINDINGS", "@/game $ 雪/bindings.ini"),
-        // Beddie: the panels speak the launcher's language.
+        // Beddie: the panels speak the launcher's language, and wear the
+        // approved black whatever the launcher's own look is.
         ("LARP_OVERLAY_LANG", "tr"),
-        ("LARP_OVERLAY_THEME", "ember"),
+        ("LARP_OVERLAY_THEME", "siyah"),
         // 0.9.2: the rain fix is the engine's own switch now, on by default.
         ("LARP_RAIN_FIX", "1"),
         ("LARP_WEATHER_FIX", "1"),
@@ -241,9 +242,10 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         ("LARP_LAZY_PIPELINES", "1"),
         ("LARP_MNK_BINDINGS", "@/custom.ini"),
         ("LARP_NO_TEARING", "1"),
-        // Beddie: the panels speak the launcher's language.
+        // Beddie: the panels speak the launcher's language; the preset is the
+        // approved black, the player's colour overrides ride along.
         ("LARP_OVERLAY_LANG", "tr"),
-        ("LARP_OVERLAY_THEME", "ember;accent=#abcdef"),
+        ("LARP_OVERLAY_THEME", "siyah;accent=#abcdef"),
         ("LARP_OWNED", "9PN4LLBR8RCH,9PLVSSH8849X"),
         // 0.9.2: the overlay mode lives in settings.ini, not the environment.
         ("LARP_RAIN_FIX", "1"),

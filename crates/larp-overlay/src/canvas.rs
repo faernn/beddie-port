@@ -222,7 +222,7 @@ impl Canvas {
             let at = t.floor().min((stops.len() - 2) as f32) as usize;
             let c = stops[at].mix(stops[at + 1], t - at as f32);
             let x = rect.x + rect.width * i as f32 / STEPS as f32;
-            self.fill(Rect::new(x, rect.y, x + w + 0.5, rect.bottom()), c);
+            self.fill(Rect::new(x, rect.y, w + 0.5, rect.height), c);
         }
     }
 

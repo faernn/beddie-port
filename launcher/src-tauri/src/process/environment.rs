@@ -55,7 +55,9 @@ pub(super) fn apply_truekeys_compat(
 
 pub(super) fn overlay_theme_env(theme: &config::Theme) -> String {
     let mut parts = Vec::with_capacity(1 + theme.colors.len());
-    parts.push(theme.preset.clone());
+    // Beddie: the panels wear the approved black (siyah) whatever the launcher's own look;
+    // the player's colour overrides still ride along.
+    parts.push("siyah".to_string());
     for (key, value) in &theme.colors {
         parts.push(format!("{key}={value}"));
     }
