@@ -8,8 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/faernn/beddie-port/releases"><b>⬇ Beddie 2.2.2 İndir / Download / Baixar</b></a>
-  &nbsp;·&nbsp; <a href="#türkçe">🇹🇷 Türkçe</a> &nbsp;·&nbsp; <a href="#english">🇬🇧 English</a> &nbsp;·&nbsp; <a href="#português-do-brasil">🇧🇷 Português</a>
-</p>
+  &nbsp;·&nbsp; <a href="#-türkçe">🇹🇷 Türkçe</a> &nbsp;·&nbsp; <a href="#-english">🇬🇧 English</a> &nbsp;·&nbsp; <a href="#-português-do-brasil">🇧🇷 Português</a></p>
 
 <p align="center">
   <a href="https://fluxer.gg/yPhZRkvX"><img src=".github/assets/buttons/fluxer.svg" height="60" alt="Fluxer · Topluluğa katıl / Join"></a>
