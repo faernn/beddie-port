@@ -296,6 +296,16 @@ küme burada:
 
 1. K-1 (küçük, hemen) → 2. N-1 re-vendor (başlık) → 3. K-3 + K-2 → 4. N-2/N-4/N-6
    → 5. K-4/K-5 → 6. N-3/N-5 → 7. K-7 → 8. K-6/K-8 → 9. K-9 (2.4 olabilir)
+## 2.3 kesinleşen kapsam (30 Aralık — kullanıcının seçimi)
+
+- ✅ **K-1** heap kuralı — 2.2.4'te gönderildi (e38bc622)
+- ✅ **K-2** later pass — 2.2.4'te gönderildi (e38bc622)
+- [ ] **K-10** RAM-VRAM baskı ayrıştırması — YAPILACAK
+- [ ] **K-19** STREAMED_RETURNS + STREAMED_SHARE — YAPILACAK (öncelik)
+- [ ] **K-25** streaming bütçesi boş VRAM'i izler + tam-tarama atlama — YAPILACAK
+- [ ] **K-26** yükleme ekranı present üst sınırı + derleme iş parçacığı sabitleme — YAPILACAK
+- Diğerleri (N-1, K-3…K-28) 2.4+'a: kullanıcı kararı "şimdilik kalsın".
+
 Ölçüm: 2.2.2 vs 2.3 — hitch/oturum, 1% low, native açılış süresi, pop-in şikayetleri.
 
 ---
