@@ -171,6 +171,27 @@ impl Theme {
         danger: Rgb::hex(0xff5c6c),
     };
 
+    /// Beddie: siyah — the panels' approved 2.3 look: pure black opaque
+    /// everywhere, neutral hairlines, the purple accent kept for the meters
+    /// and the logo's gradient for the header's underline alone.
+    const SIYAH: Self = Self {
+        bg: Rgb::hex(0x000000),
+        panel: Rgb::hex(0x0d0d0d),
+        surface: Rgb::hex(0x121212),
+        hover: Rgb::hex(0x1a1a1a),
+        line: Rgb::hex(0x262626),
+        line_strong: Rgb::hex(0x3a3a3a),
+        fg: Rgb::hex(0xffffff),
+        muted: Rgb::hex(0xc4b1d0),
+        subtle: Rgb::hex(0x8771a1),
+        accent: Rgb::hex(0xa855f7),
+        on_accent: Rgb::hex(0x0d0d0d),
+        ok: Rgb::hex(0x2ee6c5),
+        warn: Rgb::hex(0xffb454),
+        on_warn: Rgb::hex(0x1a1200),
+        danger: Rgb::hex(0xff5c6c),
+    };
+
     const VICE: Self = Self {
         bg: Rgb::hex(0x0b0714),
         panel: Rgb::hex(0x140d21),
@@ -310,6 +331,7 @@ impl Theme {
             if key == "preset" {
                 theme = match value.to_ascii_lowercase().as_str() {
                     "ember" => Self::EMBER,
+                    "siyah" => Self::SIYAH,
                     "mor" => Self::MOR,
                     "obsidian" => Self::OBSIDIAN,
                     "paper" => Self::PAPER,

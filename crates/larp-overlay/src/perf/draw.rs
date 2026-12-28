@@ -10,12 +10,18 @@ impl Layout<'_> {
             let y = r.center().y;
             match block {
                 Block::Header(_version) => {
-                    // Beddie 2.0's title band: the elevated fill with a hair
-                    // under it, the name inside. No mark, no version.
-                    let band = Rect::new(1.0, 1.0, self.size.width - 2.0, r.height * 1.35);
-                    canvas.gradient_stops(band, &[crate::SUNSET_PURPLE, crate::SUNSET_PINK, crate::SUNSET_ORANGE]);
+                    // Beddie 2.3's approved look: the header is the panel's own
+                    // black — no band — with the name in white over a 2 px
+                    // underline in the logo's gradient, and a hair under the
+                    // header (the preview's B).
                     let brand = TextStyle::new(Face::ItalicBlack, 15.0);
-                    left(&mut canvas, r.x + 8.0, y - 2.5, "Beddie", brand, Rgb([0xff, 0xff, 0xff]));
+                    let name = "Beddie";
+                    left(&mut canvas, r.x + 8.0, y - 2.5, name, brand, Rgb([0xff, 0xff, 0xff]));
+                    let width = measure(name, brand);
+                    let underline = Rect::new(r.x + 8.0, y + 9.0, width, 2.0);
+                    canvas.gradient_stops(underline, &[crate::SUNSET_PURPLE, crate::SUNSET_PINK, crate::SUNSET_ORANGE]);
+                    let hair = Rect::new(1.0, 1.0 + r.height * 1.35 + 1.0, self.size.width - 2.0, 1.0);
+                    canvas.fill(hair, t.line);
                 }
                 Block::Rate { displayed, real } => rate(&mut canvas, t, r, displayed, real),
                 Block::Resolution(render, fg) => resolution(&mut canvas, t, r, render, fg),

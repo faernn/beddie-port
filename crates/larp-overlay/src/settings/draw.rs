@@ -6,8 +6,9 @@ use crate::{Canvas, Picture, Point, Rect, Rgb, Theme, Vram};
 
 pub(super) fn panel(view: &SettingsView, theme: &Theme, scale: f32, opacity: u32) -> Picture {
     let mut canvas = Canvas::panel(SIZE, scale, theme.bg, opacity);
-    // Beddie: the sunset band behind the header row, like F9's.
-    canvas.gradient_h(Rect::new(0.0, 0.0, SIZE.width, 44.0), crate::SUNSET_PINK, crate::SUNSET_PURPLE);
+    // Beddie 2.3's approved look: no band — the header row sits on the
+    // panel's own black, with a hair under it.
+    canvas.fill(Rect::new(0.0, 44.0, SIZE.width, 1.0), theme.line);
     header(&mut canvas, theme, view);
     lead(&mut canvas, theme, view);
     list(&mut canvas, theme, view);
@@ -38,8 +39,13 @@ fn header(c: &mut Canvas, t: &Theme, view: &SettingsView) {
     // Beddie: no mark — the tabs start right after the panel's edge.
     for (i, rect) in tabs(view) {
         let colour = if i == view.tab {
-            widgets::accent_slab(c, t, slab(rect));
-            t.on_accent
+            // Beddie 2.3's approved look: the active tab wears a gradient
+            // ring on the panel's own dark fill, white text — like the
+            // launcher's Play button.
+            let ring = slab(rect);
+            c.gradient_stops(ring, &[crate::SUNSET_PURPLE, crate::SUNSET_PINK, crate::SUNSET_ORANGE]);
+            c.fill(ring.inset(1.5), t.surface);
+            t.fg
         } else if view.hover == Some(Target::Tab(i)) {
             t.fg
         } else {

@@ -182,10 +182,10 @@ impl Job {
         let Some(fit) = fit else { return Ok(None) };
         static THEME: OnceLock<Theme> = OnceLock::new();
         // Beddie: the panels have their own theme, separate from the
-        // launcher's: `LARP_OVERLAY_THEME=ocean|ember|leonida|...` picks it,
-        // and unset is mor — the deep purple the panels wear by default.
+        // launcher's: `LARP_OVERLAY_THEME=ocean|ember|mor|...` picks it, and
+        // unset is siyah — the approved 2.3 black the panels wear by default.
         let asked = std::env::var("LARP_OVERLAY_THEME").ok();
-        let theme = THEME.get_or_init(|| Theme::parse(asked.as_deref().unwrap_or("mor")));
+        let theme = THEME.get_or_init(|| Theme::parse(asked.as_deref().unwrap_or("siyah")));
         let theme = &theme.for_opacity(self.output.opacity);
         let picture = match &*self.scene {
             Scene::Settings(view) => view.draw_with_opacity(theme, fit.scale, self.output.opacity),
