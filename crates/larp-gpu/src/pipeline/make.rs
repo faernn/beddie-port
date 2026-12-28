@@ -4115,9 +4115,10 @@ fn sync_driver_compiler_priority(bulk: bool) {
         use windows_sys::Win32::System::LibraryLoader::GetModuleHandleA;
         use windows_sys::Win32::System::ProcessStatus::{K32GetModuleInformation, MODULEINFO};
         use windows_sys::Win32::System::Threading::{
-            GetCurrentProcess, GetCurrentProcessId, OpenThread, SetThreadPriority,
-            THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_NORMAL,
-            THREAD_QUERY_LIMITED_INFORMATION, THREAD_SET_LIMITED_INFORMATION,
+            GetCurrentProcess, GetCurrentProcessId, OpenThread, SetThreadAffinityMask,
+            SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_NORMAL,
+            THREAD_QUERY_LIMITED_INFORMATION, THREAD_SET_INFORMATION,
+            THREAD_SET_LIMITED_INFORMATION,
         };
 
         #[link(name = "ntdll", kind = "raw-dylib")]
@@ -4279,12 +4280,38 @@ fn sync_driver_compiler_priority(bulk: bool) {
                 .unwrap_or(THREAD_PRIORITY_BELOW_NORMAL)
         });
         let target_prio = if bulk { THREAD_PRIORITY_NORMAL } else { in_world_prio };
+        // Beddie: pin each driver compiler thread to the tail of the logical
+        // processor list — the efficiency cores on a hybrid CPU — leaving the
+        // first cores to the title and our workers (vcrr fc3e33c's word,
+        // written anew; `LARP_PIN_NV_COMPILER=1`).
+        static PIN: OnceLock<bool> = OnceLock::new();
+        let pin = *PIN.get_or_init(|| {
+            std::env::var("LARP_PIN_NV_COMPILER")
+                .is_ok_and(|v| v.trim() == "1" || v.trim().eq_ignore_ascii_case("on"))
+        });
+        let total = if pin {
+            // SAFETY: plain system query.
+            unsafe {
+                let mut si: windows_sys::Win32::System::SystemInformation::SYSTEM_INFO =
+                    std::mem::zeroed();
+                windows_sys::Win32::System::SystemInformation::GetSystemInfo(&mut si);
+                (si.dwNumberOfProcessors as usize).max(1)
+            }
+        } else {
+            0
+        };
+        let tail = if pin { (total / 4).max(1) } else { 0 };
         let mut changed = 0usize;
-        for tid in direct_targets {
-            let h = unsafe { OpenThread(THREAD_SET_LIMITED_INFORMATION, 0, tid) };
+        for (index, tid) in direct_targets.iter().enumerate() {
+            let h = unsafe { OpenThread(THREAD_SET_LIMITED_INFORMATION | THREAD_SET_INFORMATION, 0, *tid) };
             if !h.is_null() {
                 if unsafe { SetThreadPriority(h, target_prio) } != 0 {
                     changed += 1;
+                }
+                if pin && tail > 0 {
+                    let core = total - 1 - (index % tail);
+                    // SAFETY: a thread of our own process, opened with set access.
+                    unsafe { SetThreadAffinityMask(h, 1usize << core) };
                 }
                 unsafe { CloseHandle(h) };
             }
