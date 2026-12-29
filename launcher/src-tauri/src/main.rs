@@ -807,7 +807,7 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("releases", "https://git.gtahub.st/skuza/vodka/releases"),
     ("report-issue", diagnostics::ISSUE_URL),
     ("website", "https://vodka.build/"),
-    ("fluxer", "https://fluxer.gg/KWtkSeP9"),
+    ("fluxer", "https://fluxer.gg/yPhZRkvX"),
     ("kofi", "https://ko-fi.com/skuza"),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),

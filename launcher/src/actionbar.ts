@@ -9,6 +9,7 @@ import { esc } from './ui'
 
 function actionbar(): string {
   return `<footer class="actionbar">
+    <button type="button" class="link-btn" data-action="join-fluxer" id="fluxer-join" title="${tx('Join Fluxer')}">${icons.fluxer}</button>
     <button type="button" class="foot-status" id="foot-status" data-action="rail-status" title="${tx('Show details')}" hidden>
       <span class="dot" id="rail-status-dot"></span>
       <span class="rail-status-text" id="rail-status-text"></span>

@@ -476,6 +476,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'native-play':
       await nativePlay()
       break
+    case 'join-fluxer':
+      await invoke<void>('open_link', { name: 'fluxer' })
+      break
     case 'mods-refresh':
     case 'mods-open':
     case 'mods-clear':
