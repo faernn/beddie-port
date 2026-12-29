@@ -1,13 +1,13 @@
 <p align="center"><img src=".github/assets/beddie-banner.png" alt="Beddie: 6 ve 8 GB ekran kartları için özel olarak hazırlandı / Specially made for 6 and 8 GB graphics cards"></p>
 
 <p align="center">
-  <a href="https://github.com/faernn/beddie-port/releases/latest"><img src=".github/assets/badges/release.svg" height="60" alt="Sürüm / Release · v2.2.4"></a>
+  <a href="https://github.com/faernn/beddie-port/releases/latest"><img src=".github/assets/badges/release.svg" height="60" alt="Sürüm / Release · v2.3.0"></a>
   <a href="https://github.com/faernn/beddie-port/releases"><img src=".github/assets/badges/downloads.svg" height="60" alt="İndirme / Downloads · 4.3K"></a>
   <a href="LICENSE"><img src=".github/assets/badges/license.svg" height="60" alt="Lisans / License · GPL-3.0"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/faernn/beddie-port/releases"><b>⬇ Beddie 2.2.4 İndir / Download / Baixar</b></a>
+  <a href="https://github.com/faernn/beddie-port/releases"><b>⬇ Beddie 2.3.0 İndir / Download / Baixar</b></a>
   &nbsp;·&nbsp; <a href="#-türkçe">🇹🇷 Türkçe</a> &nbsp;·&nbsp; <a href="#-english">🇬🇧 English</a> &nbsp;·&nbsp; <a href="#-português-do-brasil">🇧🇷 Português</a></p>
 
 <p align="center">
@@ -23,15 +23,15 @@
 
 ### Kurulum
 
-1. **[Beddie 2.2.4'yi indir](https://github.com/faernn/beddie-port/releases/download/v2.2.4/Beddie-win64.zip)** (`Beddie-win64.zip`). VODKA'nın kurulu olması gerekmez.
+1. **[Beddie 2.3.0'yi indir](https://github.com/faernn/beddie-port/releases/download/v2.3.0/Beddie-win64.zip)** (`Beddie-win64.zip`). VODKA'nın kurulu olması gerekmez.
 2. ZIP'i SSD'de yeni bir klasöre çıkar.
 3. `beddie-launcher.exe` dosyasını aç, oyun klasörünü seç, görünümünü seç ve **Oyna**'ya bas. Eksik bileşenler (D3D12, DLSS) kendiliğinden iner.
 
-### Beddie 2.2.4 çıktı
+### Beddie 2.3.0 çıktı
 
-<p align="center"><img src=".github/assets/beddie-2-launcher.png" width="860" alt="Beddie 2.2.4 launcher"></p>
+<p align="center"><img src=".github/assets/beddie-2-launcher.png" width="860" alt="Beddie 2.3.0 launcher"></p>
 
-> **[2.2'yi indir](https://github.com/faernn/beddie-port/releases/download/v2.2.4/Beddie-win64.zip).** 2.1 ve 2.0'dan geçenler güncellemeyi launcher'ın içinden alır; kayıtlar otomatik yedeklenir, ayarlar taşınır.
+> **[2.3'ü indir](https://github.com/faernn/beddie-port/releases/download/v2.3.0/Beddie-win64.zip).** 2.1 ve 2.0'dan geçenler güncellemeyi launcher'ın içinden alır; kayıtlar otomatik yedeklenir, ayarlar taşınır.
 
 - **⭐ Native motor (deneysel):** Tequila'nın native PC motoru Beddie'de. Oyun artık PC için yazılmış bir çiziciyle oynayabilir; Xbox → PC çevirisi ortadan kalkar, işlemci rahatlar. Play menüsündeki ⌄ → **"Native (deneysel)"** ile başlar. İlk açılışta bir kez shader dönüştürme (~10 dk) + pipeline hazırlığı (~30 dk'ya dek) yapılır. Native başlamazsa klasik motor otomatik devralır — bir şey bozulmaz. (Kaynak: Tequila, Darner/Hustler — GPL-3.0)
 - **🛡️ Residency rütbeleri:** render hedefleri HIGH, akan dokular LOW rütbede. Windows bellek isterken önce "zaten tekrar yüklenecek" dokuyu indirir — oyundaki görüntü yerinde kalır, yanlış doku inmez. (`LARP_RESIDENCY_STREAMED_LOW=0` kapatır; fikir: Darner)
@@ -45,7 +45,8 @@
 
 <br>
 
-- **Motor VODKA 0.9.2:** düz kare aralığı yeniden yazıldı, DualSense desteği, DLSS 5 canlı ayarları, VRAM bütçe/deficit sistemi, driver cache WarmMode, script guard, yarı saydam overlay (opaklık %40-100), mod profilleri (motor tarafı).
+- **Bellek dengesi:** yedek heap kuralı (tek yedeğin kur/yık döngüsü biter), RAM-kısa baskısında kartın büyümesi donmaz, kategori hedefi kartın boş belleğini izler (deneysel) — Clancy ve vcrr'nin fikirleriyle.
+- **İnceleme düzeltmeleri:** ertelenen shader derlemesi kuyruğa geri girer, doku önbelleği kapalıyken tamamen uyur, yükleme ekranı present'ı ~125 ile sınırlı, derleyici iş parçacıkları E-çekirdeklere sabitlenebilir.
 - **vodka-continued'dan 23 yama** (ClemEsBot1, Ibn_batutta): bellek serisi (boş title sayfaları RAM'den çıkar, upload arena'ları geri verilir, 12 GB render hedefi paylaşımı), takılma serisi (bir karenin shader beklemeleri tek saniyede toplanır, vazgeçilmiş shader her kareyi bekletmez, hazır dokular önce), DLSS FG çökme düzeltmesi.
 - **F9/F10 mor tema + gün batımı:** gece moru zemin, pembe-mor-turuncu degrade başlık bandı ve grafik; mor tema launcher'dan bağımsız (`LARP_OVERLAY_THEME` ile değiştirilebilir).
 - **F10 yenilikleri:** Match screen refresh, Ray tracing detail, Keep overlays out of the game; Perf Alerts varsayılan kapalı.
@@ -94,7 +95,7 @@ Beddie, [VODKA](https://github.com/skuza-oss/vodka) (skuza-oss) üzerine kurulud
 
 ### Derleme
 
-Hazır sürüm: [Beddie 2.2.4](https://github.com/faernn/beddie-port/releases/download/v2.2.4/Beddie-win64.zip). Kendin derlemek için Rust (MSVC), LLVM, Windows SDK, Node ve pnpm gerekir; adımlar [VODKA README](UPSTREAM-README.md#build-from-source) dosyasında.
+Hazır sürüm: [Beddie 2.3.0](https://github.com/faernn/beddie-port/releases/download/v2.3.0/Beddie-win64.zip). Kendin derlemek için Rust (MSVC), LLVM, Windows SDK, Node ve pnpm gerekir; adımlar [VODKA README](UPSTREAM-README.md#build-from-source) dosyasında.
 
 ---
 
@@ -104,15 +105,15 @@ Hazır sürüm: [Beddie 2.2.4](https://github.com/faernn/beddie-port/releases/do
 
 ### Setup
 
-1. **[Download Beddie 2.2.4](https://github.com/faernn/beddie-port/releases/download/v2.2.4/Beddie-win64.zip)** (`Beddie-win64.zip`). VODKA does not need to be installed.
+1. **[Download Beddie 2.3.0](https://github.com/faernn/beddie-port/releases/download/v2.3.0/Beddie-win64.zip)** (`Beddie-win64.zip`). VODKA does not need to be installed.
 2. Extract the ZIP to a new folder on an SSD.
 3. Open `beddie-launcher.exe`, choose your game folder, pick a look and press **Play**. Missing components (D3D12, DLSS) are downloaded for you.
 
-### Beddie 2.2.4 is out
+### Beddie 2.3.0 is out
 
-<p align="center"><img src=".github/assets/beddie-2-launcher-en.png" width="860" alt="Beddie 2.2.4 launcher"></p>
+<p align="center"><img src=".github/assets/beddie-2-launcher-en.png" width="860" alt="Beddie 2.3.0 launcher"></p>
 
-> **[Download 2.2](https://github.com/faernn/beddie-port/releases/download/v2.2.4/Beddie-win64.zip).** Coming from 2.1 or 2.0, the update arrives inside the launcher; saves are backed up first and settings carry over.
+> **[Download 2.3](https://github.com/faernn/beddie-port/releases/download/v2.3.0/Beddie-win64.zip).** Coming from 2.1 or 2.0, the update arrives inside the launcher; saves are backed up first and settings carry over.
 
 - **⭐ The experimental native engine:** Tequila's native PC engine is in Beddie. The game can now run on a renderer written for the PC — the Xbox → PC translation is gone, and the processor breathes. Play menu ⌄ → **"Native (experimental)"**. The first start does a one-time shader conversion (~10 min) and pipeline preparation (up to ~30 min). If native cannot start, the classic engine takes over automatically — nothing breaks. (Source: Tequila, Darner/Hustler — GPL-3.0)
 - **🛡️ Residency ranks:** render targets ride HIGH, streamed textures ride LOW. When Windows wants memory it evicts the "reloaded anyway" texture first — the picture you see stays, and the wrong texture no longer leaves. (`LARP_RESIDENCY_STREAMED_LOW=0` turns it off; idea: Darner)
@@ -126,7 +127,8 @@ Hazır sürüm: [Beddie 2.2.4](https://github.com/faernn/beddie-port/releases/do
 
 <br>
 
-- **The engine is VODKA 0.9.2:** rebuilt frame pacing, DualSense support, DLSS 5 live controls, a VRAM budget/deficit system, driver cache WarmMode, script guard, a translucent overlay (40-100% opacity) and mod profiles (engine side).
+- **Memory balance:** the spare-heap rule (the make/give-back churn ends), a short-RAM squeeze no longer freezes the card's growth, the category target follows the card's real free memory (experimental) — ideas from Clancy and vcrr.
+- **Review fixes:** a compile the memory guard defers goes back in the queue, the texture cache sleeps fully when off, loading screens present at ~125, and the driver's compiler threads can pin to the efficiency cores.
 - **23 patches from vodka-continued** (ClemEsBot1, Ibn_batutta): memory series (empty title pages leave RAM when it is short, upload arenas are given back, 12 GB render-target sharing), hitch series (a frame's shader waits share one second, a given-up shader no longer holds every frame, ready textures first), and the DLSS FG crash fix.
 - **F9/F10 in purple with a sunset:** night-purple ground, a pink-purple-orange gradient header band and graph; the panel theme is independent of the launcher's (`LARP_OVERLAY_THEME`).
 - **New in F10:** Match screen refresh, Ray tracing detail, Keep overlays out of the game; Perf Alerts default off.
@@ -175,7 +177,7 @@ Beddie is built on [VODKA](https://github.com/skuza-oss/vodka) (skuza-oss) and d
 
 ### Building
 
-The ready-made release: [Beddie 2.2.4](https://github.com/faernn/beddie-port/releases/download/v2.2.4/Beddie-win64.zip). To build it yourself you need Rust (MSVC), LLVM, the Windows SDK, Node and pnpm; the steps are in the [VODKA README](UPSTREAM-README.md#build-from-source).
+The ready-made release: [Beddie 2.3.0](https://github.com/faernn/beddie-port/releases/download/v2.3.0/Beddie-win64.zip). To build it yourself you need Rust (MSVC), LLVM, the Windows SDK, Node and pnpm; the steps are in the [VODKA README](UPSTREAM-README.md#build-from-source).
 
 ---
 
@@ -185,15 +187,15 @@ The ready-made release: [Beddie 2.2.4](https://github.com/faernn/beddie-port/rel
 
 ### Instalação
 
-1. **[Baixe o Beddie 2.2.4](https://github.com/faernn/beddie-port/releases/download/v2.2.4/Beddie-win64.zip)** (`Beddie-win64.zip`). Não precisa ter o VODKA instalado.
+1. **[Baixe o Beddie 2.3.0](https://github.com/faernn/beddie-port/releases/download/v2.3.0/Beddie-win64.zip)** (`Beddie-win64.zip`). Não precisa ter o VODKA instalado.
 2. Extraia o ZIP numa pasta nova no SSD.
 3. Abra o `beddie-launcher.exe`, escolha a pasta do jogo, escolha o visual e aperte **Play**. Os componentes que faltam (D3D12, DLSS) são baixados automaticamente.
 
-### Beddie 2.2.4 saiu
+### Beddie 2.3.0 saiu
 
-<p align="center"><img src=".github/assets/beddie-2-launcher-en.png" width="860" alt="Beddie 2.2.4 launcher"></p>
+<p align="center"><img src=".github/assets/beddie-2-launcher-en.png" width="860" alt="Beddie 2.3.0 launcher"></p>
 
-> **[Baixe a 2.2](https://github.com/faernn/beddie-port/releases/download/v2.2.4/Beddie-win64.zip).** Quem vem da 2.1 ou da 2.0 recebe a atualização pelo próprio launcher; os saves são copiados antes e as configurações vêm junto.
+> **[Baixe a 2.3](https://github.com/faernn/beddie-port/releases/download/v2.3.0/Beddie-win64.zip).** Quem vem da 2.1 ou da 2.0 recebe a atualização pelo próprio launcher; os saves são copiados antes e as configurações vêm junto.
 
 - **⭐ O motor nativo (experimental):** o motor nativo de PC da Tequila agora está no Beddie. O jogo pode rodar com um renderizador escrito para o PC — a tradução Xbox → PC desaparece, e o processador respira. Menu Play ⌄ → **"Native (experimental)"**. A primeira abertura faz a conversão dos shaders (~10 min) e a preparação dos pipelines (até ~30 min), uma vez só. Se o nativo não iniciar, o motor clássico assume sozinho — nada quebra. (Fonte: Tequila, Darner/Hustler — GPL-3.0)
 - **🛡️ Ranks de residency:** render targets em HIGH, texturas de streaming em LOW. Quando o Windows pede memória, ele descarrega primeiro a textura "que será recarregada de qualquer jeito" — a imagem do jogo fica no lugar. (`LARP_RESIDENCY_STREAMED_LOW=0` desliga; ideia: Darner)
@@ -234,4 +236,4 @@ O Beddie é construído sobre o [VODKA](https://github.com/skuza-oss/vodka) (sku
 
 ### Compilar
 
-O lançamento pronto: [Beddie 2.2.4](https://github.com/faernn/beddie-port/releases/download/v2.2.4/Beddie-win64.zip). Para compilar você mesmo precisa de Rust (MSVC), LLVM, Windows SDK, Node e pnpm; os passos estão no [README do VODKA](UPSTREAM-README.md#build-from-source).
+O lançamento pronto: [Beddie 2.3.0](https://github.com/faernn/beddie-port/releases/download/v2.3.0/Beddie-win64.zip). Para compilar você mesmo precisa de Rust (MSVC), LLVM, Windows SDK, Node e pnpm; os passos estão no [README do VODKA](UPSTREAM-README.md#build-from-source).
