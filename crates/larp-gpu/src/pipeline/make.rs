@@ -4347,6 +4347,9 @@ fn workers() -> bool {
         // or manifest loading has probed the adapter.
         let _ = crate::host::host();
         crate::drivercache::start();
+        // Beddie: the ten-second processor-load line rides with the pipeline
+        // workers, so every session's log carries the CPU/RAM figures.
+        crate::load::start();
         let (plan, ceiling, fit) = worker_count();
         // A warm start can add workers up to `ceiling`. Each needs a slot.
         PIPELINE_WORKER_SLOTS.get_or_init(|| {
