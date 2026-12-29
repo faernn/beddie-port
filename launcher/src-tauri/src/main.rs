@@ -547,6 +547,23 @@ fn guarded_start(
     start(config)
 }
 
+/// Beddie: starts the vendored Bloody native runtime's own launcher
+/// (`bloody/` in the release — a second experimental native beside
+/// Tequila's, GPL-3.0-or-later by bloodyguy). Its own launcher handles
+/// the game folder, the setup and the saves.
+#[tauri::command]
+fn open_bloody(state: State<'_, Launcher>) -> Reply<()> {
+    reply((|| {
+        let exe = state.base.join("Bloody").join("Bloody.exe");
+        ensure!(
+            exe.is_file(),
+            "Bloody\\Bloody.exe not found in {} — extract the release's Bloody folder beside the launcher",
+            state.base.display()
+        );
+        platform::open(exe.as_os_str())
+    })())
+}
+
 #[tauri::command]
 fn stop_process(state: State<'_, Launcher>) -> Reply<()> {
     reply(state.runner.stop())
@@ -1128,6 +1145,7 @@ fn main() {
             bootstrap,
             finish_close,
             native_play,
+            open_bloody,
             platform::check_setup,
             platform::install_compiler_ipc,
             platform::import_launcher_settings,

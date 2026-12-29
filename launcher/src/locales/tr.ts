@@ -1394,6 +1394,7 @@ export default {
   "Native": "Doğal",
   "Other versions": "Diğer sürümler",
   "Native (experimental)": "Native (deneysel)",
+  "Bloody (experimental)": "Bloody (deneysel)",
   "PC recommendations · {0}": "Bilgisayar önerileri · {0}",
   "Play now (may stutter)": "Şimdi oyna (takılmalar olabilir)",
   "Start the game when done": "Bitince oyunu başlat",
