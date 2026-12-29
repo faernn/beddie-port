@@ -261,7 +261,35 @@ pub(crate) fn pressure_figures(card: Option<Figures>) -> Option<Figures> {
 
 /// The system's local-memory budget as limited by the launch setting.
 pub(crate) fn effective_budget(system: u64) -> u64 {
-    capped_budget(system, ASKED.load(Relaxed))
+    capped_budget(card_test_clamp(system), ASKED.load(Relaxed))
+}
+
+/// Beddie: the card-memory test mode — a big-VRAM card behaves as if it had
+/// this much, so testers on 12-16 GB cards exercise the 6/8 GB paths the
+/// players live with (xiaohu-launcher's card tiers idea, written anew;
+/// `LARP_CARD_TEST_MB`, 0: off). The budget, the target and every pressure
+/// state follow the clamp; the used count stays the card's real one.
+fn card_test_clamp(system: u64) -> u64 {
+    card_test_clamp_with(system, test_mb())
+}
+
+fn test_mb() -> u64 {
+    static TEST: OnceLock<u64> = OnceLock::new();
+    *TEST.get_or_init(|| {
+        let mb = std::env::var("LARP_CARD_TEST_MB")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .unwrap_or(0);
+        mb.saturating_mul(1 << 20)
+    })
+}
+
+fn card_test_clamp_with(system: u64, test: u64) -> u64 {
+    if test == 0 {
+        system
+    } else {
+        system.min(test)
+    }
 }
 
 fn capped_budget(system: u64, asked: u64) -> u64 {
@@ -1908,5 +1936,17 @@ mod tests {
         assert_eq!(p.bounces, 1);
         assert!(run(&mut p, PRESSED, 10_000).is_empty());
         assert_eq!(p.bounces, 1);
+    }
+}
+
+#[cfg(test)]
+mod card_test_tests {
+    use super::*;
+
+    #[test]
+    fn the_test_clamp_caps_the_system_memory() {
+        assert_eq!(card_test_clamp_with(16 << 30, 0), 16 << 30);
+        assert_eq!(card_test_clamp_with(16 << 30, 6144 << 20), 6144 << 20);
+        assert_eq!(card_test_clamp_with(4 << 30, 6144 << 20), 4 << 30);
     }
 }
