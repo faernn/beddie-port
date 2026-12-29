@@ -9,7 +9,6 @@ import { esc } from './ui'
 
 function actionbar(): string {
   return `<footer class="actionbar">
-    <button type="button" class="link-btn" data-action="join-fluxer" id="fluxer-join" title="${tx('Join Fluxer')}">${icons.fluxer}</button>
     <button type="button" class="foot-status" id="foot-status" data-action="rail-status" title="${tx('Show details')}" hidden>
       <span class="dot" id="rail-status-dot"></span>
       <span class="rail-status-text" id="rail-status-text"></span>
@@ -27,6 +26,7 @@ function actionbar(): string {
       </div>
     </div>
     <div class="launch-group">
+      <button type="button" class="fluxer-join" data-action="join-fluxer" id="fluxer-join" title="${tx('Join Fluxer')}">${icons.fluxer}<span>Beddie Fluxer</span></button>
       <button type="button" class="btn primary btn-launch" id="topbar-launch" data-action="topbar-launch" disabled>
         ${icons.play}<span>${tx('Play')}</span>
       </button>

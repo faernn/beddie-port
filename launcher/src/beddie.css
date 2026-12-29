@@ -863,6 +863,60 @@ html[dir="rtl"] .foot-box:first-child .foot-in {
   filter: none;
 }
 
+/* The community link stands over the Play button, on Play only. */
+.foot .launch-group {
+  position: relative;
+}
+
+.fluxer-join {
+  position: absolute;
+  z-index: 1;
+  inset-block-end: calc(100% + 18px);
+  inset-inline-end: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding-inline: 18px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fluxer-join::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 1.5px solid transparent;
+  border-radius: 11px;
+  background: linear-gradient(var(--bg-elevated), var(--bg-elevated)) padding-box, linear-gradient(var(--border-strong), var(--border-strong)) border-box;
+  transform: skewX(var(--slant));
+}
+
+.fluxer-join:is(:hover, :focus-visible)::before {
+  background: linear-gradient(var(--bg-elevated), var(--bg-elevated)) padding-box, var(--neon) border-box;
+}
+
+.fluxer-join svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+/* Its own strip over the bar, so a small window never puts it on the cards. */
+.app-frame[data-tab="Play"] .foot {
+  margin-block-start: 58px;
+}
+
+.app-frame:not([data-tab="Play"]) .fluxer-join {
+  display: none;
+}
+
 #launch-menu {
   inset-block: auto 108px;
   inset-inline: auto 40px;
