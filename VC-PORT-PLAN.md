@@ -310,6 +310,20 @@ küme burada:
 
 ---
 
+# 2.3/2.4 adayları — xiaohu-launcher 4.1.0'dan (30 Aralık, klon: `_research/xiaohu-launcher`)
+
+Kaynak: larpxiaohu/xiaohu-launcher (aynı larp ailesi, tam fork — 5 fikir kullanıcının listesinden):
+
+- [ ] **X-1 VRAM boşaltma (launcher)** — hangi program ne kadar VRAM kullanıyor listeler, seçilenleri kapatır: DXGI per-process sorgusu (IDXGIAdapter3::QueryVideoMemoryInfo + process handle) + liste arayüzü. ORTA. Tarayıcı/launcher'ların tuttuğu VRAM'i bırakır.
+- [ ] **X-2 6 GB taklit test modu (motor)** — kartın bütçe/hedefini 6/8 GB'a kestiren anahtar; büyük kartlı tester'lar düşük VRAM davranışını dener (incelemenin istediği şey!). Xiaohu'da `--card-8gb` benzeri. KÜÇÜK — cardmem figures üstüne clamp.
+- [x] **X-3 Yumuşak VRAM yöneticisi** — bizde zaten var: baskı makinesi (Tight/OnDemand tek-adım) + K-10 ayrıştırması + K-1 2-yedek kuralı aynı davranışı veriyor. Karşılaştırma: Xiaohu'nun "128 MB'da geri açma" ≈ bizim K-10 esnek taban. ✓
+- [ ] **X-4 Zayıf işlemci profili (launcher)** — çizim mesafesi + su ayrıntısını azaltan yeni görünüm varyantı (mevcut Akıcı/Dengeli/Net/Konsol sırasına "Zayıf işlemci" eklenir). ORTA.
+- [ ] **X-5 Gereksiz derinlik kopyaları** — xiaohu-gpu'nun depth/water hedef havuzlarında; bizim depth-twin/RTX-4050 uyarlamanın komşusu — önce bizim ağaçta karşılığı var mı diye study gerekli. ORTA, belirsiz.
+
+Sıra önerisi: X-2 (küçük, incelemenin istediği test aracı) → X-1 (launcher, kullanıcıya görünür) → X-4 → X-5 (önce var mı çalışması).
+
+---
+
 # 2.3 ekleme 2 — vcrr 0.6.1 / PengVIn 0.3.3 / vodka-rdna 1.5.0-pre (29 Aralık)
 
 ## En yüksek değerli yeni madde
