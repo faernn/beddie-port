@@ -853,7 +853,14 @@ fn queue(ops: impl IntoIterator<Item = Op>) {
 pub(crate) fn take() -> Vec<Op> {
     let mut q = OPS.lock().unwrap_or_else(|e| e.into_inner());
     TAKEN.store(q.queued, Relaxed);
-    std::mem::take(&mut q.ops)
+    let ops = std::mem::take(&mut q.ops);
+    let refused = REFUSED_AT.load(Relaxed);
+    if refused == 0 {
+        return ops;
+    }
+    let (go, stay) = due(ops, crate::host::now_ms(), refused);
+    q.ops = stay;
+    go
 }
 
 /// The record of `handle`, or the premise its use breaks: not of a
@@ -1292,7 +1299,7 @@ pub fn issued(handle: u64) {
         }
         // The bounded worker may be full or unavailable. A confirmation
         // is mandatory, unlike speculative creation.
-        confirm_allocations(Some(job), false);
+        confirm_allocations(Some(job), Confirms::Anyone);
     }
 }
 
@@ -1604,8 +1611,7 @@ pub fn landed(into: Destination, ok: bool) {
         pending = advance_ready(&mut m.store, handle, r);
         None
     });
-    // (A read that failed is told by whoever asked for it, maybe a frame.)
-    confirm_allocations(pending, ok);
+    confirm_allocations(pending, Confirms::Anyone);
     let Some((b, work)) = complete else { return };
     let handle = b.handle;
     let shifted_image = |image: Image| match image {
@@ -1682,7 +1688,7 @@ pub fn landed(into: Destination, ok: bool) {
         c.open -= 1;
         pending = advance_ready(&mut m.store, handle, r);
     });
-    confirm_allocations(pending, true);
+    confirm_allocations(pending, Confirms::Anyone);
 }
 
 /// Help the drain resolve large bursts without waiting for a single
@@ -1791,7 +1797,7 @@ fn texture_maker() -> Option<&'static WorkQueue<TextureJob>> {
                     // Check the handle generation, change and Hosted identity
                     // before allocation. resume checks again under the write lock.
                     if with_mips_read(|m| m.is_some_and(|m| record_ref(m, job.handle).is_ok_and(|r| job.reserved(r)))) {
-                        confirm_allocations(Some(job), true);
+                        confirm_allocations(Some(job), Confirms::Maker);
                     }
                 }
             }
@@ -2552,56 +2558,105 @@ fn again_on() -> bool {
     *ON.get_or_init(|| crate::beddie::asked(crate::beddie::AGAIN))
 }
 
-/// Textures refused at first and asked for again, and those that came then.
+/// Textures the card refused that were asked for again, and those that came then.
 static ASKED_AGAIN: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+
+/// When a texture of the files' was last refused, whoever asked: 0, never.
+/// Only noted for [`asked_later`]'s sake.
+static REFUSED_AT: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn note_refused() {
+    if again_on() {
+        REFUSED_AT.store(crate::host::now_ms().max(1), Relaxed);
+    }
+}
+
+/// Those of `ops` that go now. Uploads into a texture that is not made yet
+/// stay while the card has just refused one (`crate::beddie::again::holds`).
+/// Where something among `ops` goes by what they bring (a loaded texture is
+/// shown with its upload, made or not), they go with it: the order stays.
+fn due(ops: Vec<Op>, now: u64, refused: u64) -> (Vec<Op>, Vec<Op>) {
+    let mut needed = std::collections::HashSet::new();
+    for op in &ops {
+        match op {
+            Op::Shows { hosted, .. } => _ = needed.insert(Arc::as_ptr(hosted)),
+            Op::Copy { from, into, .. } => needed.extend([Arc::as_ptr(from), Arc::as_ptr(into)]),
+            Op::Upload { .. } | Op::GpuUpload { .. } => {}
+        }
+    }
+    ops.into_iter().partition(|op| match op {
+        Op::Upload { into, .. } | Op::GpuUpload { into, .. } => {
+            needed.contains(&Arc::as_ptr(into)) || !into.holds_uploads(now, refused)
+        }
+        Op::Copy { .. } | Op::Shows { .. } => true,
+    })
+}
 
 pub(crate) fn asked_again() -> [u64; 2] {
     ASKED_AGAIN.each_ref().map(|n| n.load(Relaxed))
 }
 
-/// Beddie: makes `hosted`'s texture, and where the card has no room for it at
-/// this moment asks again for a while (`crate::beddie::again`). It is made as
-/// one made early is: a refusal is not kept, and nobody who needs the texture
-/// meanwhile waits for the naps, only for one making.
-fn ask_again(hosted: &Hosted) {
+/// Who confirms: only the threads that make textures may wait for room.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Confirms {
+    Anyone,
+    Maker,
+}
+
+/// Beddie: makes `job`'s texture, and where the card has no room for it at
+/// this moment has it asked for again for a while (`crate::beddie::again`),
+/// always by a thread that makes textures: neither a frame nor a read waits.
+/// It is made as one made early is, so a refusal is not kept. True: `job` is in
+/// that thread's queue, and its change waits as for any making.
+fn asked_later(job: &Allocation, who: Confirms) -> bool {
     use crate::texevents::MadeEarly;
     static REST: Mutex<crate::beddie::again::Rest> = Mutex::new(crate::beddie::again::Rest::NEW);
+    let hosted = &*job.hosted;
     if hosted.make_early() != MadeEarly::NotMade {
-        return;
+        return false;
     }
-    // One at a time: the other storage threads go on.
+    let queued = || texture_maker().is_some_and(|m| m.give(TextureJob::Confirm(job.clone())) == Given::Queued);
+    if who == Confirms::Anyone {
+        return queued();
+    }
+    let nap = |ms| {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+        crate::host::now_ms()
+    };
+    // One at a time. The other one goes on with what else is in the queue.
     let mut rest = match REST.try_lock() {
         Ok(rest) => rest,
         Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
-        Err(std::sync::TryLockError::WouldBlock) => return,
-    };
-    let tried = std::cell::Cell::new(false);
-    let nap = |ms| {
-        tried.set(true);
-        std::thread::sleep(std::time::Duration::from_millis(ms));
-        crate::host::now_ms()
+        Err(std::sync::TryLockError::WouldBlock) => {
+            nap(5);
+            return queued();
+        }
     };
     let made = rest.ask(crate::host::now_ms(), || hosted.made().is_none() && !hosted.unmade(), nap, || {
         hosted.make_early() != MadeEarly::NotMade
     });
-    ASKED_AGAIN[0].fetch_add(u64::from(tried.get()), Relaxed);
+    ASKED_AGAIN[0].fetch_add(1, Relaxed);
     ASKED_AGAIN[1].fetch_add(u64::from(made), Relaxed);
+    false
 }
 
-/// `may_wait`: this is a thread of the storage's or of the textures', which no
-/// frame waits for ([`ask_again`]).
-fn confirm_allocations(mut pending: Option<Allocation>, may_wait: bool) {
+fn confirm_allocations(mut pending: Option<Allocation>, who: Confirms) {
     while let Some(job) = pending {
         // A concurrent drain or the creation worker may already be making
         // this texture. Never allocate or wait for it under the handle lock.
         // Workers catch panics and continue. Release this reservation even
         // if creation panics, or all subsequent changes would remain queued.
-        let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            if may_wait && again_on() {
-                ask_again(&job.hosted);
+        let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if again_on() && asked_later(&job, who) {
+                return false;
             }
             let _ = job.hosted.texture(crate::texevents::Maker::Thread);
-        })).is_err();
+            true
+        }));
+        if matches!(made, Ok(false)) {
+            return;
+        }
+        let failed = made.is_err();
         pending = with_mips(|m| {
             let r = record_in(&mut m.slots, job.handle).ok()?;
             if !job.resume(r) {
@@ -3202,6 +3257,10 @@ fn kept_budget(figures: Option<crate::cardmem::Figures>, cap: Option<u64>) -> Op
     } else {
         asked
     };
+    // Beddie: a texture somebody wants comes before any that is only kept.
+    if crate::beddie::again::makes_room(crate::host::now_ms(), REFUSED_AT.load(Relaxed)) {
+        return Some((0, asked));
+    }
     Some((kept_limit(target, cap), asked))
 }
 
@@ -5156,6 +5215,24 @@ mod loaded_tests {
         });
         field_names(handle, false);
         assert!(OPS.lock().unwrap().loaded.is_empty());
+    }
+
+    /// Beddie: the bytes of a texture the card just refused wait, those of
+    /// others and all that a view or a copy goes by do not.
+    #[test]
+    fn uploads_wait_for_a_refused_texture_unless_something_goes_by_them() {
+        let into = |hosted: &Arc<Hosted>| Op::Upload { into: hosted.clone(), buffer: buffer(), copies: Vec::new() };
+        let uploads = |ops: &[Op]| ops.iter().filter(|op| matches!(op, Op::Upload { .. })).count();
+        let [refused, lost, shown] = [0; 3].map(Hosted::for_compaction_test);
+        lost.failed_for_test();
+        let ops = || vec![into(&refused), into(&lost), into(&shown), Op::Shows { handle: 1, hosted: shown.clone() }];
+        // Nothing was refused lately: all go.
+        assert!(due(ops(), 9000, 1000).1.is_empty());
+        let (go, stay) = due(ops(), 9000, 9000);
+        assert_eq!((go.len(), uploads(&go), stay.len()), (3, 2, 1));
+        assert!(matches!(&stay[0], Op::Upload { into, .. } if Arc::ptr_eq(into, &refused)));
+        // A second later it goes, however lately the card refused.
+        assert!(due(ops(), 10_000, 10_000).1.is_empty());
     }
 
     #[test]

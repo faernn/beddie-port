@@ -178,4 +178,12 @@ fn main() {
         let mean = runs.iter().map(|r| r.0).sum::<f64>() / runs.len() as f64;
         println!("  {name} {mean:5.1} s, {} MB", runs.iter().map(|r| r.1).max().unwrap());
     }
+    println!("What it costs to let go of everything nobody shows, as a card does that is always a little over its target (`keep`):");
+    for (card, cap) in [("6 GB", 210u64 << 20), ("8 GB", 290 << 20)] {
+        let sum = |cap| {
+            (1..=4u64).map(|seed| drive(seed * 7919, 1500, cap, false)).fold((0, 0), |s, c| (s.0 + c.read, s.1 + c.reads))
+        };
+        let (none, kept) = (sum(0), sum(cap));
+        println!("  {card} nothing kept {:7.1} GB, {} reads; kept {:7.1} GB, {} reads", gb(none.0), none.1, gb(kept.0), kept.1);
+    }
 }

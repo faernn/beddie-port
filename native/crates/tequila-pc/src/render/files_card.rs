@@ -237,8 +237,9 @@ impl Tex {
     }
 
     /// Makes it if it was not, for the worker, whose job can wait: `false` while the card has no room and it is worth asking again a little later.
-    /// (Else a card that is full for a moment costs the texture for good.)
-    fn comes(&self, now: Instant) -> bool {
+    /// (Else a card that is full for a moment costs the texture for good.) `full`: it has just refused another one. Then it is not asked for this
+    /// one: a card that is full for longer would be asked for hundreds of them again and again.
+    fn comes(&self, now: Instant, full: &mut bool) -> bool {
         let mut made = lock(&self.made);
         let (first, last) = match *made {
             Stand::New => (now, false),
@@ -248,11 +249,12 @@ impl Tex {
             },
             Stand::There(_) | Stand::Failed => return true,
         };
-        *made = match self.make() {
+        *made = match (!*full).then(|| self.make()).flatten() {
             Some(m) => Stand::There(m),
             None if last => Stand::Failed,
             None => Stand::Refused { first, last: now },
         };
+        *full |= !matches!(*made, Stand::There(_));
         !matches!(*made, Stand::Refused { .. })
     }
 
@@ -818,8 +820,8 @@ impl Card {
         }
         // (Whoever has more jobs for us does not wait while textures are made.)
         drop(jobs);
-        let now = Instant::now();
-        let (go, wait) = held_back(go, |j| j.handle, |j| pace.hurried.contains(&j.handle) || j.into.comes(now));
+        let (now, mut full) = (Instant::now(), false);
+        let (go, wait) = held_back(go, |j| j.handle, |j| pace.hurried.contains(&j.handle) || j.into.comes(now, &mut full));
         let mut jobs = lock(&self.jobs);
         wait.into_iter().rev().for_each(|j| jobs.push_front(j));
         go

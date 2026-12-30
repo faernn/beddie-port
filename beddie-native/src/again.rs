@@ -3,13 +3,36 @@
 //! The engine asks once. If the card is full in that very moment, the texture
 //! is never made: what has just been read is lost, and the wall stays coarse
 //! until the game streams it anew. On a full card something goes every few
-//! frames, so a short wait mostly finds room. It is one of the storage threads
-//! that waits, never one a frame depends on, and one at a time.
+//! frames, so a short wait mostly finds room. It is a thread that
+//! makes textures that waits, never one a frame or a read depends on, and one at a time. Meanwhile what
+//! is only kept for later goes ([`makes_room`]): it lies in the same heaps.
 
 /// Between two asks, in milliseconds: a third of a second in all.
 const NAPS_MS: [u64; 6] = [5, 10, 20, 40, 80, 160];
 /// After asking in vain nobody waits for this long: the card is full for good.
 const REST_MS: u64 = 1000;
+
+/// So long after a refusal nothing is kept for later.
+const ROOM_MS: u64 = 1000;
+
+/// Whether what nobody shows is to go: a texture was refused at `refused`
+/// (0: none was yet).
+pub fn makes_room(now: u64, refused: u64) -> bool {
+    refused != 0 && now.saturating_sub(refused) < ROOM_MS
+}
+
+/// Whether the bytes for a texture that is not made yet stay in the queue: the
+/// frame that sends them would ask for the texture, and its word is the last.
+/// `since`: when they were first held (0: not yet), which this notes.
+pub fn holds(now: u64, refused: u64, since: &mut u64) -> bool {
+    if !makes_room(now, refused) {
+        return false;
+    }
+    if *since == 0 {
+        *since = now.max(1);
+    }
+    now.saturating_sub(*since) < ROOM_MS
+}
 
 /// Until when nobody waits.
 #[derive(Clone, Copy, Debug, Default)]
@@ -66,6 +89,23 @@ mod tests {
         assert_eq!(ask(&mut rest, 1000, u64::MAX), (false, 315));
         assert_eq!(ask(&mut rest, 1400, 0), (false, 0));
         assert_eq!(ask(&mut rest, 2315, 0), (true, 5));
+    }
+
+    #[test]
+    fn what_is_kept_goes_for_a_second_after_a_refusal() {
+        assert!(!makes_room(500, 0));
+        assert!(makes_room(5000, 5000) && makes_room(5999, 5000));
+        assert!(!makes_room(6000, 5000));
+        // (Another thread's clock may be a little ahead.)
+        assert!(makes_room(4999, 5000));
+    }
+
+    #[test]
+    fn bytes_are_held_for_a_second_at_the_most_however_long_the_card_refuses() {
+        let mut since = 0;
+        assert!(!holds(3000, 0, &mut since) && since == 0);
+        assert!(holds(3000, 3000, &mut since) && holds(3999, 3990, &mut since));
+        assert!(!holds(4000, 4000, &mut since) && !holds(9000, 9000, &mut since));
     }
 
     #[test]

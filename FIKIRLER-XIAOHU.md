@@ -5,7 +5,7 @@ Bakılan: `larpxiaohu/xiaohu-launcher`, 29 Aralık 2026, sürüm 4.1.2. Kendi be
 ## Eklendi (varsayılan kapalı)
 | Sorun | Bizde ne vardı | Ne eklendi | Anahtar |
 |---|---|---|---|
-| Kart o an doluysa doku kaybediliyor, duvar kaba kalıyor | Bir kez soruluyor, sonra hiç | Yükleme iş parçacığı en çok 315 ms içinde 6 kez daha sorar. Boşa çıkarsa 1 sn kimse beklemez | `LARP_BEDDIE_AGAIN` |
+| Kart o an doluysa doku kaybediliyor, duvar kaba kalıyor | Bir kez soruluyor, sonra hiç | Doku yapan iş parçacığı en çok 315 ms içinde 6 kez daha sorar, kare ve okuma beklemez. O sırada yalnız saklanan dokular yer açar. Boşa çıkarsa 1 sn kimse beklemez | `LARP_BEDDIE_AGAIN` |
 | Kart hedefin biraz üstündeyken saklanan dokuların tümü atılıyor, dönünce yeniden okunuyor | Fazlalık + pay kadar atılıyor | Bütçe aşılmadıkça yalnız pay kadar atılır | `LARP_BEDDIE_KEEP` |
 | Yükleme ekranı saniyede yüzlerce kare çiziyor, doku basıncı kareyle saydığı için şaşırıp sonra 8 kat uzun bekliyor | Kare sayısı | En sık 8 ms'de bir adım. 125 FPS'e kadar oyunda fark yok | `LARP_BEDDIE_STEADY` |
 | Az hızlı çekirdekli işlemcide (i5-13420H) oyunun bütün iş parçacıkları hızlı çekirdeklere sıkışıyor | Yalnız motorun arka plan işleri yavaş çekirdekte | Oyunun kendisinin düşük öncelik verdikleri yavaş çekirdekleri de kullanabilir | `LARP_BEDDIE_CORES` |

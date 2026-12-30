@@ -1027,7 +1027,7 @@ pub extern "system" fn SetThreadPriority(thread: *mut c_void, priority: i32) -> 
 fn place_by_priority(thread: *mut c_void, priority: i32) {
     static WIDER: OnceLock<Option<(usize, usize)>> = OnceLock::new();
     /// Threads placed so, by their numbers. (The number of one that ended may
-    /// come again: that thread is bound once more to where it is.)
+    /// come again: that thread is bound once more to where it is, no harm done.)
     static PLACED: Mutex<std::collections::BTreeSet<u32>> = Mutex::new(std::collections::BTreeSet::new());
     let Some((fast, wider)) = *WIDER.get_or_init(|| {
         let fast = bound_to()?;
@@ -1044,7 +1044,7 @@ fn place_by_priority(thread: *mut c_void, priority: i32) {
     let id = unsafe { windows_sys::Win32::System::Threading::GetThreadId(thread) };
     let mut placed = PLACED.lock().unwrap_or_else(|e| e.into_inner());
     let low = priority < 0;
-    if id == 0 || low == placed.contains(&id) {
+    if id == 0 || !low && !placed.contains(&id) {
         return;
     }
     let set = host!("kernel32.dll", "SetThreadAffinityMask": extern "system" fn(*mut c_void, usize) -> usize);
