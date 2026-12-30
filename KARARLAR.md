@@ -13,3 +13,6 @@
 - **Tahmin:** Son saniyenin artışı hedefi 1,5 sn içinde aşacaksa yalnız en uzak iki bant bir seviye iner. Aşım başlayınca karar motorun kendi kuralında.
 - **Shader sırası ve kare düzeni:** Motorda zaten olgun, ikincisi yazılmadı.
 - **Hazırlık penceresi:** F9'un kütüphanesi `larp-overlay` kullanılıyor, kopyası çıkarılmadı. Launcher'a yeni gelen dış paketler yalnız yazı tipi çizimi için (`ab_glyph` ve bağımlılıkları), motor zaten kullanıyordu.
+- **Xiaohu 4.1.2:** Kullanıcı 30 Aralık'ta özellikle bakılmasını istedi. VIctory çatalı olduğu için yalnız belgeleri okundu, kod alınmadı. Seçilenler ve gerekçeler `FIKIRLER-XIAOHU.md`'de.
+- **Reddedilen doku:** Bekleyen yalnız depolama veya doku iş parçacığıdır, aynı anda bir tane. Başarısız okumayı bildiren çağrı oyunun iş parçacığından gelebilir, orada beklenmez.
+- **Düşük öncelikli iş parçacıkları:** Yavaş çekirdeklere bağlanmıyor, iki tür çekirdek de açılıyor; seçimi Windows yapar.

@@ -1292,7 +1292,7 @@ pub fn issued(handle: u64) {
         }
         // The bounded worker may be full or unavailable. A confirmation
         // is mandatory, unlike speculative creation.
-        confirm_allocations(Some(job));
+        confirm_allocations(Some(job), false);
     }
 }
 
@@ -1604,7 +1604,8 @@ pub fn landed(into: Destination, ok: bool) {
         pending = advance_ready(&mut m.store, handle, r);
         None
     });
-    confirm_allocations(pending);
+    // (A read that failed is told by whoever asked for it, maybe a frame.)
+    confirm_allocations(pending, ok);
     let Some((b, work)) = complete else { return };
     let handle = b.handle;
     let shifted_image = |image: Image| match image {
@@ -1681,7 +1682,7 @@ pub fn landed(into: Destination, ok: bool) {
         c.open -= 1;
         pending = advance_ready(&mut m.store, handle, r);
     });
-    confirm_allocations(pending);
+    confirm_allocations(pending, true);
 }
 
 /// Help the drain resolve large bursts without waiting for a single
@@ -1790,7 +1791,7 @@ fn texture_maker() -> Option<&'static WorkQueue<TextureJob>> {
                     // Check the handle generation, change and Hosted identity
                     // before allocation. resume checks again under the write lock.
                     if with_mips_read(|m| m.is_some_and(|m| record_ref(m, job.handle).is_ok_and(|r| job.reserved(r)))) {
-                        confirm_allocations(Some(job));
+                        confirm_allocations(Some(job), true);
                     }
                 }
             }
@@ -2546,13 +2547,59 @@ impl Allocation {
     }
 }
 
-fn confirm_allocations(mut pending: Option<Allocation>) {
+fn again_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| crate::beddie::asked(crate::beddie::AGAIN))
+}
+
+/// Textures refused at first and asked for again, and those that came then.
+static ASKED_AGAIN: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+
+pub(crate) fn asked_again() -> [u64; 2] {
+    ASKED_AGAIN.each_ref().map(|n| n.load(Relaxed))
+}
+
+/// Beddie: makes `hosted`'s texture, and where the card has no room for it at
+/// this moment asks again for a while (`crate::beddie::again`). It is made as
+/// one made early is: a refusal is not kept, and nobody who needs the texture
+/// meanwhile waits for the naps, only for one making.
+fn ask_again(hosted: &Hosted) {
+    use crate::texevents::MadeEarly;
+    static REST: Mutex<crate::beddie::again::Rest> = Mutex::new(crate::beddie::again::Rest::NEW);
+    if hosted.make_early() != MadeEarly::NotMade {
+        return;
+    }
+    // One at a time: the other storage threads go on.
+    let mut rest = match REST.try_lock() {
+        Ok(rest) => rest,
+        Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+        Err(std::sync::TryLockError::WouldBlock) => return,
+    };
+    let tried = std::cell::Cell::new(false);
+    let nap = |ms| {
+        tried.set(true);
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+        crate::host::now_ms()
+    };
+    let made = rest.ask(crate::host::now_ms(), || hosted.made().is_none() && !hosted.unmade(), nap, || {
+        hosted.make_early() != MadeEarly::NotMade
+    });
+    ASKED_AGAIN[0].fetch_add(u64::from(tried.get()), Relaxed);
+    ASKED_AGAIN[1].fetch_add(u64::from(made), Relaxed);
+}
+
+/// `may_wait`: this is a thread of the storage's or of the textures', which no
+/// frame waits for ([`ask_again`]).
+fn confirm_allocations(mut pending: Option<Allocation>, may_wait: bool) {
     while let Some(job) = pending {
         // A concurrent drain or the creation worker may already be making
         // this texture. Never allocate or wait for it under the handle lock.
         // Workers catch panics and continue. Release this reservation even
         // if creation panics, or all subsequent changes would remain queued.
         let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if may_wait && again_on() {
+                ask_again(&job.hosted);
+            }
             let _ = job.hosted.texture(crate::texevents::Maker::Thread);
         })).is_err();
         pending = with_mips(|m| {
@@ -3149,6 +3196,12 @@ fn kept_budget(figures: Option<crate::cardmem::Figures>, cap: Option<u64>) -> Op
     // room here too drains reusable mips before the ordinary margin (#4993).
     let target = f.base_target();
     let asked = f.used.saturating_add(f.reserve()).saturating_sub(target);
+    static KEEP: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let asked = if *KEEP.get_or_init(|| crate::beddie::asked(crate::beddie::KEEP)) {
+        crate::beddie::keep::asked(asked, f.reserve(), f.over_budget())
+    } else {
+        asked
+    };
     Some((kept_limit(target, cap), asked))
 }
 

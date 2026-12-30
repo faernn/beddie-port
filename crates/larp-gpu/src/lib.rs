@@ -18,7 +18,7 @@
 /// Beddie's own decisions for cards with 6 and 8 GB. By path and not as a dependency: `Cargo.toml` and the
 /// lock file name players' shader caches (`build.rs`), and stay as they are.
 #[path = "../../../beddie-native/src/lib.rs"]
-mod beddie;
+pub mod beddie;
 mod submitzones;
 mod submitahead;
 pub mod framewaits;

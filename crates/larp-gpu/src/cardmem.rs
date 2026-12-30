@@ -203,6 +203,8 @@ struct Look {
     // the ordinary budget margin counts toward sustained pressure.
     over_since: Option<u64>,
     margin_since: Option<u64>,
+    /// When that began ([`crate::host::now_ms`]), for [`sustained`].
+    margin_from: u64,
 }
 
 /// Looks taken since the start. Separate from [`LOOKS`], which the log line
@@ -216,7 +218,7 @@ pub(crate) fn sample_id() -> u64 {
 }
 
 static LOOK: Mutex<Look> = Mutex::new(Look {
-    frame: 0, at: None, figures: None, heaps: 0, slabs: 0, placed: 0, over_since: None, margin_since: None,
+    frame: 0, at: None, figures: None, heaps: 0, slabs: 0, placed: 0, over_since: None, margin_since: None, margin_from: 0,
 });
 
 /// The figures of this frame and the streamed textures' heaps' bytes at the
@@ -543,8 +545,8 @@ static PRESSURE_LEVEL: AtomicU64 = AtomicU64::new(0);
 /// The frame the pressure was last stepped in.
 static PRESSURE_FRAME: AtomicU64 = AtomicU64::new(u64::MAX);
 /// The pressure, cumulative refusal counts and observations since the last summary.
-static PRESSURE: Mutex<(Pressure, Refusals, BudgetWindow)> =
-    Mutex::new((Pressure::NEW, Refusals { budget: 0, space: 0 }, BudgetWindow::EMPTY));
+static PRESSURE: Mutex<(Pressure, Refusals, BudgetWindow, crate::beddie::steady::Beat)> =
+    Mutex::new((Pressure::NEW, Refusals { budget: 0, space: 0 }, BudgetWindow::EMPTY, crate::beddie::steady::Beat::NEW));
 
 /// A brief spike or budget cut can be gone by the next summary (#1236, #1239).
 /// Adapted from hodenbaer's VODKA #1201 (1d8e69f1).
@@ -615,7 +617,7 @@ pub(crate) fn pressure_tick(frame: u64) {
     // the sample and elastic step so two ticks cannot consume the same event.
     let Ok(mut g) = PRESSURE.try_lock() else { return };
     let Some((budget_total, space_total, used, budget)) = crate::pager::pressure_sample() else { return };
-    let (p, seen, window) = &mut *g;
+    let (p, seen, window, beat) = &mut *g;
     let delta = seen.sample(budget_total, space_total);
     let refused = delta.budget.saturating_add(delta.space);
     // Without a usable budget, keep the pool size and count real refusals.
@@ -627,7 +629,8 @@ pub(crate) fn pressure_tick(frame: u64) {
     let pressure = with_forecast(sample.pressure(), valid_card, crate::host::now_ms());
     let pool_milli = if budget == 0 { 0 } else { (u128::from(used) * 1000 / u128::from(budget)) as u64 };
     let shortage = shortage(refused, delta.space, budget, next_budget);
-    let changed = p.step(Sample { refused: shortage, ram_held, pool_milli, card: pressure });
+    let due = if steady() { beat.frame(crate::host::now_ms(), shortage, ram_held) } else { Some((shortage, ram_held)) };
+    let changed = due.and_then(|(refused, ram_held)| p.step(Sample { refused, ram_held, pool_milli, card: pressure }));
     let level = p.level;
     if changed.is_some() {
         PRESSURE_LEVEL.store(u64::from(level), Relaxed);
@@ -814,6 +817,8 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         refused,
         level,
         finer_copies = crate::mips::finer_copies(),
+        asked_again = crate::mips::asked_again()[0],
+        came_after_all = crate::mips::asked_again()[1],
         rising_frames = RISING_FRAMES.load(Relaxed),
         times_over_target = over.times,
         foreseen = over.foreseen,
@@ -917,6 +922,19 @@ pub(crate) fn may_place(bytes: u64) -> bool {
     true
 }
 
+/// Beddie: whether the steps of the pressure go by time where frames are very
+/// short (`crate::beddie::steady`).
+fn steady() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| crate::beddie::asked(crate::beddie::STEADY))
+}
+
+/// Whether `frames` over the target since `from` are a lasting shortage.
+fn sustained(frames: u64, from: u64, steady: bool) -> bool {
+    frames >= SUSTAINED_FRAMES - 1
+        && (!steady || crate::host::now_ms().saturating_sub(from) >= crate::beddie::steady::least_ms(SUSTAINED_FRAMES))
+}
+
 impl Look {
     fn record(&mut self, frame: u64, figures: Option<Figures>) {
         self.record_with_headroom(frame, figures, configured_fg_headroom());
@@ -930,7 +948,11 @@ impl Look {
         let card = pressure_figures(figures);
         let above_target = |room| card.is_some_and(|f| f.used > target_for(f.budget, room));
         self.over_since = streak(self.over_since, above_target(headroom));
-        self.margin_since = streak(self.margin_since, above_target(0));
+        let margin = streak(self.margin_since, above_target(0));
+        if margin != self.margin_since {
+            self.margin_from = crate::host::now_ms();
+        }
+        self.margin_since = margin;
         self.frame = frame;
         self.figures = figures;
     }
@@ -943,7 +965,7 @@ impl Look {
             return CardPressure::OverBudget;
         }
         match self.margin_since {
-            Some(first) if self.frame.saturating_sub(first) >= SUSTAINED_FRAMES - 1 => CardPressure::Sustained,
+            Some(first) if sustained(self.frame.saturating_sub(first), self.margin_from, steady()) => CardPressure::Sustained,
             Some(_) => CardPressure::Margin,
             None if self.over_since.is_some() => CardPressure::FgReserve,
             None => CardPressure::Clear,
@@ -2018,6 +2040,35 @@ mod tests {
         assert_eq!(p.bounces, 1);
         assert!(run(&mut p, PRESSED, 10_000).is_empty());
         assert_eq!(p.bounces, 1);
+    }
+
+    /// Beddie: a loading screen of 1700 frames a second on which a card is
+    /// full for a tenth of a second in every half.
+    #[test]
+    fn a_loading_screen_teaches_no_long_wait_when_steps_go_by_time() {
+        let load = |steady: bool| {
+            let (mut p, mut beat) = (Pressure::default(), crate::beddie::steady::Beat::NEW);
+            let mut changes = 0;
+            for n in 0..1700 * 5u64 {
+                let now = 1000 + n * 1000 / 1700;
+                let refused = u64::from(now % 500 < 100);
+                let due = if steady { beat.frame(now, refused, false) } else { Some((refused, false)) };
+                changes += usize::from(due.and_then(|(refused, _)| p.step(Sample { refused, ..CALM })).is_some());
+            }
+            (p.bounces, changes)
+        };
+        let (bounces, changes) = load(false);
+        assert!(bounces == MOST_BOUNCES && changes > 10, "{bounces} {changes}");
+        let (bounces, changes) = load(true);
+        assert!(bounces == 0 && changes <= 4, "{bounces} {changes}");
+    }
+
+    #[test]
+    fn a_shortage_lasts_by_time_as_well_where_steps_do() {
+        let now = crate::host::now_ms();
+        assert!(sustained(SUSTAINED_FRAMES, now, false));
+        assert!(!sustained(SUSTAINED_FRAMES, now, true));
+        assert!(!sustained(SUSTAINED_FRAMES - 2, 0, false));
     }
 }
 

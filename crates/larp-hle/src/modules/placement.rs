@@ -1021,6 +1021,43 @@ pub extern "system" fn SetThreadPriority(thread: *mut c_void, priority: i32) -> 
     set_thread_priority(thread, priority, audio_mmcss(), register_pro_audio)
 }
 
+/// Beddie: a title thread of low priority may use the slow cores too where the
+/// fast ones are few (`larp_gpu::beddie::cores`), and comes back to the fast
+/// ones when its priority rises.
+fn place_by_priority(thread: *mut c_void, priority: i32) {
+    static WIDER: OnceLock<Option<(usize, usize)>> = OnceLock::new();
+    /// Threads placed so, by their numbers. (The number of one that ended may
+    /// come again: that thread is bound once more to where it is.)
+    static PLACED: Mutex<std::collections::BTreeSet<u32>> = Mutex::new(std::collections::BTreeSet::new());
+    let Some((fast, wider)) = *WIDER.get_or_init(|| {
+        let fast = bound_to()?;
+        if !larp_gpu::beddie::asked(larp_gpu::beddie::CORES) {
+            return None;
+        }
+        let wider = larp_gpu::beddie::cores::unhurried(fast as u64, BACKGROUND_MASK.load(Relaxed))? as usize;
+        tracing::info!(processors = listed(wider as u64), "thread placement: title threads of low priority may use the slow cores too");
+        Some((fast, wider))
+    }) else {
+        return;
+    };
+    // SAFETY: the host accepted this handle a moment ago. A failed query returns zero.
+    let id = unsafe { windows_sys::Win32::System::Threading::GetThreadId(thread) };
+    let mut placed = PLACED.lock().unwrap_or_else(|e| e.into_inner());
+    let low = priority < 0;
+    if id == 0 || low == placed.contains(&id) {
+        return;
+    }
+    let set = host!("kernel32.dll", "SetThreadAffinityMask": extern "system" fn(*mut c_void, usize) -> usize);
+    if set(thread, if low { wider } else { fast }) == 0 {
+        return;
+    }
+    if low {
+        placed.insert(id);
+    } else {
+        placed.remove(&id);
+    }
+}
+
 fn set_thread_priority(
     thread: *mut c_void,
     priority: i32,
@@ -1049,6 +1086,9 @@ fn set_thread_priority(
         LOGGED.get_or_init(|| {
             tracing::info!(eco_qos_disabled, mmcss_opt_in = mmcss, "audio: time-critical title thread")
         });
+    }
+    if priority < THREAD_PRIORITY_TIME_CRITICAL {
+        place_by_priority(thread, priority);
     }
     // Remote raises after title_start and remote lowerings cannot register or
     // revert MMCSS; both operations must run on the target thread itself.

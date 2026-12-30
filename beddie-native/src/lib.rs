@@ -8,9 +8,13 @@
 //! Off unless asked for. `LARP_BEDDIE_NATIVE=1` turns all of it on; a part's
 //! own variable goes before that, in either direction.
 
+pub mod again;
+pub mod cores;
 pub mod finer;
 pub mod forecast;
+pub mod keep;
 pub mod rescale;
+pub mod steady;
 
 /// Turns every part on.
 pub const ALL: &str = "LARP_BEDDIE_NATIVE";
@@ -18,6 +22,16 @@ pub const ALL: &str = "LARP_BEDDIE_NATIVE";
 pub const FINER: &str = "LARP_BEDDIE_FINER";
 /// [`forecast`]: far textures are thinned before the card is full.
 pub const FORECAST: &str = "LARP_BEDDIE_FORECAST";
+/// [`steady`]: the steps of the streaming pressure go by time where frames are very short.
+pub const STEADY: &str = "LARP_BEDDIE_STEADY";
+/// [`keep`]: textures nobody shows stay while the card is over its target and under its budget.
+pub const KEEP: &str = "LARP_BEDDIE_KEEP";
+/// [`again`]: a texture the card had no room for is asked for again.
+pub const AGAIN: &str = "LARP_BEDDIE_AGAIN";
+/// [`cores`]: the game's threads of low priority may use the slow cores too.
+pub const CORES: &str = "LARP_BEDDIE_CORES";
+/// All of them, for a line in the log and for tests.
+pub const PARTS: [&str; 6] = [FINER, FORECAST, STEADY, KEEP, AGAIN, CORES];
 
 /// Whether a part runs, from the values of its own variable and of [`ALL`].
 /// Only `0` and `1` say something; anything else counts as not set.

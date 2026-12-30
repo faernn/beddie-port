@@ -1460,7 +1460,7 @@ mod tests {
 
     #[test]
     fn beddies_memory_switches_keep_what_is_warm() {
-        for name in [crate::beddie::ALL, crate::beddie::FINER, crate::beddie::FORECAST] {
+        for name in crate::beddie::PARTS.into_iter().chain([crate::beddie::ALL]) {
             for value in ["0", "1"] {
                 assert!(blob_env([(OsString::from(name), OsString::from(value))].into_iter()).is_empty(), "{name}");
             }
