@@ -127,7 +127,7 @@ static MAKING_FIRST: Look = Look {
 /// The same where a file of an earlier Tequila is there, which will do.
 static UPDATING: Look = Look {
     title: "Preparing the game",
-    about: "The game's shaders here were made by another Tequila. This one makes its own.",
+    about: "The game's shaders here were made by another version. This one makes its own.",
     play: "Play now",
     play_about: "Play now keeps what is made and uses the old shaders; the next start goes on.",
 };
@@ -532,10 +532,10 @@ fn make(game: &Path, folder: &Path, source: &making::Source, job: &prepare::Job)
         if !will_do {
             return Err(why);
         }
-        println!("native         {names}: that of an earlier Tequila stays in use: {why:#}");
+        println!("native         {names}: that of an earlier version stays in use: {why:#}");
         return Ok(Next::On(0));
     }
-    println!("native         made from the game's files now{}: {names}", if will_do { ", for it is of an earlier Tequila" } else { "" });
+    println!("native         made from the game's files now{}: {names}", if will_do { ", for it is of an earlier version" } else { "" });
     let mut other = Command::new(std::env::current_exe()?);
     other.arg("native-make").args([game, folder]).args([source.build, source.by]);
     let look = if will_do {
@@ -549,7 +549,7 @@ fn make(game: &Path, folder: &Path, source: &making::Source, job: &prepare::Job)
     Ok(match window::show(other, look, (0, usize::from(job.no_room().is_none()))) {
         Outcome::Finished(Ok(ended)) if ended.success() => Next::On(missing.len()),
         Outcome::Finished(ended) if will_do => {
-            println!("native         {names}: that of an earlier Tequila stays in use: {}", failed(ended));
+            println!("native         {names}: that of an earlier version stays in use: {}", failed(ended));
             Next::On(0)
         }
         Outcome::Finished(ended) => bail!("the files were not made: {}", failed(ended)),

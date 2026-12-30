@@ -606,7 +606,7 @@ mod gdi {
             gradient(dc, &RECT { bottom: scaled(3), ..*client }, client.right, theme.stops());
             SetBkMode(dc, TRANSPARENT as i32);
             text(dc, look.title, [MARGIN, 18, right, 48], (22, true), theme.fg, DT_LEFT);
-            text(dc, "Tequila", [MARGIN, 18, right, 48], (13, true), theme.accent, DT_RIGHT);
+            text(dc, "Beddie", [MARGIN, 18, right, 48], (13, true), theme.accent, DT_RIGHT);
             text(dc, &step, [MARGIN, 56, right, 78], (15, false), if p.finished { theme.ok } else { theme.fg }, DT_LEFT);
             let bar = rect([MARGIN, 88, right, 98]);
             let radius = (bar.bottom - bar.top) / 2;
@@ -720,7 +720,7 @@ mod gdi {
             AdjustWindowRect(&mut r, style, 0);
             let (w, h) = (r.right - r.left, r.bottom - r.top);
             let (x, y) = ((GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2);
-            let (none, title) = (std::ptr::null_mut(), wide("Tequila"));
+            let (none, title) = (std::ptr::null_mut(), wide("Beddie"));
             let hwnd = CreateWindowExW(0, class.as_ptr(), title.as_ptr(), style, x.max(0), y.max(0), w, h, none, none, instance, std::ptr::null());
             if hwnd.is_null() {
                 println!("native         the window could not be made ({}): it goes on without", std::io::Error::last_os_error());
