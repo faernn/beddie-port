@@ -47,10 +47,10 @@ Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Wi
 0. [ ] Native'i bir `.asi`/`.dll` modla, sonra VISE ile aç; `tequila-native.log` içinde `mods summary` ve `mod loaded` satırlarına bak
 1. [ ] Windows'ta derle; `larp-gpu`, `larp-launcher`, `tequila-pc`, `beddie-native` testlerini çalıştır
 2. [ ] Kartta sahte dokularla kısa kopya testi (`LARP_BEDDIE_FINER`), görüntü bozulmadan aynı baytlar gelmeli
-3. [ ] Ayrı klasöre deneme paketi, native parçaları içinde
+3. [x] Deneme paketi `Beddie-2.4-test.zip` bulutta derlendi (taşınabilir, native parçaları içinde); Windows'ta açılması denenmedi
 4. [ ] Hazırlık penceresini gerçek Windows'ta aç, resmine bak. Oyunda F9 ve F10'u aç: klavye, fare, tekerlek, kol; bir ayarı değiştir, oyunu yeniden aç, ayar duruyor mu
 5. [ ] Kullanıcı oynar: aynı yol, bir kez "6/8 GB ekran kartı modu" kapalı, bir kez açık. Native günlüğünde `the engine aims for` satırı (`times ahead of need`) da bakılır. Günlükte "card memory summary" satırındaki `finer_copies`, `times_over_target`, `foreseen`, `over_target_ms`, `most_over_mb`, `asked_again`, `came_after_all` karşılaştırılır
 6. [ ] Son rapor
 
 ## Sıradaki adım
-Bilgisayarda 1. madde.
+Kullanıcı deneme paketini açar, sonucuna göre devam.
