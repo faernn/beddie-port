@@ -249,7 +249,8 @@ impl Tex {
             },
             Stand::There(_) | Stand::Failed => return true,
         };
-        *made = match (!*full).then(|| self.make()).flatten() {
+        // (Its last time it is asked for in any case: none is given up unasked.)
+        *made = match (last || !*full).then(|| self.make()).flatten() {
             Some(m) => Stand::There(m),
             None if last => Stand::Failed,
             None => Stand::Refused { first, last: now },
@@ -449,6 +450,8 @@ pub(super) struct Card {
     moves: Mutex<VecDeque<Weak<Tex>>>,
     /// Windows lets us have little more than we have.
     short: AtomicBool,
+    /// It had no room for a texture somebody waits for ([`Card::refused`]).
+    refused: AtomicBool,
     /// What is left until textures go beside the card ([`limit::left`]), less what was made since that was looked at.
     left: AtomicI64,
     room: Mutex<Room>,
@@ -497,6 +500,7 @@ impl Card {
                 jobs: Mutex::default(),
                 frames: AtomicU64::new(0),
                 hurried: Mutex::default(),
+                refused: AtomicBool::new(false),
                 woken: [Event::new()?, Event::new()?],
                 adapter,
                 failures: Mutex::default(),
@@ -803,6 +807,11 @@ impl Card {
         let _ = unsafe { SetEvent(self.woken[0].0) };
     }
 
+    /// Whether the card had no room for a texture since this was asked last.
+    pub(super) fn refused(&self) -> bool {
+        self.refused.swap(false, Relaxed)
+    }
+
     /// Jobs for one list, those `pace` lets go.
     fn next(&self, pace: &mut Pace) -> Vec<Job> {
         let mut jobs = lock(&self.jobs);
@@ -822,6 +831,7 @@ impl Card {
         drop(jobs);
         let (now, mut full) = (Instant::now(), false);
         let (go, wait) = held_back(go, |j| j.handle, |j| pace.hurried.contains(&j.handle) || j.into.comes(now, &mut full));
+        self.refused.fetch_or(full, Relaxed);
         let mut jobs = lock(&self.jobs);
         wait.into_iter().rev().for_each(|j| jobs.push_front(j));
         go

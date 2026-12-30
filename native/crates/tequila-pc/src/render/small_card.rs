@@ -98,6 +98,12 @@ pub(super) fn patient() -> bool {
     here(&KEPT, "LARP_SMALL_AGAIN").is_some()
 }
 
+/// Of so many bytes nobody shows, those that stay when the card has just refused a texture somebody waits for. (Not all go at once: to let go of
+/// hundreds of textures in one turn takes time of its own.)
+pub(super) fn may_stay(kept: u64) -> u64 {
+    kept.saturating_sub(64 * MIB)
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Ask {
     /// It was asked for a moment ago.
@@ -133,6 +139,11 @@ mod tests {
     fn a_parts_own_word_comes_before_the_one_for_all() {
         assert!(!wanted(None, None) && wanted(None, Some("1")) && wanted(Some("on"), Some("0")) && !wanted(Some("0"), Some("1")));
         assert!(wanted(Some("what"), Some("1")), "a word nobody knows says nothing");
+    }
+
+    #[test]
+    fn a_refusal_takes_some_of_what_nobody_shows() {
+        assert_eq!([may_stay(200 * MIB), may_stay(64 * MIB), may_stay(MIB)], [136 * MIB, 0, 0]);
     }
 
     #[test]

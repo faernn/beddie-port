@@ -858,7 +858,11 @@ pub(crate) fn take() -> Vec<Op> {
     if refused == 0 {
         return ops;
     }
-    let (go, stay) = due(ops, crate::host::now_ms(), refused);
+    let now = crate::host::now_ms();
+    if !crate::beddie::again::makes_room(now, refused) {
+        return ops;
+    }
+    let (go, stay) = due(ops, now, refused);
     q.ops = stay;
     go
 }
@@ -2584,9 +2588,13 @@ fn due(ops: Vec<Op>, now: u64, refused: u64) -> (Vec<Op>, Vec<Op>) {
             Op::Upload { .. } | Op::GpuUpload { .. } => {}
         }
     }
+    // One word for each texture: it may be made while we look, and a later
+    // upload into it must not pass an earlier one.
+    let mut goes = std::collections::HashMap::new();
     ops.into_iter().partition(|op| match op {
         Op::Upload { into, .. } | Op::GpuUpload { into, .. } => {
-            needed.contains(&Arc::as_ptr(into)) || !into.holds_uploads(now, refused)
+            let at = Arc::as_ptr(into);
+            *goes.entry(at).or_insert_with(|| needed.contains(&at) || !into.holds_uploads(now, refused))
         }
         Op::Copy { .. } | Op::Shows { .. } => true,
     })
@@ -2619,7 +2627,9 @@ fn asked_later(job: &Allocation, who: Confirms) -> bool {
     if who == Confirms::Anyone {
         return queued();
     }
+    let slept = std::cell::Cell::new(false);
     let nap = |ms| {
+        slept.set(true);
         std::thread::sleep(std::time::Duration::from_millis(ms));
         crate::host::now_ms()
     };
@@ -2635,7 +2645,8 @@ fn asked_later(job: &Allocation, who: Confirms) -> bool {
     let made = rest.ask(crate::host::now_ms(), || hosted.made().is_none() && !hosted.unmade(), nap, || {
         hosted.make_early() != MadeEarly::NotMade
     });
-    ASKED_AGAIN[0].fetch_add(1, Relaxed);
+    // (While resting nobody asks.)
+    ASKED_AGAIN[0].fetch_add(u64::from(slept.get()), Relaxed);
     ASKED_AGAIN[1].fetch_add(u64::from(made), Relaxed);
     false
 }
@@ -3150,7 +3161,9 @@ impl Store {
             self.trim_to_limit(frame, 0);
             return;
         };
-        self.limit = limit;
+        // Beddie: a texture somebody wants comes before any that is only kept.
+        let room = crate::beddie::again::makes_room(crate::host::now_ms(), REFUSED_AT.load(Relaxed));
+        self.limit = if room { limit.min(crate::beddie::again::may_stay(self.kept_bytes)) } else { limit };
         self.trim_for_budget(frame, asked, kept_holes);
     }
 
@@ -3257,10 +3270,6 @@ fn kept_budget(figures: Option<crate::cardmem::Figures>, cap: Option<u64>) -> Op
     } else {
         asked
     };
-    // Beddie: a texture somebody wants comes before any that is only kept.
-    if crate::beddie::again::makes_room(crate::host::now_ms(), REFUSED_AT.load(Relaxed)) {
-        return Some((0, asked));
-    }
     Some((kept_limit(target, cap), asked))
 }
 

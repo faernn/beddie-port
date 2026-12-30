@@ -21,6 +21,14 @@ pub fn makes_room(now: u64, refused: u64) -> bool {
     refused != 0 && now.saturating_sub(refused) < ROOM_MS
 }
 
+/// Of `kept` bytes that nobody shows, those that may stay this frame while
+/// there is to be room. Not all go at once: letting go of hundreds of
+/// textures in one frame is a hitch of its own.
+pub fn may_stay(kept: u64) -> u64 {
+    const A_FRAME: u64 = 64 << 20;
+    kept.saturating_sub(A_FRAME)
+}
+
 /// Whether the bytes for a texture that is not made yet stay in the queue: the
 /// frame that sends them would ask for the texture, and its word is the last.
 /// `since`: when they were first held (0: not yet), which this notes.
@@ -98,6 +106,16 @@ mod tests {
         assert!(!makes_room(6000, 5000));
         // (Another thread's clock may be a little ahead.)
         assert!(makes_room(4999, 5000));
+    }
+
+    #[test]
+    fn what_is_kept_goes_within_a_few_frames_and_not_in_one() {
+        let (mut kept, mut frames) = (210u64 << 20, 0);
+        while kept > 0 {
+            assert!(kept - may_stay(kept) <= 64 << 20);
+            (kept, frames) = (may_stay(kept), frames + 1);
+        }
+        assert_eq!(frames, 4);
     }
 
     #[test]

@@ -1141,8 +1141,10 @@ impl Files {
     pub(crate) fn work(&self) {
         let mut worker = Worker::default();
         loop {
-            if worker.turn(&self.card, &mut |d| self.done(d)) {
-                self.trim();
+            let tidy = worker.turn(&self.card, &mut |d| self.done(d));
+            let refused = self.card.refused();
+            if tidy || refused {
+                self.trim(refused);
             }
             worker.wait(&self.card);
         }
@@ -1218,7 +1220,8 @@ impl Files {
     }
 
     /// Textures nobody shows go when the card has no room for them.
-    fn trim(&self) {
+    /// `refused`: the card had no room for a texture somebody waits for. Then some of what nobody shows goes, whatever the budget says.
+    fn trim(&self, refused: bool) {
         let budget = self.card.budget();
         let (_, spare) = self.card.memory();
         // (While some lie beside the card, those nobody shows go first.)
@@ -1232,6 +1235,7 @@ impl Files {
             crate::system::follow::card(needs, budget);
         }
         let most = kept_most(budget, spare, kept, beside, kept_asked());
+        let most = if refused { most.min(super::small_card::may_stay(kept)) } else { most };
         let gone = books.store.trim(most);
         self.counts.trimmed.fetch_add(gone, Relaxed);
     }
