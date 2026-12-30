@@ -1437,4 +1437,10 @@ export default {
   "Defender did not take the exclusions (another antivirus, or approval canceled).": "O Defender não aceitou as exclusões (outro antivírus ou aprovação cancelada).",
   "Smooth frame pacing": "Ritmo de quadros estável",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "Mantém os quadros em intervalos regulares quando o jogo roda abaixo do limite de quadros por segundo. Pode aumentar um pouco o atraso de entrada.",
+  "Speed": "Velocidade",
+  "Picture": "Imagem",
+  "Your own settings": "Suas configurações",
+  "Previous look": "Visual anterior",
+  "Next look": "Próximo visual",
+  "of {0} mods on": "de {0} mods ativos",
 } satisfies Record<string, string>

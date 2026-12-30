@@ -27,7 +27,8 @@ export function lastVram(): Kept | null {
 export const vramVerdict = ({ peakMb, budgetMb, over }: MeasuredVram): 'fits' | 'tight' | 'over' =>
   peakMb > budgetMb ? 'over' : over >= 0.3 ? 'tight' : 'fits'
 
-export function renderMeasuredVram(): string {
+/** `brief` leaves the advice out, for the narrow box on Play. */
+export function renderMeasuredVram(brief = false): string {
   const last = lastVram()
   if (!last) {
     return `<div class="fit-meter"><div class="fit-summary"><strong>${tx('VRAM in your last game')}</strong></div>
@@ -46,7 +47,7 @@ export function renderMeasuredVram(): string {
       <span>${tx('At most {0} of {1} GB', gb(last.peakMb), gb(last.budgetMb))}</span>
     </div>
     <div class="fit-track" aria-hidden="true" style="--limit:${100 * last.budgetMb / scale}%"><i style="width:${100 * last.peakMb / scale}%;--shade:78%"></i></div>
-    <div class="fit-reason">${says}</div>
-    ${last.settings === graphicsSnapshot() ? '' : `<div>${tx('You changed settings since. The next game measures again.')}</div>`}
+    ${brief ? '' : `<div class="fit-reason">${says}</div>`}
+    ${brief || last.settings === graphicsSnapshot() ? '' : `<div>${tx('You changed settings since. The next game measures again.')}</div>`}
   </div>`
 }

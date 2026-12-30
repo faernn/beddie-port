@@ -1599,4 +1599,10 @@ export default {
   "Defender did not take the exclusions (another antivirus, or approval canceled).": "Defender が除外を受け付けませんでした（別のウイルス対策ソフト、または承認の取り消し）。",
   "Smooth frame pacing": "フレーム間隔の安定化",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "フレームレートが上限に届かないとき、フレームの間隔を均等に保ちます。入力遅延がわずかに増えることがあります。",
+  "Speed": "速度",
+  "Picture": "画質",
+  "Your own settings": "独自の設定",
+  "Previous look": "前のプリセット",
+  "Next look": "次のプリセット",
+  "of {0} mods on": "/ {0} 個のMODが有効",
 } satisfies Record<string, string>

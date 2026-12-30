@@ -1437,4 +1437,10 @@ export default {
   "Defender did not take the exclusions (another antivirus, or approval canceled).": "Defender nie przyjął wyjątków (inny antywirus lub anulowana zgoda).",
   "Smooth frame pacing": "Równe tempo klatek",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "Utrzymuje równe odstępy między klatkami, gdy gra działa poniżej limitu FPS. Może nieco zwiększyć opóźnienie sterowania.",
+  "Speed": "Szybkość",
+  "Picture": "Obraz",
+  "Your own settings": "Twoje ustawienia",
+  "Previous look": "Poprzedni wygląd",
+  "Next look": "Następny wygląd",
+  "of {0} mods on": "z {0} modów włączonych",
 } satisfies Record<string, string>

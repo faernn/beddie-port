@@ -1437,4 +1437,10 @@ export default {
   "Defender did not take the exclusions (another antivirus, or approval canceled).": "لم يقبل Defender الاستثناءات (برنامج مكافحة فيروسات آخر أو أُلغيت الموافقة).",
   "Smooth frame pacing": "انتظام عرض الإطارات",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "يحافظ على تباعد منتظم بين الإطارات عندما تعمل اللعبة دون الحد الأقصى لمعدل الإطارات. قد يزيد تأخر الإدخال قليلًا.",
+  "Speed": "السرعة",
+  "Picture": "الصورة",
+  "Your own settings": "إعداداتك الخاصة",
+  "Previous look": "المظهر السابق",
+  "Next look": "المظهر التالي",
+  "of {0} mods on": "من {0} تعديلات مفعّلة",
 } satisfies Record<string, string>

@@ -1650,4 +1650,10 @@ export default {
   "Defender did not take the exclusions (another antivirus, or approval canceled).": "Defender가 제외 항목을 받아들이지 않았습니다(다른 백신 프로그램 또는 승인 취소).",
   "Smooth frame pacing": "프레임 간격 안정화",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "게임이 프레임 상한보다 낮게 실행될 때 프레임 간격을 고르게 유지합니다. 입력 지연이 조금 늘어날 수 있습니다.",
+  "Speed": "속도",
+  "Picture": "화질",
+  "Your own settings": "내 설정",
+  "Previous look": "이전 프리셋",
+  "Next look": "다음 프리셋",
+  "of {0} mods on": "/ {0}개 모드 켜짐",
 } satisfies Record<string, string>

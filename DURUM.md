@@ -15,6 +15,7 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 - [x] 5 inceleme turu: `TUR-1.md` ... `TUR-5.md`
 - [x] Xiaohu 4.1.2 incelendi, önerilen fikirler yazıldı (`FIKIRLER-XIAOHU.md`): `LARP_BEDDIE_STEADY`, `_KEEP`, `_AGAIN`, `_CORES`, native'de `LARP_SMALL_AGAIN`
 - [x] 3 inceleme turu daha: `TUR-6.md`, `TUR-7.md`, `TUR-8.md`
+- [x] Launcher'ın beş sayfası yeni tasarımda (`launcher/src/night.css`): Oyna, Ayarlar, Kayıtlar, Modlar, Sistem; ilk kurulum, çökme ve tuş atama da uyumlu
 - [x] Native'in oyun içi F9, F10, uyarı ve shader ilerleme panelleri Beddie'nin (eskileri: `LARP_NATIVE_TEQUILA_PANELS=1`)
 
 `LARP_BEDDIE_NATIVE=1` klasik motordaki altı parçayı birden açar. Bir parçayı ayrı kapatmak için onun adını `0` yap (örnek: `LARP_BEDDIE_CORES=0`). Hepsi varsayılan kapalı.
@@ -26,7 +27,8 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 | `larp-gpu` | 2834 | 85 + 1 çökme | aynı testler |
 | `larp-hle` | 917 | 8 | aynı testler |
 | `tequila-pc` | 1284 | 14 | aynı testler |
-| launcher (Tur 5'ten beri değişmedi, yeniden çalıştırılmadı) | 676 | 15 | aynı testler |
+| launcher Rust (yeni tasarımdan sonra çalıştırılmadı) | 676 | 15 | aynı testler |
+| launcher sayfa testleri (JS) | 146 | 154 | aynı testler |
 
 Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Windows'ta görülecek. MSVC tür denetimi geçti. Bütün Beddie anahtarları açıkken `larp-gpu`'da 6 eski test daha düşer, nedeni `TUR-7.md`'de.
 
@@ -35,6 +37,7 @@ Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Wi
 **Yapılmadı:** gerçek Windows derlemesi, gerçek ekran kartı, oyun. FPS veya takılma kazancı ölçülmedi.
 
 ## Kaldı (bilgisayarda, sırayla)
+0. [ ] Yeni launcher tasarımını Windows'ta aç, sayfalara bak (yalnız tarayıcıda sahte verilerle görüldü)
 1. [ ] Windows'ta derle; `larp-gpu`, `larp-launcher`, `tequila-pc`, `beddie-native` testlerini çalıştır
 2. [ ] Kartta sahte dokularla kısa kopya testi (`LARP_BEDDIE_FINER`), görüntü bozulmadan aynı baytlar gelmeli
 3. [ ] Ayrı klasöre deneme paketi, native parçaları içinde

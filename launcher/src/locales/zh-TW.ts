@@ -1674,4 +1674,10 @@ export default {
   "Defender did not take the exclusions (another antivirus, or approval canceled).": "Defender 未接受排除項目（有其他防毒軟體，或已取消授權）。",
   "Smooth frame pacing": "平滑影格間隔",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "當遊戲影格率低於上限時，讓每個影格的間隔保持均勻。可能會略微增加輸入延遲。",
+  "Speed": "速度",
+  "Picture": "畫面",
+  "Your own settings": "自訂設定",
+  "Previous look": "上一個預設",
+  "Next look": "下一個預設",
+  "of {0} mods on": "/ {0} 個模組已啟用",
 } satisfies Record<string, string>

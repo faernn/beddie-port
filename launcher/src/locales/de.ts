@@ -1437,4 +1437,10 @@ export default {
   "Defender did not take the exclusions (another antivirus, or approval canceled).": "Defender hat die Ausnahmen nicht übernommen (anderes Antivirenprogramm oder Bestätigung abgebrochen).",
   "Smooth frame pacing": "Gleichmäßige Bildausgabe",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "Verteilt Bilder gleichmäßig, wenn das Spiel unter dem Bildratenlimit läuft. Kann die Eingabeverzögerung leicht erhöhen.",
+  "Speed": "Tempo",
+  "Picture": "Bild",
+  "Your own settings": "Eigene Einstellungen",
+  "Previous look": "Vorheriger Look",
+  "Next look": "Nächster Look",
+  "of {0} mods on": "von {0} Mods aktiv",
 } satisfies Record<string, string>

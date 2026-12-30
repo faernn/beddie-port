@@ -53,7 +53,7 @@ class LauncherState {
   packages: Package[] = []
   runtimesChecked = false
   /** The component list stays folded while every recommended file is in place. */
-  runtimesOpen = false
+  runtimesOpen = true
   runtimeRequest = 0
   settingsRequest = 0
   cacheEdit: CacheEdit | undefined

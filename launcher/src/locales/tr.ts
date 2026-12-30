@@ -1444,4 +1444,10 @@ export default {
   "Defender did not take the exclusions (another antivirus, or approval canceled).": "Defender istisnaları almadı (başka bir antivirüs var ya da onay iptal edildi).",
   "Smooth frame pacing": "Düzenli kare aralığı",
   "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.": "Oyun kare hızı sınırının altında çalışırken kareler arasındaki süreyi eşit tutar. Giriş gecikmesini biraz artırabilir.",
+  "Speed": "Hız",
+  "Picture": "Görüntü",
+  "Your own settings": "Kendi ayarların",
+  "Previous look": "Önceki görünüm",
+  "Next look": "Sonraki görünüm",
+  "of {0} mods on": "/ {0} mod açık",
 } satisfies Record<string, string>

@@ -19,3 +19,6 @@
 - **Native F9/F10:** Tequila'nın panelleriydi. Yerine Beddie'nin kendi kütüphanesi `crates/larp-overlay` bağlandı, kopyası çıkarılmadı. `LARP_NATIVE_TEQUILA_PANELS=1` eskisini geri getirir.
 - **Native F10'un farkları:** Ayarların açıklamaları native'in kendi tanımlarından gelir, çünkü iki motorun ayarları aynı değil. F10 boyutu sabit (%100), saydamlık %40'ın altına inmez, sağ tık geri adım atmaz.
 - **F9'da ölçülmeyen:** Kopyalanan MB ve Frame Warp'ın kart süresi native'de ölçülmüyor, uydurulmadı, gösterilmiyor. F9 saniyede 4, F10'daki sayılar saniyede 1 kez yenilenir.
+- **Launcher tasarımı:** Onaylanan "tam manzara" taslağı ayrı bir dosyada (`night.css`), eski stillerin üstüne gelir. Varsayılan renkler F9/F10'un siyahı ve moru oldu. Açık renkli temalarda manzara gösterilmez.
+- **Taslaktan farklar:** "Tahmini VRAM" yerine son oyunda ölçülen değer gösterilir, çünkü tahmin 6 GB kartlarda yanlış çıkıyor. Alt çubuktaki tuş ipuçları konmadı, o tuşlar launcher'da yok. Kayıt yuvası başına tarih de yok, yalnız yuva sayısı ve en yeni tarih var.
+- **Hız ve Görüntü çubukları:** Hazır ayarların birbirine göre sırası, ölçüm değil.

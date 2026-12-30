@@ -2,7 +2,7 @@
  * Beddie 2.0: a sunset night behind, the crocodile logo's neon only on what is chosen.
  * Loaded last, over VODKA's shell. Colours come from the theme tokens where they
  * can, so every palette still works; the neon gradient is the logo's own.
- * The look cards and the Play button keep the lean (--slant), the rest is round.
+ * night.css, after it, draws the pages themselves: the scene, the cards and the foot.
  * ============================================================================ */
 
 @font-face {
@@ -326,60 +326,6 @@ html[dir="rtl"] {
   border-color: #ff2d95;
 }
 
-/* Play: the heading stands at the left of the looks, as in the logo's poster */
-.app-frame[data-tab="Play"] {
-  display: grid;
-  grid-template-columns: 290px minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-}
-
-.app-frame[data-tab="Play"] > :is(.top-nav, .foot, .update-banner) {
-  grid-column: 1 / -1;
-}
-
-.app-frame[data-tab="Play"] > .hero {
-  grid-column: 1;
-  grid-row: 2;
-  align-self: center;
-  min-height: 0;
-  padding-block: 0 24px;
-  padding-inline: 48px 24px;
-}
-
-.app-frame[data-tab="Play"] > .canvas {
-  grid-column: 2;
-  grid-row: 2;
-  min-height: 0;
-}
-
-.app-frame[data-tab="Play"] .hero .page-title {
-  font-size: 32px;
-  font-weight: 850;
-  line-height: 1.08;
-  text-wrap: balance;
-}
-
-.app-frame[data-tab="Play"] .hero .page-title::after {
-  content: "";
-  display: block;
-  width: 72px;
-  height: 3px;
-  margin-top: 14px;
-  border-radius: 2px;
-  background: var(--neon);
-}
-
-.app-frame[data-tab="Play"] .hero .page-meta {
-  margin-top: 16px;
-  color: var(--fg-muted);
-  font-size: 15px;
-  line-height: 1.55;
-}
-
-.app-frame[data-tab="Play"] .hero .facts-bar {
-  margin-top: 22px;
-}
-
 /* Page */
 .canvas {
   background: none;
@@ -402,15 +348,6 @@ html[dir="rtl"] {
 
 #setup-recheck[hidden] {
   display: none;
-}
-
-.app-frame[data-tab="Play"] .canvas-inner {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding-block: 8px 10px;
-  padding-inline: 6px 34px;
 }
 
 .play-stack .sync-pill {
@@ -445,209 +382,6 @@ html[dir="rtl"] {
 
 :is(.play-advice, #update-banner, .callout):not([hidden]) {
   border-radius: 14px;
-}
-
-/* Four looks to pick from; the chosen one opens up and glows */
-.look-cards {
-  display: flex;
-  gap: 18px;
-  height: 268px;
-  margin-inline: 24px 12px;
-}
-
-.look-card {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 14px;
-  background: #0d0b12;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
-  color: #f7f1fc;
-  text-align: start;
-  transform: skewX(var(--slant));
-  cursor: pointer;
-  transition: flex-grow 260ms var(--ease), box-shadow 200ms var(--ease);
-}
-
-.look-card:hover:not([aria-checked="true"]) {
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.26);
-}
-
-.look-card[aria-checked="true"] {
-  flex-grow: 1.45;
-  z-index: 1;
-  box-shadow:
-    0 0 0 2px #fff4fb,
-    0 0 22px rgb(255 45 149 / 0.3);
-}
-
-.look-card:focus-visible {
-  outline: 2px solid #ffd21a;
-  outline-offset: 5px;
-}
-
-.look-in {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-}
-
-.look-art {
-  position: absolute;
-  inset: 0 -44px;
-  transform: skewX(var(--unslant));
-  background: center / cover no-repeat;
-  filter: saturate(0.8) brightness(0.7);
-  transition: filter 200ms var(--ease);
-}
-
-.look-card:is(:hover, [aria-checked="true"]) .look-art {
-  filter: none;
-}
-
-.look-card[data-profile="smooth"] .look-art { background-image: url(./assets/look-1.svg); }
-.look-card[data-profile="balanced"] .look-art { background-image: url(./assets/look-2.svg); }
-.look-card[data-profile="sharp"] .look-art { background-image: url(./assets/look-3.svg); }
-.look-card[data-profile="console"] .look-art { background-image: url(./assets/look-4.svg); }
-
-/* Four looks: the chosen one opens wider so that the others keep their names. */
-.look-cards.four .look-card[aria-checked="true"] {
-  flex-grow: 1.5;
-}
-
-.look-cards.four .look-card:not([aria-checked="true"]) .look-text {
-  padding-inline: 42px 64px;
-}
-
-.look-cards.four .look-card:not([aria-checked="true"]) small {
-  font-size: 13px;
-}
-
-/* A long badge ("Not recommended for this PC") stays on one line in a narrow card. */
-.look-badge {
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.look-cards.four .look-card:not([aria-checked="true"]) .look-badge {
-  font-size: 11px;
-  padding-inline: 7px;
-}
-
-.look-cards.four .look-card:not([aria-checked="true"]) strong {
-  font-size: 19px;
-}
-
-/* The pictures are dark in every palette, so their text is always light. */
-.look-text {
-  position: absolute;
-  inset: 0 -44px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 6px;
-  padding: 18px 70px 20px 46px;
-  background: linear-gradient(transparent 36%, rgb(12 6 22 / 0.94) 86%);
-  transform: skewX(var(--unslant));
-}
-
-html[dir="rtl"] .look-text {
-  padding-inline: 48px 78px;
-}
-
-.look-text strong {
-  font-size: 20px;
-  font-style: italic;
-  font-weight: 850;
-  line-height: 1.1;
-  text-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
-}
-
-/* Which of the four the launcher would pick for this PC. */
-.look-badge {
-  align-self: flex-start;
-  margin-bottom: 4px;
-  padding: 3px 9px;
-  border-radius: 5px;
-  background: var(--neon-warm);
-  color: #1b0511;
-  font-size: 12px;
-  font-style: italic;
-  font-weight: 800;
-  line-height: 1.25;
-  transform: skewX(var(--slant));
-}
-
-/* The console look on a card with too little memory for it. */
-.look-badge.too-heavy {
-  background: rgb(18 10 31 / 0.82);
-  box-shadow: inset 0 0 0 1.5px #ffd21a;
-  color: #ffd21a;
-}
-
-.look-text small {
-  color: #d9d3e2;
-  font-size: 13.5px;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.look-card[aria-checked="true"] .look-text {
-  padding: 20px 56px 22px;
-  background: linear-gradient(transparent 30%, rgb(8 6 12 / 0.92) 80%);
-}
-
-.look-card[aria-checked="true"] strong {
-  font-size: 30px;
-  line-height: 1;
-}
-
-.look-card[aria-checked="true"] small {
-  font-size: 14px;
-}
-
-/* The cards say what a look is for, not its settings: those are in Settings. */
-.look-tags,
-.look-card[aria-checked="true"] .look-tags {
-  display: none;
-}
-
-.look-tags span {
-  direction: ltr;
-  unicode-bidi: isolate;
-  padding: 4px 10px;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  border-radius: 7px;
-  background: rgb(18 10 31 / 0.82);
-  font-size: 12px;
-  font-style: italic;
-  font-weight: 700;
-}
-
-/* Keep the page still while a note needs room beside the cards. */
-#quick-graphics-body:has(.quick-runtime) .look-cards {
-  height: 240px;
-}
-
-.play-stack:has(:is(.play-advice, #update-banner):not([hidden])) #quick-graphics-body .look-cards {
-  height: 190px;
-}
-
-.play-stack:has(:is(.play-advice, #update-banner):not([hidden])) .look-card[aria-checked="true"] .look-text {
-  padding-block: 10px;
-}
-
-.play-stack:has(:is(.play-advice, #update-banner):not([hidden])) .look-tags span:nth-child(n + 3) {
-  display: none;
-}
-
-.play-stack:has(:is(.play-advice, #update-banner):not([hidden])) .look-card[aria-checked="true"] strong {
-  font-size: 24px;
 }
 
 .play-stack .quick-runtime {
@@ -908,11 +642,6 @@ html[dir="rtl"] .foot-box:first-child .foot-in {
   flex: none;
 }
 
-/* Its own strip over the bar, so a small window never puts it on the cards. */
-.app-frame[data-tab="Play"] .foot {
-  margin-block-start: 58px;
-}
-
 .app-frame:not([data-tab="Play"]) .fluxer-join {
   display: none;
 }
@@ -1057,38 +786,6 @@ html[dir="rtl"] :is(.card-title, .page-title, .look-text strong, .btn-launch, .l
     min-width: 160px;
     font-size: 22px;
   }
-
-  .app-frame[data-tab="Play"] {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-  }
-
-  .app-frame[data-tab="Play"] > .hero {
-    grid-row: 2;
-    padding: 0 34px 8px;
-  }
-
-  .app-frame[data-tab="Play"] > .canvas {
-    grid-column: 1;
-    grid-row: 3;
-  }
-
-  .app-frame[data-tab="Play"] .hero .page-title {
-    font-size: 32px;
-  }
-
-  .app-frame[data-tab="Play"] .hero .page-title::after {
-    margin-top: 8px;
-  }
-
-  .app-frame[data-tab="Play"] .hero .page-meta {
-    margin-top: 8px;
-    font-size: 15px;
-  }
-
-  .look-cards {
-    height: 236px;
-  }
 }
 
 @media (max-width: 900px) {
@@ -1111,18 +808,12 @@ html[dir="rtl"] :is(.card-title, .page-title, .look-text strong, .btn-launch, .l
     display: none;
   }
 
-  .look-cards {
-    margin-inline: 26px;
-    gap: 8px;
-  }
-
   .foot .btn-launch {
     min-width: 150px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .look-card,
   .top-tab {
     transition: none;
   }

@@ -30,6 +30,7 @@ import { type LogLine, type ProcessKind } from '../types'
 import { esc } from '../ui'
 import { type Page, views } from '../views'
 import { renderFitHint } from '../vram-fit'
+import { renderMeasuredVram } from '../vram-measured'
 import { firstRunSubtitle, renderFirstRunSetup, showFirstRun, updateFirstRunActions } from './first-run'
 
 function resetLiveMetrics(kind: ProcessKind): void {
@@ -108,6 +109,12 @@ function isPlaying(): boolean {
   return !!state.process?.active && state.process.kind === 'play'
 }
 
+/** Which face Play wears: the first run and a crash need room for their own text. */
+export function playMode(): 'look' | 'playing' | 'other' {
+  if (isPlaying()) return 'playing'
+  return showFirstRun() || state.process?.crash ? 'other' : 'look'
+}
+
 function playHeading(): [string, string] {
   if (isPlaying()) {
     const total = playtimeText()
@@ -168,22 +175,59 @@ const presetNotes: Record<string, string> = {
   console: 'Close to a PS5 Pro. Made for cards with 16 GB of VRAM.',
 }
 
+// How the looks stand to each other, out of 5. No frame rate: that is the PC's to say.
+const presetLevels: Record<string, { speed: number; picture: number }> = {
+  smooth: { speed: 5, picture: 2 },
+  balanced: { speed: 4, picture: 3 },
+  sharp: { speed: 3, picture: 4 },
+  console: { speed: 1, picture: 5 },
+}
+
+/** The look in use, or nothing when the player's own settings match none of them. */
+export function currentLook() {
+  return state.settingsLoaded ? graphicsPresets().find(matchesPreset) : undefined
+}
+
+function renderLevel(label: string, level: number): string {
+  return `<div class="look-meter" role="img" aria-label="${tx(label)} ${level}/5">
+    <strong>${tx(label)}</strong><span class="look-level" style="--level:${level * 20}%"></span>
+  </div>`
+}
+
 function renderPresetCards(): string {
   const presets = graphicsPresets()
   const current = presets.find(matchesPreset)
   const entry = current ?? presets.find(item => item.recommended)
   const known = !!state.hardware?.vramBytes
-  return `<div class="look-cards${presets.length > 3 ? ' four' : ''}" role="radiogroup" aria-label="${tx('Preset')}">${presets.map(item => `
-    <button type="button" class="look-card" role="radio" id="graphics-${item.id}" data-action="graphics-preset"
-      data-profile="${item.id}" title="${esc(item.description)}" aria-checked="${item === current}"
-      tabindex="${item === entry ? 0 : -1}"${state.hardwarePending ? ' disabled' : ''}>
-      <span class="look-in"><span class="look-art"></span><span class="look-text">
-        ${item.recommended && known ? `<span class="look-badge">${tx('Best for this PC')}</span>` : ''}
-        ${item.tooHeavy && known ? `<span class="look-badge too-heavy">${tx('Not recommended for this PC')}</span>` : ''}
-        <strong>${tx(item.label)}</strong><small>${tx(presetNotes[item.id])}</small>
-        <span class="look-tags">${item.tags.map(tag => `<span>${esc(tag)}</span>`).join('')}</span>
-      </span></span>
-    </button>`).join('')}</div>`
+  const at = presets.findIndex(item => item === current)
+  const name = current ? t(current.label) : t('Your own settings')
+  const level = current && presetLevels[current.id]
+  const locked = state.hardwarePending ? ' disabled' : ''
+  const step = (id: string, label: string, by: number): string => {
+    // With no look chosen, both arrows go to the one that suits this PC.
+    const to = at < 0 ? entry ?? presets[0] : presets[(at + by + presets.length) % presets.length]
+    return `<button type="button" class="look-step" id="look-${id}" data-action="graphics-preset" data-profile="${to.id}"
+      title="${tx(label)}" aria-label="${tx(label)}"${locked}>${icons.chevron}</button>`
+  }
+  const badge = !known ? '' : current?.recommended ? `<span class="look-badge">${tx('Best for this PC')}</span>`
+    : current?.tooHeavy ? `<span class="look-badge too-heavy">${tx('Not recommended for this PC')}</span>` : ''
+  return `<div class="look-stage">
+    <div class="look-top">${badge}</div>
+    <div class="look-title">
+      ${step('prev', 'Previous look', -1)}
+      <strong class="look-name" style="--letters:${Math.max(4, [...name].length)}">${esc(name)}</strong>
+      ${step('next', 'Next look', 1)}
+    </div>
+    <div class="look-cards" role="radiogroup" aria-label="${tx('Preset')}">${presets.map(item => `
+      <button type="button" class="look-card" role="radio" id="graphics-${item.id}" data-action="graphics-preset"
+        data-profile="${item.id}" title="${esc(item.description)}" aria-checked="${item === current}"
+        tabindex="${item === entry ? 0 : -1}"${locked}>${tx(item.label)}</button>`).join('')}</div>
+    <p class="look-about">${current ? tx(presetNotes[current.id]) : ''}</p>
+    <div class="look-meters">
+      ${level ? renderLevel('Speed', level.speed) + renderLevel('Picture', level.picture) : ''}
+      ${renderMeasuredVram(true)}
+    </div>
+  </div>`
 }
 
 function renderQuickGraphicsInner(): string {
