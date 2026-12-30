@@ -671,6 +671,18 @@ impl Hosted {
         Arc::new(h)
     }
 
+    /// Of `shape`'s levels and slices, with no texture behind it.
+    #[cfg(test)]
+    pub(crate) fn of_shape_for_test(shape: &Shape) -> Arc<Self> {
+        let desc = D3D12_RESOURCE_DESC {
+            Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+            MipLevels: shape.levels as u16,
+            DepthOrArraySize: shape.layout.slices as u16,
+            ..Default::default()
+        };
+        Arc::new(Self::described(desc, shape.desc, MIP_HANDLE))
+    }
+
     #[cfg(test)]
     pub(crate) fn failed_for_test(&self) {
         assert!(self.made.set(None).is_ok());

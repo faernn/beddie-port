@@ -383,8 +383,40 @@ struct Change {
     /// the texture's hashes.
     found: bool,
     found_hashes: Option<Arc<Hashes>>,
+    /// Its levels come out of a finer texture of the same content that is on
+    /// the card ([`Store::find_finer`]): the change reads nothing either (but
+    /// with [`kept_check`]), and is one of that texture's users until it is
+    /// complete or dropped.
+    finer: Option<Finer>,
     /// With [`kept_check`]: the hashes of the pieces its reads brought.
     hashes: Hashes,
+}
+
+impl Change {
+    /// Whether its texture is filled with no read: it was found in the
+    /// store, or is copied out of one that was.
+    fn answered(&self) -> bool {
+        self.found || self.finer.is_some()
+    }
+
+    /// The store's textures it uses are let go: it will not complete.
+    fn let_go(&self, store: &mut Store) {
+        if self.found && let (Some(name), Some(hosted)) = (self.name, &self.hosted) {
+            store.release(name, hosted);
+        }
+        if let Some(from) = &self.finer {
+            store.release(from.name, &from.hosted);
+        }
+    }
+}
+
+/// A finer texture a change's levels are copied out of, on the card.
+struct Finer {
+    name: Name,
+    hosted: Arc<Hosted>,
+    /// Every piece of the change's levels: (its subresource there, in the
+    /// change's own texture).
+    subresources: Vec<(u32, u32)>,
 }
 
 /// A handle's record.
@@ -863,6 +895,18 @@ fn record_in(slots: &mut [Slot], handle: u64) -> Result<&mut Record, usize> {
 /// with the store's texture of its name if it has one (no read), else a
 /// texture of its own.
 fn open_change(store: &mut Store, r: &mut Record, first: u32, new: (u32, u32)) {
+    open_change_with(store, r, first, new, copies_from_finer(), |hosted| hosted.made().is_some());
+}
+
+/// `LARP_BEDDIE_FINER` (or all of `LARP_BEDDIE_NATIVE`): off by default.
+fn copies_from_finer() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| crate::beddie::asked(crate::beddie::FINER))
+}
+
+fn open_change_with(
+    store: &mut Store, r: &mut Record, first: u32, new: (u32, u32), from_finer: bool, made: impl Fn(&Hosted) -> bool,
+) {
     let shape = crate::texevents::handle_shape(&r.key, first);
     let name = r.range.content.filter(|_| !r.range.cpu_read).map(|c| Name { path: c.path, index: c.index, first });
     let found = match (&shape, name) {
@@ -883,6 +927,17 @@ fn open_change(store: &mut Store, r: &mut Record, first: u32, new: (u32, u32)) {
             }
             (h, false, None)
         }
+    };
+    // A drop reads nothing as it is: only what would be read is looked for.
+    let mut found_hashes = found_hashes;
+    let finer = match (&shape, &hosted, name) {
+        (Some(shape), Some(hosted), Some(name)) if from_finer && !found && new.0 < new.1 => {
+            store.find_finer(name, &r.key, shape, hosted, made).map(|(finer, hashes)| {
+                found_hashes = hashes;
+                finer
+            })
+        }
+        _ => None,
     };
     if shape.is_none() {
         premise(PLACE, || {
@@ -908,6 +963,7 @@ fn open_change(store: &mut Store, r: &mut Record, first: u32, new: (u32, u32)) {
         name,
         found,
         found_hashes,
+        finer,
         hashes: Hashes::new(),
     });
 }
@@ -1115,7 +1171,7 @@ pub fn set_levels(handle: u64, first: u32) {
 /// before ([`read_into`] counts it).
 pub fn wants_reads(handle: u64) -> bool {
     with_mips_read(|m| match m.map(|m| mip_record_ref(m, handle)) {
-        Some(Ok(r)) => kept_check() || !r.changes.back().is_some_and(|c| !c.issued && c.found),
+        Some(Ok(r)) => kept_check() || !r.changes.back().is_some_and(|c| !c.issued && c.answered()),
         _ => true,
     })
 }
@@ -1159,7 +1215,7 @@ pub fn read_into(handle: u64, offset: u64, len: u64) -> *mut u8 {
                 match r.changes.back_mut().filter(|c| !c.issued) {
                     // A change answered from the store: read only for the
                     // check, which the change does not wait for.
-                    Some(c) if c.found => {
+                    Some(c) if c.answered() => {
                         if let (true, Some(name), Some(shape), Some(hosted)) =
                             (kept_check(), c.name, c.shape.clone(), c.hosted.clone())
                         {
@@ -1267,10 +1323,8 @@ pub fn release(handle: u64) {
 /// The store's textures `r` uses (its found changes', the one it shows) are
 /// let go: those no other user holds are kept ([`Store::release`]).
 fn let_go(store: &mut Store, r: &Record) {
-    for c in r.changes.iter().filter(|c| c.found) {
-        if let (Some(name), Some(hosted)) = (c.name, &c.hosted) {
-            store.release(name, hosted);
-        }
+    for c in &r.changes {
+        c.let_go(store);
     }
     if let (Some(name), Some((_, _, hosted))) = (r.shown_name, &r.shown) {
         store.release(name, hosted);
@@ -2500,10 +2554,8 @@ fn confirm_allocations(mut pending: Option<Allocation>) {
             }
             if failed {
                 add(EARLY_PANICKED, 1);
-                if let Some(c) = r.changes.pop_front()
-                    && c.found && let Some(name) = c.name
-                {
-                    m.store.release(name, &job.hosted);
+                if let Some(c) = r.changes.pop_front() {
+                    c.let_go(&mut m.store);
                 }
             }
             advance_ready(&mut m.store, job.handle, r)
@@ -2540,7 +2592,7 @@ fn advance_until(
 ) -> Option<Allocation> {
     while let Some(c) = r.changes.front_mut().filter(|c| c.issued && c.open == 0) {
         let drop_only = c.new.0 == c.new.1;
-        if !c.found {
+        if !c.answered() {
             let shown = r.shown.as_ref().map(|(base, ..)| *base);
             // A failed growth can leave the actual source coarser than the
             // target. A delta relying on missing levels cannot replace it.
@@ -2560,7 +2612,7 @@ fn advance_until(
         {
             // A failed slice has already ruled this change out. Do not
             // wait for or initiate allocation on the storage thread.
-            if !c.found && let Some(shape) = &c.shape {
+            if !c.answered() && let Some(shape) = &c.shape {
                 let layout = shape.layout();
                 let volume = layout.desc.dimension == larp_formats::texture::Dimension::Tex3d;
                 if (volume || r.shown_whole)
@@ -2574,6 +2626,8 @@ fn advance_until(
             // Keep reads_pending true and this FIFO head exclusively ours
             // while the lock is released. Later changes cannot pass it.
             c.open = 1;
+            // (A copy out of a finer texture has no read to hide it either.)
+            let drop_only = drop_only || c.finer.is_some();
             return Some(Allocation { handle, id: c.id, hosted: hosted.clone(), drop_only });
         }
         let Some(c) = r.changes.pop_front() else { break };
@@ -2607,11 +2661,27 @@ fn complete(
     c: Change,
     show: impl FnOnce(u64, &Record, u32, Arc<Shape>, Arc<Hosted>, Vec<Op>),
 ) {
+    if c.hosted.as_ref().is_some_and(|hosted| hosted.unmade()) {
+        c.let_go(store);
+        return;
+    }
     let (Some(shape), Some(hosted)) = (c.shape, c.hosted) else { return };
-    if hosted.unmade() {
-        if c.found && let Some(name) = c.name {
-            store.release(name, &hosted);
+    if let Some(from) = c.finer {
+        // Every level it has comes with this one copy, whatever the handle
+        // shows. The finer texture's own fill was queued before it entered
+        // the store, so this copy follows it (module comment, "Kept
+        // textures": the order).
+        add(FROM_FINER, 1);
+        let ops = vec![Op::Copy { from: from.hosted.clone(), into: hosted.clone(), subresources: from.subresources }];
+        show(handle, r, c.first, shape.clone(), hosted.clone(), ops);
+        let hashes = c.found_hashes;
+        let indexed = c.name.filter(|&name| store.enter(name, r.key, &hosted, hashes.clone()));
+        store.release(from.name, &from.hosted);
+        if let (Some(old_name), Some((_, _, old))) = (r.shown_name, &r.shown) {
+            store.release(old_name, old);
         }
+        r.shown = Some((c.first, shape, hosted));
+        (r.shown_name, r.shown_whole, r.shown_hashes) = (indexed, true, hashes);
         return;
     }
     if c.found {
@@ -2856,6 +2926,40 @@ impl Store {
         }
         s.users += 1;
         Some((s.hosted.clone(), s.hashes.clone()))
+    }
+
+    /// The nearest finer texture of `name`'s content, for a change that
+    /// brings the levels of `shape` into `hosted` and found none of its own
+    /// name: now one of its users, with its hashes. None where no such one
+    /// holds every piece, or `made` says the host has not made it.
+    fn find_finer(
+        &mut self, name: Name, key: &[u32; 14], shape: &Shape, hosted: &Hosted, made: impl Fn(&Hosted) -> bool,
+    ) -> Option<(Finer, Option<Arc<Hashes>>)> {
+        let wanted = name.first;
+        let first = crate::beddie::finer::nearest(wanted, |first| {
+            self.by_name.get(&Name { first, ..name }).is_some_and(|s| s.key == *key && made(&s.hosted))
+        })?;
+        let name = Name { first, ..name };
+        let source = crate::texevents::handle_shape(key, first)?;
+        let layout = shape.layout();
+        let three_d = layout.desc.dimension == larp_formats::texture::Dimension::Tex3d;
+        let slices = if three_d { 1 } else { layout.slices };
+        let s = self.by_name.get_mut(&name)?;
+        let subresources: Vec<_> = (wanted..layout.desc.mips)
+            .flat_map(|level| (0..slices).map(move |slice| (level, slice)))
+            .map(|(level, slice)| {
+                Some((subresource(&source, &s.hosted, level, slice)?, subresource(shape, hosted, level, slice)?))
+            })
+            .collect::<Option<_>>()?;
+        if subresources.is_empty() {
+            return None;
+        }
+        if s.users == 0 {
+            self.kept.remove(&s.since);
+            self.kept_bytes = self.kept_bytes.saturating_sub(s.bytes);
+        }
+        s.users += 1;
+        Some((Finer { name, hosted: s.hosted.clone(), subresources }, s.hashes.clone()))
     }
 
     /// `hosted`, a complete texture of `name` that a handle shows from now
@@ -4627,7 +4731,8 @@ const DEFERRED: usize = 52;
 const FALLBACK: usize = 53;
 const LANDING_US: usize = 54;
 const PREPARED_HIT: usize = 55;
-const COUNTS: usize = 56;
+const FROM_FINER: usize = 56;
+const COUNTS: usize = 57;
 
 static FRAME: [AtomicU64; COUNTS] = [const { AtomicU64::new(0) }; COUNTS];
 
@@ -4747,13 +4852,14 @@ pub(crate) fn line(frames: f64) {
             });
             tracing::debug!(
                 "kept mip textures per frame: changes answered from a shown texture {:.2}, from a kept one {:.2}, not \
-                 found {:.2}; reads not made {:.2}, {:.2} MB; textures kept {:.2}, dropped for the limit {:.2} ({:.2} \
+                 found {:.2} (of them copied out of a finer one {:.2}); reads not made {:.2}, {:.2} MB; textures kept {:.2}, dropped for the limit {:.2} ({:.2} \
                  MB), kept ones replaced by a new texture of their name {:.2}, new textures of a name shown elsewhere \
                  (not indexed) {:.2}; the check: pieces compared {:.1}, different {:.2} (expected 0), with nothing to \
                  compare {:.1}; now {kept} kept textures, {:.1} MB, {} shown; the card: {card}",
                 c[FROM_SHOWN],
                 c[FROM_KEPT],
                 c[NOT_FOUND],
+                c[FROM_FINER],
                 c[READS_SAVED],
                 mb(READ_BYTES_SAVED),
                 c[KEPT_ENTERED],
@@ -4793,6 +4899,9 @@ pub(crate) fn line(frames: f64) {
 
 #[cfg(test)]
 mod allocation_tests;
+
+#[cfg(test)]
+mod finer_tests;
 
 #[cfg(test)]
 mod read_tests;
