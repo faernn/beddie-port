@@ -194,4 +194,40 @@ mod tests {
         run(&mut f, 60, [5200 * MIB, 5200 * MIB]);
         assert!(f.over && words[5].load(Relaxed) == 1 && f.now == first);
     }
+
+    /// A made-up card and engine, the same each time: whatever they do, every budget stays between what we may give and the engine's own.
+    #[test]
+    fn whatever_the_card_does_the_budgets_stay_in_their_bounds() {
+        for [card, budget] in [SIX, EIGHT] {
+            let own: [u64; KINDS] = std::array::from_fn(|i| if i == 0 { 8 * MIB } else { 120 * MIB * i as u64 });
+            let first = super::super::small_card(card, budget, false).unwrap();
+            let stands = own.map(|o| super::super::streamed::part_of(o, first, POOL));
+            let words = stands.map(AtomicU64::new);
+            let budgets: [&AtomicU64; KINDS] = std::array::from_fn(|i| &words[i]);
+            let mut f = Follow::new(card, POOL, first, own, stands);
+            let (mut at, mut x) = (f.looked, 88172645463325252u64);
+            for _ in 0..50_000 {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                at += Duration::from_millis(x % 3000);
+                // Windows takes some of its budget back now and then, or says nothing for a while.
+                let given = [budget, budget, budget / 2, 0][(x >> 40) as usize % 4];
+                let needs = x % (budget * 5 / 4);
+                f.step(at, (x >> 20) % POOL, [needs, given], &budgets);
+                assert!(!f.over && f.now >= (first / 3 * 2).max(GIB).min(first) && f.now <= (budget / 3 * 2).max(first), "{}", f.now >> 20);
+                for i in 0..KINDS {
+                    let word = words[i].load(Relaxed);
+                    assert!(word <= own[i] && word >= stands[i].min(LEAST_KIND.min(own[i])), "{i}: {word}");
+                }
+            }
+            assert!(f.seen[0] < first);
+            // However low that left it: with room, and an engine that uses what it has, it comes back to the most there is.
+            for _ in 0..2_000 {
+                at += EVERY;
+                f.step(at, f.now, [GIB, budget], &budgets);
+            }
+            assert_eq!(f.now, bounds(card, budget, first, POOL)[1]);
+        }
+    }
 }
