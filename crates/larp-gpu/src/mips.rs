@@ -898,6 +898,14 @@ fn open_change(store: &mut Store, r: &mut Record, first: u32, new: (u32, u32)) {
     open_change_with(store, r, first, new, copies_from_finer(), |hosted| hosted.made().is_some());
 }
 
+/// Textures filled out of a finer one since the start, for the summary of
+/// the card's memory (`crate::cardmem`).
+static FINER_COPIES: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn finer_copies() -> u64 {
+    FINER_COPIES.load(Relaxed)
+}
+
 /// `LARP_BEDDIE_FINER` (or all of `LARP_BEDDIE_NATIVE`): off by default.
 fn copies_from_finer() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -2672,6 +2680,7 @@ fn complete(
         // the store, so this copy follows it (module comment, "Kept
         // textures": the order).
         add(FROM_FINER, 1);
+        FINER_COPIES.fetch_add(1, Relaxed);
         let ops = vec![Op::Copy { from: from.hosted.clone(), into: hosted.clone(), subresources: from.subresources }];
         show(handle, r, c.first, shape.clone(), hosted.clone(), ops);
         let hashes = c.found_hashes;

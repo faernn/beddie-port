@@ -848,17 +848,52 @@ fn restand_categories() {
     if to == stands {
         return;
     }
-    STANDS.store(to, Ordering::Relaxed);
+    let Some(mut held) = STANDING.lock().unwrap_or_else(|e| e.into_inner()).take() else { return };
     // SAFETY: the title's counters and ten category budgets are live; each
     // write is one aligned u64 the title's fit reads whole (the same writes
     // the open-time lowering makes).
-    let _ = unsafe { scale_categories(&t, to) };
+    if !unsafe { stand_categories(t.categories, own, to, &mut held) } {
+        // (Not put back: the title's own values stay from now on.)
+        tracing::warn!("streamed memory: the title changed a category budget itself, the target no longer follows");
+        return;
+    }
+    *STANDING.lock().unwrap_or_else(|e| e.into_inner()) = Some(held);
+    STANDS.store(to, Ordering::Relaxed);
     tracing::debug!(
         from_mb = stands >> 20,
         to_mb = to >> 20,
         free_mb = free >> 20,
         "streamed memory: the category target follows the card's free memory"
     );
+}
+
+/// The title's own category budgets and those written last, from the
+/// open-time lowering on. Shares are always of the title's own: of what the
+/// last step left, every step would make them smaller, a raise too.
+struct Standing {
+    native: [u64; CATEGORIES],
+    written: [u64; CATEGORIES],
+}
+
+static STANDING: Mutex<Option<Standing>> = Mutex::new(None);
+
+/// Brings the ten budgets at `categories` to a pool of `to` bytes. False, and
+/// nothing written, where one is not what was written last.
+///
+/// # Safety
+/// `categories` is the address of ten live, writable budgets.
+unsafe fn stand_categories(categories: usize, own: u64, to: u64, held: &mut Standing) -> bool {
+    let at = |i: usize| (categories + i * 8) as *mut u64;
+    // SAFETY: the caller's budgets.
+    if (0..CATEGORIES).any(|i| unsafe { at(i).read_volatile() } != held.written[i]) {
+        return false;
+    }
+    held.written = crate::beddie::rescale::shares(&held.native, own, to, CATEGORY_FLOOR, PAGE as u64);
+    for (i, &share) in held.written.iter().enumerate() {
+        // SAFETY: as above.
+        unsafe { at(i).write_volatile(share) };
+    }
+    true
 }
 
 /// Called from [`open`]: the title's init calls the pager's init right
@@ -899,6 +934,8 @@ fn lower_categories() {
     // SAFETY: init is paused in the pager's open, before any hand-out;
     // the resolved counters and ten categories are live title memory.
     let Some(categories) = (unsafe { scale_categories(t, asked) }) else { return };
+    *STANDING.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some(Standing { native: categories.map(|c| c[0]), written: categories.map(|c| c[1]) });
     let mb = |i: usize| categories.iter().map(|c| format!("{:.1}", c[i] as f64 / 1048576.0)).collect::<Vec<_>>().join(", ");
     tracing::info!(
         "streamed memory: the native total pool stays {} MB; category target {} MB ({}), category budgets from {} MB to {} MB",
@@ -5427,6 +5464,36 @@ mod standing_tests {
 
     const M: u64 = 1 << 20;
     const G: u64 = 1 << 30;
+
+    #[test]
+    fn a_target_that_moves_never_wears_the_categories_down() {
+        let native = [1029, 96, 100, 80, 100, 16, 8, 16, 1, 0].map(|mb| mb * M);
+        let own = 3977 * M;
+        let mut budgets = native;
+        let at = (&raw mut budgets) as usize;
+        let mut held = Standing { native, written: native };
+        // SAFETY: ten live budgets of this test's own.
+        let mut to = |mb: u64, held: &mut Standing| unsafe {
+            assert!(stand_categories(at, own, mb * M, held));
+            std::array::from_fn::<u64, CATEGORIES, _>(|i| ((at + i * 8) as *const u64).read_volatile())
+        };
+        let first = to(2500, &mut held);
+        for mb in [2564, 2628, 2300, 2436] {
+            to(mb, &mut held);
+        }
+        assert_eq!(to(2500, &mut held), first);
+        assert!(to(2700, &mut held)[0] > first[0]);
+        assert_eq!(to(3977, &mut held), native);
+        // The same shares as the lowering at the start.
+        assert_eq!(first[..5], [10285, 959, 999, 799, 999].map(|pages| pages * PAGE as u64));
+        // The title's own change is left alone.
+        // SAFETY: as above.
+        unsafe { (at as *mut u64).write_volatile(5 * M) };
+        // SAFETY: as above.
+        assert!(!unsafe { stand_categories(at, own, 2500 * M, &mut held) });
+        // SAFETY: as above.
+        assert_eq!(unsafe { (at as *const u64).read_volatile() }, 5 * M);
+    }
 
     #[test]
     fn the_standing_target_rises_a_step_while_the_card_keeps_room() {

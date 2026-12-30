@@ -437,6 +437,9 @@ pub(crate) struct Sample {
 enum CardPressure {
     Unknown,
     Clear,
+    /// Beddie: under the target still, but not for long
+    /// (`crate::beddie::forecast`, `LARP_BEDDIE_FORECAST`).
+    Rising,
     FgReserve,
     Margin,
     Sustained,
@@ -447,6 +450,7 @@ impl CardPressure {
     fn floor(self) -> u32 {
         match self {
             Self::Unknown | Self::Clear => 0,
+            Self::Rising => CARD_RISING,
             Self::FgReserve | Self::Margin => CARD_OVER,
             Self::Sustained => EMERGENCY,
             Self::OverBudget => MOST_PRESSURE,
@@ -455,6 +459,9 @@ impl CardPressure {
 }
 
 pub(crate) const MOST_PRESSURE: u32 = 4;
+/// One level off the two farthest bands: what is near is not touched for
+/// something that has not happened yet.
+const CARD_RISING: u32 = 1;
 /// Keep the nearest band whole for short excursions into the margin.
 const CARD_OVER: u32 = 2;
 const EMERGENCY: u32 = 3;
@@ -617,7 +624,7 @@ pub(crate) fn pressure_tick(frame: u64) {
         .map_or((None, false), |f| crate::pager::elastic_tick(f.used, texture_heap_room(), f.target(), delta.budget));
     // An allocation the arena has no space for needs the full relief.
     let ram_held = held && delta.space == 0;
-    let pressure = sample.pressure();
+    let pressure = with_forecast(sample.pressure(), valid_card, crate::host::now_ms());
     let pool_milli = if budget == 0 { 0 } else { (u128::from(used) * 1000 / u128::from(budget)) as u64 };
     let shortage = shortage(refused, delta.space, budget, next_budget);
     let changed = p.step(Sample { refused: shortage, ram_held, pool_milli, card: pressure });
@@ -653,6 +660,33 @@ pub(crate) fn pressure_tick(frame: u64) {
         summary(level, used, budget, refused, f, interval);
     }
 }
+
+/// Beddie: a clear card that will be full soon is said to be so. Off by
+/// default (`LARP_BEDDIE_FORECAST`, or all of `LARP_BEDDIE_NATIVE`).
+fn with_forecast(pressure: CardPressure, card: Option<Figures>, now: u64) -> CardPressure {
+    static ON: OnceLock<bool> = OnceLock::new();
+    static TREND: Mutex<crate::beddie::forecast::Trend> = Mutex::new(crate::beddie::forecast::Trend::NEW);
+    if !*ON.get_or_init(|| crate::beddie::asked(crate::beddie::FORECAST)) {
+        return pressure;
+    }
+    let mut trend = TREND.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    forecast(&mut trend, pressure, card, now)
+}
+
+/// Every look goes into the trend, whatever the pressure is.
+fn forecast(
+    trend: &mut crate::beddie::forecast::Trend, pressure: CardPressure, card: Option<Figures>, now: u64,
+) -> CardPressure {
+    let rising = card.is_some_and(|f| trend.look(now, f.used, f.target()));
+    if rising && pressure == CardPressure::Clear {
+        RISING_FRAMES.fetch_add(1, Relaxed);
+        return CardPressure::Rising;
+    }
+    pressure
+}
+
+/// Frames the card was said to fill up in, since the start.
+static RISING_FRAMES: AtomicU64 = AtomicU64::new(0);
 
 /// Free space in the texture heaps the pool's next textures are placed in,
 /// less one heap (the allocator keeps one empty): room under the card's
@@ -768,6 +802,8 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         pool_budget_mb = mb(pool_budget),
         refused,
         level,
+        finer_copies = crate::mips::finer_copies(),
+        rising_frames = RISING_FRAMES.load(Relaxed),
         // (Each host pipeline's code lies in the card's memory in no pool:
         // what the driver holds grows with them.)
         pipelines = { let [made, loaded, ..] = crate::pipeline::host_counts(); made + loaded },
@@ -1445,6 +1481,37 @@ mod tests {
     }
 
     // LarpCity PR #5691: the streaming pressure.
+    #[test]
+    fn a_card_that_fills_up_thins_only_the_farthest_and_recovers() {
+        TEST_GENERATED_EACH.set(Some(0));
+        const M: u64 = 1 << 20;
+        let budget = 5226 * M;
+        let of = |used: u64| Some(Figures { budget, system: budget, used: used * M });
+        let target = of(0).unwrap().target() / M;
+        let mut trend = crate::beddie::forecast::Trend::NEW;
+        let mut p = Pressure::NEW;
+        let mut most = 0;
+        let mut frame = |used: u64, frame: u64| {
+            let clear = if used < target { CardPressure::Clear } else { CardPressure::Margin };
+            let card = forecast(&mut trend, clear, of(used), frame * 1000 / 60);
+            p.step(Sample { refused: 0, ram_held: false, pool_milli: 700, card });
+            most = most.max(p.level);
+            p.level
+        };
+        // 250 MB/s from 500 MB below: thinned before the target is there.
+        let early = (0..110).find(|&n| frame(target - 500 + n * 250 / 60, n) > 0).expect("thinned early");
+        let mut last = 1;
+        for n in early + 1..early + 600 {
+            last = frame(target - 400, n);
+        }
+        assert_eq!(last, 0);
+        assert_eq!(most, 1);
+        // No budget from the system, and pressure of another kind, stay what they are.
+        assert_eq!(forecast(&mut trend, CardPressure::Unknown, None, 0), CardPressure::Unknown);
+        assert_eq!(forecast(&mut trend, CardPressure::OverBudget, of(6000), 1), CardPressure::OverBudget);
+        TEST_GENERATED_EACH.set(None);
+    }
+
     const PRESSED: Sample = Sample { refused: 1000, ram_held: false, pool_milli: 1000, card: CardPressure::Clear };
     const CALM: Sample = Sample { refused: 0, ram_held: false, pool_milli: 700, card: CardPressure::Clear };
     const OVER_TARGET: Sample = Sample { card: CardPressure::Margin, ..CALM };
