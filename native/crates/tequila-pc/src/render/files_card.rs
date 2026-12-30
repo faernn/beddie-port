@@ -477,6 +477,11 @@ impl Drop for Card {
     }
 }
 
+/// So much free in heaps of `all` bytes is worth moving textures for: an eighth, a sixteenth if they are to be tight, two heaps at the least.
+fn much(all: u64, heap: u64, tight: bool) -> u64 {
+    (2 * heap).max(all / if tight { 16 } else { 8 })
+}
+
 impl Card {
     pub(super) fn new(device: &ID3D12Device) -> Result<Arc<Card>, String> {
         // SAFETY: plain creations and queries.
@@ -609,7 +614,7 @@ impl Card {
     /// Chooses the emptiest heap of either kind to become empty, if much of the heaps is free and the others have room for what is in it. Then all of
     /// its textures are to move.
     fn choose(&self) {
-        let short = self.short.load(Relaxed);
+        let (short, tight) = (self.short.load(Relaxed), super::small_card::tight());
         let mut moves = Vec::new();
         for (kind, heaps) in lock(&self.heaps).iter_mut().enumerate() {
             let (mut all, mut free, mut closing) = (0, 0, 0);
@@ -634,7 +639,7 @@ impl Card {
                 moves.extend(h.of.values().cloned());
                 continue;
             }
-            if closing >= if short { 3 } else { 1 } || free < (2 * HEAP[kind]).max(all / if short { 16 } else { 8 }) {
+            if closing >= if short { 3 } else { 1 } || free < much(all, HEAP[kind], short || tight) {
                 continue;
             }
             // (Some is lost where the others have it in short stretches.)
@@ -1246,6 +1251,12 @@ mod tests {
     use super::super::files_tiles::tests::{described, painted};
     use super::super::testgpu::Gpu;
     use super::*;
+
+    #[test]
+    fn tight_heaps_move_together_for_half_as_much() {
+        assert_eq!([false, true].map(|tight| much(2 << 30, HEAP[1], tight) >> 20), [256, 128]);
+        assert_eq!([false, true].map(|tight| much(256 << 20, HEAP[1], tight) >> 20), [64, 64]);
+    }
 
     #[test]
     fn what_waits_for_room_holds_only_what_comes_after_it_for_the_same_texture() {

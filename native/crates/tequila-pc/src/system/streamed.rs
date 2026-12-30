@@ -606,7 +606,7 @@ extern "system" fn begin(bytes: usize, _memory: usize) -> bool {
             shares(target, budget);
             // (A budget the player names is the player's.)
             if let Some(asked) = asked.filter(|asked| asked.asked.is_none() && follow::wanted()) {
-                *FOLLOW.lock().unwrap_or_else(PoisonError::into_inner) = Some(Follow::new(asked.card, budget, target, own, stand()));
+                *FOLLOW.lock().unwrap_or_else(PoisonError::into_inner) = Some(Follow::new(asked.card, budget, target, own, stand()).looking_ahead(follow::ahead()));
                 tracing::info!("streamed memory: what the engine aims for follows the card's free memory");
             }
             tracing::info!("streamed memory: the engine aims for {} MiB, in a pool of {} MiB", target >> 20, budget >> 20);

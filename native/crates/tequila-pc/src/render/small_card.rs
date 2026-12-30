@@ -5,10 +5,11 @@
 //!
 //! * the margin fits the card ([`margin`], [`reserve`]; `LARP_SMALL_MARGIN`);
 //! * the heaps buffers lie in are smaller, so one granule in use keeps less ([`heap`]; `LARP_SMALL_HEAPS`);
-//! * the engine's streaming follows what is left (`crate::system::follow`; `LARP_STREAM_FOLLOW`).
-//! * a file's texture the card has no room for at this moment is asked for again ([`again`]; `LARP_SMALL_AGAIN`).
+//! * the engine's streaming follows what is left (`crate::system::follow`; `LARP_STREAM_FOLLOW`, `LARP_STREAM_AHEAD`);
+//! * a file's texture the card has no room for at this moment is asked for again ([`again`]; `LARP_SMALL_AGAIN`);
+//! * what lies scattered in the textures' heaps moves together sooner, and not only once the card is short ([`tight`]; `LARP_SMALL_TIDY`).
 //!
-//! Each of the four can be switched by its own variable, whatever the first one says.
+//! Each of the five can be switched by its own variable, whatever the first one says.
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -48,6 +49,11 @@ fn wanted(own: Option<&str>, all: Option<&str>) -> bool {
 pub(crate) fn asks(own: &str) -> bool {
     let of = |name: &str| std::env::var(name).ok();
     wanted(of(own).as_deref(), of("LARP_SMALL_CARD").as_deref())
+}
+
+/// Whether a part of a part is wanted, which belongs to it: only its own variable takes it away.
+pub(crate) fn unless(own: &str) -> bool {
+    says(std::env::var(own).ok().as_deref()).unwrap_or(true)
 }
 
 /// The class of the card we draw with, if this part is wanted. (Nothing before there is a card, and then it is not remembered.)
@@ -90,6 +96,12 @@ pub(super) fn reserve(usual: u64) -> u64 {
 pub(super) fn heap(usual: u64) -> u64 {
     static KEPT: OnceLock<Option<Class>> = OnceLock::new();
     if here(&KEPT, "LARP_SMALL_HEAPS").is_some() { MIB } else { usual }
+}
+
+/// Whether the textures' heaps are kept as tight as on a card that is short of memory. (They move as slowly as ever while it is not.)
+pub(super) fn tight() -> bool {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_TIDY").is_some()
 }
 
 /// Whether what the card refuses is asked for again.

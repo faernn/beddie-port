@@ -5,6 +5,10 @@
 //! second at what the card has left. With too little left the engine is to aim for less, before Windows puts away what a frame needs; with enough left,
 //! and only while the engine uses what it has, it may aim for more. There is a gap between both lines, so it does not swing.
 //!
+//! What the rest of a scene takes grows for seconds before the card is full (a ride into the city, a car at speed). So this also reckons what will be
+//! left two seconds on if that goes on ([`Trend`]), and gives way by as much as is missing instead of one small step a second ([`down`]).
+//! `LARP_STREAM_AHEAD=0` leaves both out.
+//!
 //! Each budget is always worked out from the engine's own first figure, never from one of ours: else each step would shrink the one before. The pool
 //! itself is not touched ([`super::streamed`] says why). A player who names a budget keeps it.
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -29,6 +33,11 @@ fn lines(card: u64) -> [u64; 2] {
 }
 const DOWN: u64 = 64 * MIB;
 const UP: u64 = 32 * MIB;
+/// The most it gives way by at once when it looks ahead: more would be seen, for whole textures get coarser in one moment.
+const DOWN_MOST: u64 = 256 * MIB;
+/// What the card holds two looks on counts, but no more than so much of growth: loading a place grows by far more, and stops by itself.
+const AHEAD: u64 = 2;
+const GROWTH_MOST: u64 = 192 * MIB;
 /// It uses what it has if no more than this is unused.
 const NEAR: u64 = 128 * MIB;
 /// No kind of thing gets less than this because of us, unless it had less to begin with.
@@ -46,6 +55,11 @@ pub(super) fn wanted() -> bool {
     small_card::asks("LARP_STREAM_FOLLOW")
 }
 
+/// Whether it looks ahead while it follows: yes, unless told otherwise.
+pub(super) fn ahead() -> bool {
+    small_card::unless("LARP_STREAM_AHEAD")
+}
+
 /// The least and the most to aim for, on a card of `card` bytes of which `budget` are ours, when `first` was the guess and the pool has `pool`. A card
 /// of 6 GB has little beside what is drawn into: half of what is given at the most. One of 8 GB: two thirds.
 fn bounds(card: u64, budget: u64, first: u64, pool: u64) -> [u64; 2] {
@@ -53,15 +67,55 @@ fn bounds(card: u64, budget: u64, first: u64, pool: u64) -> [u64; 2] {
     [(first / 3 * 2).max(GIB).min(first), most.min(pool).max(first)]
 }
 
-/// What to aim for next. `used`: what of the pool is in use; `calm`: nothing changed for a while.
-fn next(now: u64, used: u64, [needs, budget]: [u64; 2], [least, most]: [u64; 2], [little, enough]: [u64; 2], calm: bool) -> u64 {
-    let left = budget.saturating_sub(needs);
-    if left < little {
+/// How what the card has to hold grows from look to look.
+#[derive(Default)]
+struct Trend {
+    needs: Option<u64>,
+    grew: u64,
+}
+
+impl Trend {
+    /// What it grows by in [`AHEAD`] looks, if it goes on as in the last two: the less of both, so one jump alone is no growth. `whole`: the look
+    /// before was one look ago, and not one of long ago.
+    fn look(&mut self, needs: u64, whole: bool) -> u64 {
+        let grew = self.needs.filter(|_| whole).map_or(0, |before| needs.saturating_sub(before));
+        let both = grew.min(self.grew);
+        (self.needs, self.grew) = (Some(needs), grew);
+        (both * AHEAD).min(GROWTH_MOST)
+    }
+}
+
+/// By how much to aim for less when `missing` bytes are missing until `little` is left again. `owed`: what earlier steps are still to bring, for the
+/// engine lets go of textures over some frames. Half of what remains, never less than without looking ahead.
+fn down(missing: u64, owed: u64, least: u64) -> u64 {
+    (missing.saturating_sub(owed) / 2).clamp(least, DOWN_MOST)
+}
+
+/// What is known when it looks: `used` of the pool is in use, the card has to hold `needs` of `budget`, and that will have grown by `grows`.
+struct Look {
+    used: u64,
+    needs: u64,
+    budget: u64,
+    grows: u64,
+    owed: u64,
+    /// Nothing changed for a while.
+    calm: bool,
+    /// Whether it looks ahead.
+    ahead: bool,
+}
+
+/// What to aim for next.
+fn next(now: u64, look: &Look, [least, most]: [u64; 2], [little, enough]: [u64; 2]) -> u64 {
+    let left = look.budget.saturating_sub(look.needs);
+    let then = look.budget.saturating_sub(look.needs + look.grows);
+    if then < little {
         // (Twice as fast when nothing is left: Windows puts things away already.)
         let step = if left == 0 { 2 * DOWN } else { DOWN };
+        let missing = (look.needs + look.grows + little).saturating_sub(look.budget);
+        let step = if look.ahead { down(missing, look.owed, step) } else { step };
         return now.saturating_sub(step).max(least).min(now);
     }
-    if calm && left > enough && used + NEAR > now {
+    if look.calm && then > enough && look.used + NEAR > now {
         return (now + UP).min(most).max(now);
     }
     now
@@ -77,6 +131,12 @@ pub(super) struct Follow {
     stands: [u64; KINDS],
     looked: Instant,
     changed: Instant,
+    /// Whether it looks ahead, what for, and what earlier steps are still to bring (half as much with every look).
+    ahead: bool,
+    trend: Trend,
+    owed: u64,
+    /// How often it gave way before too little was left.
+    foreseen: u32,
     /// The least and the most it aimed for, for the log.
     seen: [u64; 2],
     over: bool,
@@ -86,7 +146,12 @@ impl Follow {
     /// `own`: the engine's budgets for a pool of `pool` bytes; `stands`: those there now, for `first`.
     pub(super) fn new(card: u64, pool: u64, first: u64, own: [u64; KINDS], stands: [u64; KINDS]) -> Self {
         let at = Instant::now();
-        Follow { card, pool, first, now: first, own, stands, looked: at, changed: at, seen: [first; 2], over: false }
+        Follow { card, pool, first, now: first, own, stands, looked: at, changed: at, ahead: false, trend: Trend::default(), owed: 0, foreseen: 0, seen: [first; 2], over: false }
+    }
+
+    /// The same, looking ahead if `ahead`.
+    pub(super) fn looking_ahead(self, ahead: bool) -> Self {
+        Follow { ahead, ..self }
     }
 
     fn kind(&self, i: usize, target: u64) -> u64 {
@@ -102,9 +167,14 @@ impl Follow {
         if self.over || card[1] == 0 || at.saturating_duration_since(self.looked) < EVERY {
             return;
         }
+        let whole = at.saturating_duration_since(self.looked) < 2 * EVERY;
         self.looked = at;
-        let calm = at.saturating_duration_since(self.changed) >= CALM;
-        let next = next(self.now, used, card, bounds(self.card, card[1], self.first, self.pool), lines(self.card), calm);
+        let [needs, budget] = card;
+        let grows = if self.ahead { self.trend.look(needs, whole) } else { 0 };
+        let look = Look { used, needs, budget, grows, owed: self.owed, calm: at.saturating_duration_since(self.changed) >= CALM, ahead: self.ahead };
+        let lines = lines(self.card);
+        let next = next(self.now, &look, bounds(self.card, budget, self.first, self.pool), lines);
+        self.owed = self.owed / 2 + self.now.saturating_sub(next);
         if next == self.now {
             return;
         }
@@ -118,7 +188,8 @@ impl Follow {
             self.stands[i] = self.kind(i, next);
             budget.store(self.stands[i], Relaxed);
         }
-        tracing::debug!(from = self.now >> 20, to = next >> 20, needs = card[0] >> 20, budget = card[1] >> 20, "streamed memory: the engine aims for another size (MiB)");
+        tracing::debug!(from = self.now >> 20, to = next >> 20, needs = needs >> 20, budget = budget >> 20, grows = grows >> 20, "streamed memory: the engine aims for another size (MiB)");
+        self.foreseen += u32::from(next < self.now && budget.saturating_sub(needs) >= lines[0]);
         self.seen = [self.seen[0].min(next), self.seen[1].max(next)];
         (self.now, self.changed) = (next, at);
     }
@@ -127,7 +198,8 @@ impl Follow {
     pub(super) fn line(&self) -> String {
         let [least, most] = self.seen;
         let over = if self.over { ", left alone" } else { "" };
-        format!("; the engine aims for {} MiB (first {}, so far {} to {}{over})", self.now >> 20, self.first >> 20, least >> 20, most >> 20)
+        let ahead = if self.ahead { format!(", {} times ahead of need", self.foreseen) } else { String::new() };
+        format!("; the engine aims for {} MiB (first {}, so far {} to {}{ahead}{over})", self.now >> 20, self.first >> 20, least >> 20, most >> 20)
     }
 }
 
@@ -156,13 +228,69 @@ mod tests {
     fn it_gives_way_when_the_card_is_full_and_comes_back_when_it_is_not() {
         let lines @ [little, enough] = lines(SIX[0]);
         let (bounds, now, budget) = ([1200 * MIB, 2600 * MIB], 1700 * MIB, 5200 * MIB);
-        let of = |left: u64, used: u64, calm: bool| next(now, used, [budget - left, budget], bounds, lines, calm);
+        let look = |used, needs, calm| Look { used, needs, budget, grows: 0, owed: 0, calm, ahead: false };
+        let of = |left: u64, used: u64, calm: bool| next(now, &look(used, budget - left, calm), bounds, lines);
         assert_eq!((of(little - 1, now, false), of(0, now, false)), (now - DOWN, now - 2 * DOWN));
         assert_eq!((of(little, now, true), of(enough, now, true)), (now, now), "between the lines nothing changes");
         assert_eq!((of(enough + 1, now, true), of(enough + 1, now, false)), (now + UP, now));
         assert_eq!(of(enough + 1, now - NEAR, true), now, "what it does not use it needs no more of");
-        assert_eq!(next(1210 * MIB, now, [budget + GIB, budget], bounds, lines, true), 1200 * MIB);
-        assert_eq!(next(2590 * MIB, 2590 * MIB, [GIB, budget], bounds, lines, true), 2600 * MIB);
+        assert_eq!(next(1210 * MIB, &look(now, budget + GIB, true), bounds, lines), 1200 * MIB);
+        assert_eq!(next(2590 * MIB, &look(2590 * MIB, GIB, true), bounds, lines), 2600 * MIB);
+    }
+
+    #[test]
+    fn it_gives_way_by_what_is_missing_and_not_twice_for_the_same() {
+        assert_eq!(down(100 * MIB, 0, DOWN), DOWN, "never less than without it");
+        assert_eq!(down(300 * MIB, 0, DOWN), 150 * MIB);
+        assert_eq!(down(300 * MIB, 150 * MIB, DOWN), 75 * MIB, "half has been asked for already");
+        assert_eq!(down(GIB, 0, 2 * DOWN), DOWN_MOST);
+        assert_eq!(down(100 * MIB, GIB, 2 * DOWN), 2 * DOWN);
+    }
+
+    #[test]
+    fn one_jump_is_no_growth_and_a_long_pause_neither() {
+        let mut t = Trend::default();
+        assert_eq!([1000, 1060, 1100, 1150].map(|n| t.look(n * MIB, true)), [0, 0, 80 * MIB, 80 * MIB]);
+        assert_eq!((t.look(3000 * MIB, true), t.look(3000 * MIB, true)), (100 * MIB, 0), "a jump counts as what went before it");
+        assert_eq!((t.look(3050 * MIB, false), t.look(3100 * MIB, true)), (0, 0), "nobody looked for a while");
+        assert_eq!((t.look(4000 * MIB, true), t.look(5000 * MIB, true)), (100 * MIB, GROWTH_MOST));
+    }
+
+    /// A made-up ride into the city: what is beside the pool grows by `rate` MiB a second for ten seconds. The pool's part follows what is aimed for, by at
+    /// most 150 MiB a second. Seconds with less left than the margin, and the most that was ever missing.
+    fn ride(ahead: bool, rate: u64, cut: u64) -> (u32, u64) {
+        let [card, budget] = SIX;
+        let first = 1728 * MIB;
+        let own = [400 * MIB; KINDS];
+        let stands = own.map(|o| super::super::streamed::part_of(o, first, POOL));
+        let words = stands.map(AtomicU64::new);
+        let budgets: [&AtomicU64; KINDS] = std::array::from_fn(|i| &words[i]);
+        let mut f = Follow::new(card, POOL, first, own, stands).looking_ahead(ahead);
+        let (mut at, mut pool, mut rest) = (f.looked, first, 3300 * MIB - 10 * rate * MIB);
+        let (mut short, mut worst) = (0, 0);
+        for second in 0..40 {
+            at += EVERY;
+            rest += if (5..15).contains(&second) { rate * MIB } else { 0 };
+            let budget = budget - if second >= 25 { cut } else { 0 };
+            pool = if pool > f.now { pool.saturating_sub(150 * MIB).max(f.now) } else { f.now };
+            f.step(at, pool, [pool + rest, budget], &budgets);
+            let margin = 320 * MIB;
+            short += u32::from(pool + rest + margin > budget);
+            worst = worst.max((pool + rest + margin).saturating_sub(budget));
+        }
+        (short, worst)
+    }
+
+    #[test]
+    fn looking_ahead_is_short_of_memory_less_often() {
+        let mut all = [0, 0];
+        for (rate, cut) in [(30, 0), (60, 0), (120, 0), (180, 0), (30, 300 * MIB), (60, 600 * MIB)] {
+            let (without, with) = (ride(false, rate, cut), ride(true, rate, cut));
+            println!("{rate} MiB/s, cut {} MiB: seconds short and the most missing (MiB): {:?} -> {:?}", cut >> 20, (without.0, without.1 >> 20), (with.0, with.1 >> 20));
+            assert!(with.0 <= without.0 && with.1 <= without.1);
+            all = [all[0] + without.0, all[1] + with.0];
+        }
+        assert!(all[1] < all[0], "{all:?}");
     }
 
     #[test]
@@ -198,13 +326,13 @@ mod tests {
     /// A made-up card and engine, the same each time: whatever they do, every budget stays between what we may give and the engine's own.
     #[test]
     fn whatever_the_card_does_the_budgets_stay_in_their_bounds() {
-        for [card, budget] in [SIX, EIGHT] {
+        for ([card, budget], ahead) in [(SIX, false), (EIGHT, false), (SIX, true), (EIGHT, true)] {
             let own: [u64; KINDS] = std::array::from_fn(|i| if i == 0 { 8 * MIB } else { 120 * MIB * i as u64 });
             let first = super::super::small_card(card, budget, false).unwrap();
             let stands = own.map(|o| super::super::streamed::part_of(o, first, POOL));
             let words = stands.map(AtomicU64::new);
             let budgets: [&AtomicU64; KINDS] = std::array::from_fn(|i| &words[i]);
-            let mut f = Follow::new(card, POOL, first, own, stands);
+            let mut f = Follow::new(card, POOL, first, own, stands).looking_ahead(ahead);
             let (mut at, mut x) = (f.looked, 88172645463325252u64);
             for _ in 0..50_000 {
                 x ^= x << 13;
