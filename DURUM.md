@@ -21,6 +21,8 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 - [x] Native artık launcher'daki mod, yama ve diğer başlatma ayarlarını klasik motorla aynı alıyor (`process/environment.rs` `native_launch`); VISE'ın `xinput1_4.dll` dosyası da yükleniyor
 - [x] Beddie Fluxer düğmesi beş sayfanın hepsinde
 - [x] Hazırlık ekranı yeni tasarımda: Oyna düğmesi ilerleme çubuğuna dönüşür, üstünde kalan süre, geçen süre ve shader sayısı
+- [x] Native 6/8 GB için bir tur daha (`TUR-9.md`): önceden sezme, eksik kadar geri çekilme, daha sıkı doku blokları
+- [x] Launcher'da "6/8 GB ekran kartı modu (deneysel)" ayarı (Ayarlar > Kalite ve oyun dünyası), varsayılan kapalı
 
 `LARP_BEDDIE_NATIVE=1` klasik motordaki altı parçayı birden açar. Bir parçayı ayrı kapatmak için onun adını `0` yap (örnek: `LARP_BEDDIE_CORES=0`). Hepsi varsayılan kapalı.
 
@@ -30,9 +32,9 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 | `beddie-native` | 23 | 0 | yok |
 | `larp-gpu` | 2834 | 85 + 1 çökme | aynı testler |
 | `larp-hle` | 917 | 8 | aynı testler |
-| `tequila-pc` | 1286 | 13 | önceki 14'ün içinden |
-| launcher Rust | 677 | 15 | aynı testler |
-| launcher sayfa testleri (JS) | 146 | 154 | aynı testler |
+| `tequila-pc` | 1290 | 13 | önceki 14'ün içinden |
+| launcher Rust | 678 | 15 | aynı testler |
+| launcher sayfa testleri (JS) | 150 | 154 | aynı testler |
 
 Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Windows'ta görülecek. MSVC tür denetimi geçti. Bütün Beddie anahtarları açıkken `larp-gpu`'da 6 eski test daha düşer, nedeni `TUR-7.md`'de.
 
@@ -47,7 +49,7 @@ Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Wi
 2. [ ] Kartta sahte dokularla kısa kopya testi (`LARP_BEDDIE_FINER`), görüntü bozulmadan aynı baytlar gelmeli
 3. [ ] Ayrı klasöre deneme paketi, native parçaları içinde
 4. [ ] Hazırlık penceresini gerçek Windows'ta aç, resmine bak. Oyunda F9 ve F10'u aç: klavye, fare, tekerlek, kol; bir ayarı değiştir, oyunu yeniden aç, ayar duruyor mu
-5. [ ] Kullanıcı oynar: aynı yol, bir kez anahtar kapalı, bir kez açık. Günlükte "card memory summary" satırındaki `finer_copies`, `times_over_target`, `foreseen`, `over_target_ms`, `most_over_mb`, `asked_again`, `came_after_all` karşılaştırılır
+5. [ ] Kullanıcı oynar: aynı yol, bir kez "6/8 GB ekran kartı modu" kapalı, bir kez açık. Native günlüğünde `the engine aims for` satırı (`times ahead of need`) da bakılır. Günlükte "card memory summary" satırındaki `finer_copies`, `times_over_target`, `foreseen`, `over_target_ms`, `most_over_mb`, `asked_again`, `came_after_all` karşılaştırılır
 6. [ ] Son rapor
 
 ## Sıradaki adım

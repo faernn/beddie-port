@@ -27,3 +27,5 @@
 - **VISE:** Windows `xinput1_4.dll`'yi yalnız programın yanından yükler, native ise alt klasörde. Tam yoluyla yükleniyor, yalnız `vise_core.dll` de oradaysa. VISE'ın native oyunla uyumu denenmedi.
 - **Kalan sınır:** Klasik motorda oyun `larp-image-*.dll` adlı ayrı bir parça, native'de programın kendisi. Oyunu bu adla arayan mod native'de bulamaz. Ad taklit edilmedi, sürücü profilini ve başka modları bozabilir.
 - **Hazırlık ekranı:** "1. olan" seçimi son gönderilen dörtlünün ilki (5 numara, dolan düğme) sayıldı, ilk dörtlü beğenilmemişti. Yalnız Oyna sayfasında tam ekran görünür; diğer sayfalarda aynı renk ve düğmeyle en altta tek satır durur. "Bitince oyunu başlat" ayarının varsayılanı değişmedi.
+- **6/8 GB modu:** Launcher ayarı iki motora birden gider, varsayılan kapalı, yalnız bu bilgisayarda kalır (paylaşılan profile yazılmaz). 10 GB ve üstünde açılamaz ama açıksa kapatılabilir. Elle verilmiş değişken önce gelir, `.cmd` dosyaları çalışmaya devam eder.
+- **Önceden sezme (native):** Tek sıçrama artış sayılmaz, iki saniye üst üste artış gerekir ve en çok 192 MB hesaba katılır. Yer yüklerken doku boşuna düşmesin diye.
