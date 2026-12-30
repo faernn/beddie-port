@@ -1680,7 +1680,7 @@ impl Presenting {
         let whole = [pictures.made_for.0, pictures.made_for.1] == size;
         // The layer's panel over the picture, if one shows: its buffer.
         let mut panel = None;
-        let ran = self.run_if(host, |list| {
+        let record = |list: &ID3D12GraphicsCommandList| {
             let mut state = D3D12_RESOURCE_STATE_PRESENT;
             let to = |state: &mut D3D12_RESOURCE_STATES, next: D3D12_RESOURCE_STATES| {
                 if *state != next {
@@ -1712,12 +1712,24 @@ impl Presenting {
                 }
                 to(&mut state, D3D12_RESOURCE_STATE_PRESENT);
             }
-        }, |cadence| shown == Shown::Kept || cadence.permit(Instant::now(), false));
+        };
+        let due = |cadence: &Cadence| shown == Shown::Kept || cadence.permit(Instant::now(), false);
+        // Only the queue the swap chain was made on may write its buffers: a
+        // list on another one removes the device (DXGI_ERROR_ACCESS_DENIED).
+        let own = crate::ownqueue::get();
+        let ran = match own {
+            // Behind the list that made the picture.
+            Some(own) => due(&self.cadence) && own.run(&host.device, &self.fence, self.sent, record),
+            None => self.run_if(host, record, due),
+        };
         if !ran {
             return Show::NotSubmitted;
         }
-        if let Some(panel) = panel {
-            self.retire(Box::new(panel.submitted()));
+        let panel = panel.map(|panel| panel.submitted());
+        match (own, panel) {
+            (Some(own), panel) => own.hold(Box::new((pictures.clone(), panel))),
+            (None, Some(panel)) => self.retire(Box::new(panel)),
+            (None, None) => {}
         }
         let _zone = larp_tracy::zone!("frame generation: swap chain Present");
         let (sync_interval, flags) = crate::host::present_params();
@@ -1731,6 +1743,9 @@ impl Presenting {
             unsafe { self.swap_chain.Present(sync_interval, flags) }
         };
         let returned = Instant::now();
+        if let Some(own) = own {
+            own.presented();
+        }
         crate::reflex::present_call_end(reflex_frame);
         crate::host::note_hitch_us(
             HITCH_FG_PRESENT,
@@ -2215,6 +2230,10 @@ pub(crate) fn present(
     let mut failure: Option<String> = None;
     let swap_chain = p.swap_chain.as_raw();
     let frame_ms = step.as_secs_f32() * 1000.0;
+    // The pictures written next may still be read for the last present.
+    if let Some(own) = crate::ownqueue::get() {
+        own.before_writes(host.graphics_queue());
+    }
     let ran = p.run(host, |list| {
         if feature.is_none() {
             made = Some(make_feature(wanted).map(Arc::new));

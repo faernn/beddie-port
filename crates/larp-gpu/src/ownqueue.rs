@@ -18,10 +18,13 @@
 //! Streamline (DLSS) and XeSS bring swap chains and pacing of their own and
 //! do not come here.
 //!
-//! On by itself on native Windows where FSR generates frames at the start of
-//! the run. It is new, so it is on trial: a file in the pipeline cache stands
-//! until [`TRIAL`] presents went well, and a run that finds one left by the
-//! last stays on the graphics queue. `LARP_PRESENT_QUEUE=0` never, `1` always.
+//! Off by itself: `LARP_PRESENT_QUEUE=fsr` where FSR generates frames at the
+//! start of a run on native Windows, `1` always. Up to 2.4.0 the first was the
+//! default while [`crate::dlssfg`] still wrote the buffers on the graphics
+//! queue, so Windows removed the device at the first generated picture
+//! (DXGI_ERROR_ACCESS_DENIED on an RX 6600). With `fsr` it is on trial: a file
+//! in the pipeline cache stands until [`TRIAL`] presents went well, and a run
+//! that finds one left by the last stays on the graphics queue.
 //!
 //! The idea and the ordering are those of `present_queue.rs` in
 //! MorizBrasco/amer (LarpCity, GPL-3.0-or-later), made smaller here.
@@ -74,8 +77,8 @@ static QUEUE: OnceLock<Option<OwnQueue>> = OnceLock::new();
 
 fn wanted(asked: Option<&str>, native: bool, fsr: bool, failed: bool) -> bool {
     match asked.map(str::trim) {
-        Some("0" | "off" | "false") => false,
-        None | Some("") => native && fsr && !failed,
+        None | Some("" | "0" | "off" | "false") => false,
+        Some("fsr") => native && fsr && !failed,
         Some(_) => true,
     }
 }
@@ -315,11 +318,13 @@ mod tests {
     use super::wanted;
 
     #[test]
-    fn the_queue_comes_by_itself_only_for_fsr_on_windows_and_not_after_a_failed_trial() {
-        assert!(wanted(None, true, true, false));
-        assert!(!wanted(None, false, true, false));
-        assert!(!wanted(None, true, false, false));
-        assert!(!wanted(None, true, true, true));
+    fn the_queue_never_comes_by_itself_and_not_for_fsr_after_a_failed_trial() {
+        assert!(!wanted(None, true, true, false));
+        assert!(!wanted(Some(""), true, true, false));
+        assert!(wanted(Some("fsr"), true, true, false));
+        assert!(!wanted(Some("fsr"), false, true, false));
+        assert!(!wanted(Some("fsr"), true, false, false));
+        assert!(!wanted(Some("fsr"), true, true, true));
         assert!(!wanted(Some("0"), true, true, false));
         assert!(wanted(Some(" 1 "), true, false, true));
     }

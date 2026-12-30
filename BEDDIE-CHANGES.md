@@ -220,7 +220,7 @@ Beddie'nin hazırlığı önceki oturumların çizdiği pipeline listesini zaten
 - Motor: 4K arayüz hedefleri 10 GB altı kartta ve 1080p'ye kadar çıkışta yarım boy (`uihalf.rs`, `LARP_UI_HALF=0`, AMER). Kazanç hesapla yaklaşık 100 MB. Çıkış boyutu başlatıcıdan verilmişse çalışır.
 - Motor: yayın okumaları düşük disk önceliğinde (`dstorage.rs`, `LARP_DSTORAGE_LOW_IO_PRIO=0`, larp-more-better 0.5.3).
 - Motor: ışık işinin dörde bölünmesi kapalı (`subrender.rs`, `LARP_LIGHTING_SPLIT_4WAY=1` açar). larp-more-better 0.5.3 gölgeler kaybolduğu için kapattı, orada kazancı karede 0,86 ms idi. Bizde hata görülüp görülmediği bilinmiyor.
-- Motor: FSR kare oluşturma için ayrı sunum kuyruğu (`ownqueue.rs`, `LARP_PRESENT_QUEUE`, AMER). FSR seçiliyse kendiliğinden açılır. İlk 600 sunum bitmeden oyun kapanırsa önbellekteki `present-queue.trial` kalır ve sonraki açılışlar eski yolu kullanır.
+- Motor: FSR kare oluşturma için ayrı sunum kuyruğu (`ownqueue.rs`, `LARP_PRESENT_QUEUE`, AMER). Kapalı gelir: `LARP_PRESENT_QUEUE=fsr` ile açılır. 2.4.0'a kadar FSR kare oluşturmada kendiliğinden açılıyordu, ama 0.9.2 birleştirmesinde `dlssfg.rs`'teki bağlantısı kaybolduğu için oyun `DXGI_ERROR_ACCESS_DENIED` ile çöküyordu. Bağlantı geri geldi, kartta denenmedi.
 - Yeni ayar `ray_detail = light` (`light_rays.rs`, `LARP_RAY_DETAIL`, AMER Tier A'nın ışın izleme bölümü). 8 GB ve altı ya da zayıf kartlarda Akıcı görünümde açık.
 - Öneri sistemi artık hafifletmeleri kendisi uygular ve geri alma sunar (`goesInByItself`). FPS sınırı, üst görünüm ve oyuncunun kendi ayarları yine sorulur.
 - Motor: sürücünün arka plan shader derlemesini kapatma isteği (`host.rs`, `stop_background_compiles`, `LARP_D3D_BG_WORK=1` geri açar). Windows bunu yalnızca geliştirici modunda kabul eder.
