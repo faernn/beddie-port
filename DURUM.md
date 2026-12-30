@@ -15,6 +15,7 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 - [x] 5 inceleme turu: `TUR-1.md` ... `TUR-5.md`
 - [x] Xiaohu 4.1.2 incelendi, önerilen fikirler yazıldı (`FIKIRLER-XIAOHU.md`): `LARP_BEDDIE_STEADY`, `_KEEP`, `_AGAIN`, `_CORES`, native'de `LARP_SMALL_AGAIN`
 - [x] 3 inceleme turu daha: `TUR-6.md`, `TUR-7.md`, `TUR-8.md`
+- [x] Native'in oyun içi F9, F10, uyarı ve shader ilerleme panelleri Beddie'nin (eskileri: `LARP_NATIVE_TEQUILA_PANELS=1`)
 
 `LARP_BEDDIE_NATIVE=1` klasik motordaki altı parçayı birden açar. Bir parçayı ayrı kapatmak için onun adını `0` yap (örnek: `LARP_BEDDIE_CORES=0`). Hepsi varsayılan kapalı.
 
@@ -24,10 +25,12 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 | `beddie-native` | 23 | 0 | yok |
 | `larp-gpu` | 2834 | 85 + 1 çökme | aynı testler |
 | `larp-hle` | 917 | 8 | aynı testler |
-| `tequila-pc` | 1279 | 14 | aynı testler |
+| `tequila-pc` | 1284 | 14 | aynı testler |
 | launcher (Tur 5'ten beri değişmedi, yeniden çalıştırılmadı) | 676 | 15 | aynı testler |
 
 Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Windows'ta görülecek. MSVC tür denetimi geçti. Bütün Beddie anahtarları açıkken `larp-gpu`'da 6 eski test daha düşer, nedeni `TUR-7.md`'de.
+
+`tequila-overlay`'in kendi testleri derlenmiyor: `panel.rs` depoda hiç yok, bu değişiklikten önce de öyleydi. Paneller `tequila-pc` testleriyle sınandı.
 
 **Yapılmadı:** gerçek Windows derlemesi, gerçek ekran kartı, oyun. FPS veya takılma kazancı ölçülmedi.
 
@@ -35,7 +38,7 @@ Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Wi
 1. [ ] Windows'ta derle; `larp-gpu`, `larp-launcher`, `tequila-pc`, `beddie-native` testlerini çalıştır
 2. [ ] Kartta sahte dokularla kısa kopya testi (`LARP_BEDDIE_FINER`), görüntü bozulmadan aynı baytlar gelmeli
 3. [ ] Ayrı klasöre deneme paketi, native parçaları içinde
-4. [ ] Hazırlık penceresini gerçek Windows'ta aç, resmine bak
+4. [ ] Hazırlık penceresini gerçek Windows'ta aç, resmine bak. Oyunda F9 ve F10'u aç: klavye, fare, tekerlek, kol; bir ayarı değiştir, oyunu yeniden aç, ayar duruyor mu
 5. [ ] Kullanıcı oynar: aynı yol, bir kez anahtar kapalı, bir kez açık. Günlükte "card memory summary" satırındaki `finer_copies`, `times_over_target`, `foreseen`, `over_target_ms`, `most_over_mb`, `asked_again`, `came_after_all` karşılaştırılır
 6. [ ] Son rapor
 

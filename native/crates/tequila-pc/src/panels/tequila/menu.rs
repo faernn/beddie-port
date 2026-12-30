@@ -148,7 +148,7 @@ fn text(o: &Shown, pick: Pick) -> String {
 }
 
 /// What the player sees at once while he goes through the choices, before one is kept.
-fn previews(def: &Setting) -> bool {
+pub(super) fn previews(def: &Setting) -> bool {
     matches!(def.target, Target::FirstPersonFov | Target::Exposure) || (def.key == "vignette" && def.when == When::Now)
 }
 
@@ -169,7 +169,7 @@ fn when_said(when: When) -> String {
 }
 
 /// How an option stands, where somebody can say.
-fn status(o: &Shown) -> String {
+pub(super) fn status(o: &Shown) -> String {
     let def = o.def;
     if matches!(def.key, "hdr_peak_brightness" | "hdr_black_level" | "hdr_brightness" | "hdr_paper_white" | "hdr_brightness_multiplier" | "hdr_peak_nits") && !render::hdr::on() {
         return "No effect while HDR10 is inactive.".into();

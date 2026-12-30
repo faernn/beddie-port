@@ -12,6 +12,8 @@ publish.workspace = true
 test = false
 
 [dependencies]
+# Beddie's own panels: the look of the classic engine's F9 and F10.
+larp-overlay = { path = "../../../crates/larp-overlay" }
 smallvec = "1.15"
 tracing.workspace = true
 windows-sys = { workspace = true, features = [

@@ -18,6 +18,7 @@ larp-formats.workspace = true
 larp-game.workspace = true
 larp-loader.workspace = true
 larp-modman.workspace = true
+larp-overlay = { path = "../../../crates/larp-overlay" }
 larp-pe.workspace = true
 memchr.workspace = true
 tracing.workspace = true

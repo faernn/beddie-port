@@ -2329,7 +2329,7 @@ impl Panel {
             compact,
             first_upload,
         });
-        *current = Some((number, panel));
+        *current = Some((number, super::Scene::Grid(panel)));
         super::mark_shown(Place::Middle);
         Some(ToastGuard(number))
     }

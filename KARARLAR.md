@@ -16,3 +16,6 @@
 - **Xiaohu 4.1.2:** Kullanıcı 30 Aralık'ta özellikle bakılmasını istedi. VIctory çatalı olduğu için yalnız belgeleri okundu, kod alınmadı. Seçilenler ve gerekçeler `FIKIRLER-XIAOHU.md`'de.
 - **Reddedilen doku:** Bekleyen yalnız doku yapan iş parçacığıdır, aynı anda bir tane. Kare ve okuma beklemez; dokusu olmayan yükleme en çok 1 saniye sırada kalır.
 - **Düşük öncelikli iş parçacıkları:** Yavaş çekirdeklere bağlanmıyor, iki tür çekirdek de açılıyor; seçimi Windows yapar.
+- **Native F9/F10:** Tequila'nın panelleriydi. Yerine Beddie'nin kendi kütüphanesi `crates/larp-overlay` bağlandı, kopyası çıkarılmadı. `LARP_NATIVE_TEQUILA_PANELS=1` eskisini geri getirir.
+- **Native F10'un farkları:** Ayarların açıklamaları native'in kendi tanımlarından gelir, çünkü iki motorun ayarları aynı değil. F10 boyutu sabit (%100), saydamlık %40'ın altına inmez, sağ tık geri adım atmaz.
+- **F9'da ölçülmeyen:** Kopyalanan MB ve Frame Warp'ın kart süresi native'de ölçülmüyor, uydurulmadı, gösterilmiyor. F9 saniyede 4, F10'daki sayılar saniyede 1 kez yenilenir.

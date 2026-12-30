@@ -13,6 +13,13 @@ pub(in crate::panels) static OTHERS: AtomicBool = AtomicBool::new(false);
 /// (The panels are there once in a program.)
 static ONE: Mutex<()> = Mutex::new(());
 
+/// One test at a time, with Beddie's panels or those that were here before.
+pub(super) fn with(own: bool) -> std::sync::MutexGuard<'static, ()> {
+    let one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    overlay::beddie::wear(own);
+    one
+}
+
 pub(in crate::panels) struct Theirs;
 
 impl Theirs {
@@ -33,7 +40,7 @@ fn pictures() -> Option<PathBuf> {
 }
 
 /// What the renderer would lay over a picture of this size, as one pane; also as a file if somebody wants to see it.
-fn seen(name: &str, output: [u32; 2]) -> Vec<Laid> {
+pub(super) fn seen(name: &str, output: [u32; 2]) -> Vec<Laid> {
     let laid = overlay::lay(output);
     for l in &laid {
         assert_eq!(l.image.texels.len() as u32, l.image.size[0] * l.image.size[1], "{name}");
@@ -52,11 +59,11 @@ fn seen(name: &str, output: [u32; 2]) -> Vec<Laid> {
     laid
 }
 
-fn pick(key: &str) -> Option<usize> {
+pub(super) fn pick(key: &str) -> Option<usize> {
     settings::shown().into_iter().find(|o| o.def.key == key).unwrap_or_else(|| panic!("{key} is not shown")).pick
 }
 
-fn folder(name: &str) -> PathBuf {
+pub(super) fn folder(name: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("tequila-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     folder
@@ -64,7 +71,7 @@ fn folder(name: &str) -> PathBuf {
 
 #[test]
 fn f10_opens_tequilas_menu_and_what_is_chosen_is_kept() {
-    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let _one = with(false);
     let folder = folder("own-menu");
     let file = folder.join("settings.ini");
     std::fs::write(&file, "[picture]\nsomebodys_own = 7\n").unwrap();
@@ -128,7 +135,7 @@ fn f10_opens_tequilas_menu_and_what_is_chosen_is_kept() {
 
 #[test]
 fn the_mouse_turns_pages_and_changes_rows() {
-    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let _one = with(false);
     let folder = folder("own-mouse");
     settings::load(folder.join("settings.ini"));
     let output = [2560, 1440];
@@ -163,7 +170,7 @@ fn the_mouse_turns_pages_and_changes_rows() {
 
 #[test]
 fn f9_shows_a_little_then_all_then_nothing() {
-    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let _one = with(false);
     let output = [3840, 2160];
     const GB: u64 = 1 << 30;
     tequila_overlay::tell(Now {
@@ -221,7 +228,7 @@ fn f9_shows_a_little_then_all_then_nothing() {
 
 #[test]
 fn the_start_shows_how_many_pipelines_there_are() {
-    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let _one = with(false);
     let mut starts = Starts::default();
     assert!(!starts.look(100, 5, false, true), "a few come all the time");
     assert!(starts.look(100, 900, false, true) && starts.look(400, 600, false, true));

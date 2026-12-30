@@ -305,6 +305,10 @@ mod host {
         memory().map(|m| m.ullAvailPhys)
     }
 
+    pub(crate) fn physical_ram() -> Option<u64> {
+        memory().map(|m| m.ullTotalPhys)
+    }
+
     pub(crate) fn available_commit_headroom() -> Option<u64> {
         memory().map(|m| m.ullAvailPageFile)
     }
