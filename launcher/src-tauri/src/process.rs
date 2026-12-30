@@ -44,6 +44,7 @@ use plan::*;
 mod preparation;
 use preparation::*;
 mod runner;
+pub(crate) use runner::native_note;
 use runner::*;
 mod runtimes;
 pub use runtimes::runtime_dir;

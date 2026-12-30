@@ -173,15 +173,20 @@ pub(crate) fn last_why() -> Option<String> {
 static WHY: OnceLock<String> = OnceLock::new();
 
 /// Starts the game's Windows program and stays until the game is over, or says why the classic version starts.
-pub(crate) fn start(run: &Run, data_dir: &Path, cache_dir: &Path) -> Start {
+/// `logs`: Beddie's own folder of logs, the one "Open Logs Folder" opens. The game's log goes there, and `launcher.log` says how the start went.
+pub(crate) fn start(run: &Run, data_dir: &Path, cache_dir: &Path, logs: &Path) -> Start {
     // (The classic version begins anew by itself, and stays what it is.)
     let anew = std::env::var_os("LARP_RELAUNCHED_FROM").is_some();
-    let came = if anew { Ok(Start::Classic) } else { choose(run, data_dir, cache_dir) };
+    let came = if anew { Ok(Start::Classic) } else { choose(run, data_dir, cache_dir, logs) };
     match came {
-        Ok(Start::Over(code)) => return Start::Over(code),
+        Ok(Start::Over(code)) => {
+            crate::process::native_note(logs, &format!("the game ended with {code}"));
+            return Start::Over(code);
+        }
         Ok(Start::Classic) => {}
         Err(why) => {
             let _ = WHY.set(format!("{why:#}"));
+            crate::process::native_note(logs, &format!("not used, the classic engine takes over: {why:#}"));
             println!("engine         native: not used: {why:#}");
         }
     }
@@ -193,7 +198,7 @@ pub(crate) fn start(run: &Run, data_dir: &Path, cache_dir: &Path) -> Start {
     Start::Classic
 }
 
-fn choose(run: &Run, data_dir: &Path, cache_dir: &Path) -> Result<Start> {
+fn choose(run: &Run, data_dir: &Path, cache_dir: &Path, logs: &Path) -> Result<Start> {
     let beside = std::env::current_exe()?.parent().context("the folder of the launcher")?.to_owned();
     let folder = beside.join("native");
     // (Also before a classic start: what goes on behind the last game would take the card and the processor from this one.)
@@ -213,7 +218,7 @@ fn choose(run: &Run, data_dir: &Path, cache_dir: &Path) -> Result<Start> {
     let threads = threads(asked("LARP_PRELOAD_JOBS", &menu, "preload_workers").as_deref());
     let cvv = is_on(asked("LARP_CVV", &settings, "nvapi_cvv").as_deref());
     let own = std::env::var_os("LARP_LOG_FILE").map(PathBuf::from).filter(|log| log.is_absolute());
-    let logs = Logs { log: log_beside(own.as_deref().unwrap_or(&settings.with_file_name("logs").join("tequila.log"))), said_here: own.is_none() };
+    let logs = Logs { log: log_beside(own.as_deref().unwrap_or(&logs.join("beddie.log"))), said_here: own.is_none() };
     let start = Native { run, title, beside: &beside, folder: &folder, logs: &logs, config: &config, threads, cvv };
     match start.go() {
         // (Two games would write over each other's saves.)
@@ -423,7 +428,9 @@ impl Native<'_> {
             run.env("LARP_PC_RENDER_PREPARE", "0");
         }
         let log = self.logs.log.clone();
+        keep_last(&log);
         forget_logs(&log);
+        crate::process::native_note(log.parent().unwrap_or(&log), &format!("the game starts, its log is {}", log.display()));
         run.env("LARP_LOG_FILE", &log).stdin(Stdio::null());
         if !self.logs.said_here {
             run.stdout(Stdio::null()).stderr(Stdio::null());
@@ -484,6 +491,11 @@ pub(crate) fn subcommand() -> Option<i32> {
         1
     });
     Some(code)
+}
+
+/// The last session's log stays as `x-previous.log`: this one is written anew, and a player who starts again after a crash would lose what tells why.
+fn keep_last(log: &Path) {
+    let _ = std::fs::rename(log, log.with_file_name(format!("{}-previous.log", log.file_stem().unwrap_or_default().to_string_lossy())));
 }
 
 /// The logs of the last session's further starts (`x-again2.log`) go with the first one's, which this session writes anew.
@@ -859,6 +871,21 @@ mod tests {
         assert!(watch(&mut ends("3"), &at.0.join("none.log")).map(|_| ()).unwrap_err().to_string().contains('3'));
         std::fs::write(&log, format!("INFO {BEGINS}\n")).unwrap();
         assert!(matches!(watch(&mut ends("0"), &log).unwrap(), Watched::Runs));
+    }
+
+    #[test]
+    fn the_last_session_s_log_is_kept_once() {
+        let at = Scratch::new("kept");
+        let log = log_beside(&at.0.join("beddie.log"));
+        assert_eq!(log, at.0.join("beddie-native.log"));
+        keep_last(&log);
+        assert_eq!(std::fs::read_dir(&at.0).unwrap().count(), 0);
+        for said in ["first", "second"] {
+            std::fs::write(&log, said).unwrap();
+            keep_last(&log);
+            assert!(!log.exists());
+            assert_eq!(std::fs::read_to_string(at.0.join("beddie-native-previous.log")).unwrap(), said);
+        }
     }
 
     #[test]

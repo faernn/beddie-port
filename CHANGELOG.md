@@ -1,3 +1,7 @@
+## Yayımlanmadı
+
+**Native günlüğü launcher'ın klasöründe:** Günlük klasörünü aç düğmesinin açtığı yerde `beddie-native.log`. Önceki oturumunki `beddie-native-previous.log` olarak kalır, yeniden başlatınca silinmez. `launcher.log` da native'in başladığını, nasıl bittiğini veya neden klasik motora geçildiğini yazar.
+
 ## 2.4.0 - yeni launcher tasarımı ve 6/8 GB için native motor
 
 **Launcher:** Oyna, Ayarlar, Kayıtlar, Modlar ve Sistem sayfaları yeni gece şehri tasarımında. Oyun hazırlanırken Oyna düğmesi ilerleme çubuğuna dönüşür; kalan süre, geçen süre ve shader sayısı görünür. Beddie Fluxer düğmesi beş sayfada da var.

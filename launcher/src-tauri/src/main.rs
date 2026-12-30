@@ -564,6 +564,7 @@ async fn native_play(state: State<'_, Launcher>, config: Config) -> Reply<String
     let game = config.paths.game_dir.join("game_scarlett_master.exe");
     let data_dir = config.paths.data_dir.clone();
     let cache_dir = config.paths.cache_dir.clone();
+    let logs = state.base.join("logs");
     async_runtime::spawn_blocking(move || {
         // The button means native: choose() reads this (its default is the
         // classic engine).
@@ -573,7 +574,7 @@ async fn native_play(state: State<'_, Launcher>, config: Config) -> Reply<String
         // The mods, fixes and other choices the classic engine is started with.
         let given = process::native_launch(config);
         let run = native::Run::from_launcher(&game, &launch, &given);
-        match native::start(&run, &data_dir, &cache_dir) {
+        match native::start(&run, &data_dir, &cache_dir, &logs) {
             native::Start::Over(code) if code == 0 => Ok("over".into()),
             native::Start::Over(code) => Err(format!("the native game ended with {code}")),
             native::Start::Classic => {

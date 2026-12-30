@@ -42,6 +42,13 @@ fn open_launcher_log(logs: &Path) -> std::io::Result<File> {
     OpenOptions::new().create(true).append(true).open(path)
 }
 
+/// A line about the native engine in `launcher.log`: its start does not go through [`Output`].
+pub(crate) fn native_note(logs: &Path, text: &str) {
+    if let Ok(mut log) = open_launcher_log(logs) {
+        let _ = writeln!(log, "[native] {}", text.replace(['\r', '\n'], " "));
+    }
+}
+
 /// Warns in Logs before Play / Prepare Shaders when foreign
 /// files (such as Victory/ReVictory or LarpCity shader packs) are mixed into
 /// VODKA's `shader-replace/` folder.
