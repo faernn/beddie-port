@@ -562,14 +562,17 @@ async fn native_play(state: State<'_, Launcher>, config: Config) -> Reply<String
         return Err("An operation is already running".into());
     }
     let game = config.paths.game_dir.join("game_scarlett_master.exe");
-    let data_dir = config.paths.data_dir;
-    let cache_dir = config.paths.cache_dir;
+    let data_dir = config.paths.data_dir.clone();
+    let cache_dir = config.paths.cache_dir.clone();
     async_runtime::spawn_blocking(move || {
         // The button means native: choose() reads this (its default is the
         // classic engine).
         // SAFETY: only this thread runs yet that reads or writes the variable.
         unsafe { std::env::set_var(native::ENGINE, "native") };
-        let run = native::Run { game: &game, series_s: false, stream_budget: None, card_budget: None, arguments: &[] };
+        let launch = config.launch.clone();
+        // The mods, fixes and other choices the classic engine is started with.
+        let given = process::native_launch(config);
+        let run = native::Run::from_launcher(&game, &launch, &given);
         match native::start(&run, &data_dir, &cache_dir) {
             native::Start::Over(code) if code == 0 => Ok("over".into()),
             native::Start::Over(code) => Err(format!("the native game ended with {code}")),

@@ -48,7 +48,7 @@ const KEPT_CAP_LARGE: u64 = 1536 << 20;
 const UNTOLD: u64 = 1 << 30;
 
 fn kept_reserve(budget: u64) -> u64 {
-    (budget / 7).clamp(RESERVE, KEPT_RESERVE_MAX)
+    super::small_card::reserve((budget / 7).clamp(RESERVE, KEPT_RESERVE_MAX))
 }
 
 fn kept_ceiling(budget: Option<u64>, manual_mb: Option<&str>) -> u64 {
@@ -1141,8 +1141,10 @@ impl Files {
     pub(crate) fn work(&self) {
         let mut worker = Worker::default();
         loop {
-            if worker.turn(&self.card, &mut |d| self.done(d)) {
-                self.trim();
+            let tidy = worker.turn(&self.card, &mut |d| self.done(d));
+            let refused = self.card.refused();
+            if tidy || refused {
+                self.trim(refused);
             }
             worker.wait(&self.card);
         }
@@ -1218,7 +1220,8 @@ impl Files {
     }
 
     /// Textures nobody shows go when the card has no room for them.
-    fn trim(&self) {
+    /// `refused`: the card had no room for a texture somebody waits for. Then some of what nobody shows goes, whatever the budget says.
+    fn trim(&self, refused: bool) {
         let budget = self.card.budget();
         let (_, spare) = self.card.memory();
         // (While some lie beside the card, those nobody shows go first.)
@@ -1227,9 +1230,12 @@ impl Files {
         let kept = books.store.kept_bytes;
         // (What nobody shows is no reason to stream less.)
         if let Some((budget, used)) = budget {
-            crate::system::pool_size::card(used.saturating_sub(spare + kept), budget.saturating_sub(RESERVE));
+            let needs = used.saturating_sub(spare + kept);
+            crate::system::pool_size::card(needs, budget.saturating_sub(RESERVE));
+            crate::system::follow::card(needs, budget);
         }
         let most = kept_most(budget, spare, kept, beside, kept_asked());
+        let most = if refused { most.min(super::small_card::may_stay(kept)) } else { most };
         let gone = books.store.trim(most);
         self.counts.trimmed.fetch_add(gone, Relaxed);
     }

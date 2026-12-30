@@ -19,6 +19,7 @@ fn open_volume() -> u64 {
         name: None,
         found: false,
         found_hashes: None,
+        finer: None,
         hashes: Hashes::new(),
     };
     let r = Record {

@@ -10,7 +10,7 @@ import { updateCrashCard } from './pages/crash-card'
 import { refreshBindings } from './pages/keybinds'
 import { runLogAction } from './pages/logs'
 import { modsPage, refreshMods, runModAction } from './pages/mods'
-import { playHeading, playPage, updateFactsBar, updateQuickGraphics, updateShaderDrawer } from './pages/play'
+import { currentLook, playHeading, playMode, playPage, updateFactsBar, updateQuickGraphics, updateShaderDrawer } from './pages/play'
 import { refreshSaveSources, runSaveAction, savesPage } from './pages/saves'
 import {
   drawSettingsTabContent,
@@ -48,6 +48,7 @@ import {
 import { changePath, pickPath, refreshReady } from './paths'
 import { refreshSettings, saveConfig, scheduleColorSave } from './persistence'
 import {
+  compactGpuName,
   dlssFgStackState,
   el,
   isBusyProcess,
@@ -135,6 +136,18 @@ function updateSystemBadge(): void {
   }
 }
 
+/** The card at the start of the foot, the look before the Play button. */
+function drawFootFacts(): void {
+  const pc = el('foot-pc')
+  const look = el('foot-look')
+  const gb = state.hardware?.vramBytes ? Math.round(state.hardware.vramBytes / 2 ** 30) : 0
+  if (pc) pc.textContent = !state.hardware?.gpu ? '' : [compactGpuName(state.hardware.gpu), gb ? gb + ' GB' : ''].filter(Boolean).join(', ')
+  if (look) {
+    const current = currentLook()
+    look.innerHTML = current ? `${tx('Preset')} <strong>${tx(current.label)}</strong>` : ''
+  }
+}
+
 function updateChrome(): void {
   syncRunnerControls()
   for (const btn of document.querySelectorAll<HTMLButtonElement>('.top-tabs [role="tab"][data-tab]')) {
@@ -146,7 +159,12 @@ function updateChrome(): void {
   updateSystemBadge()
 
   const frame = el('app-frame')
-  if (frame) frame.dataset.tab = state.tab
+  if (frame) {
+    frame.dataset.tab = state.tab
+    frame.dataset.play = playMode()
+    frame.dataset.look = currentLook()?.id ?? ''
+  }
+  drawFootFacts()
 
   updateActionbar()
   if (state.tab !== 'Play') el('play-facts')?.setAttribute('hidden', '')
@@ -758,18 +776,20 @@ function mountShell(): void {
           <p class="page-meta" id="topbar-meta"></p>
           <div class="facts-bar" id="play-facts" hidden></div>
         </div>
+        <button type="button" class="btn sm" id="setup-recheck" data-action="setup-recheck" hidden>${icons.refresh}<span>${tx('Recheck all')}</span></button>
       </section>
 
       <main class="canvas" id="canvas">
         <div class="canvas-inner">
           <div class="notice" id="notice" role="status" hidden></div>
-          <button type="button" class="btn sm" id="setup-recheck" data-action="setup-recheck" hidden>${icons.refresh}<span>${tx('Recheck all')}</span></button>
           <div id="pane" role="tabpanel"></div>
         </div>
       </main>
 
       <div class="foot">
+        <span class="foot-pc" id="foot-pc"></span>
         <div class="foot-quick" id="foot-quick" role="group" aria-label="${tx('Quick graphics settings')}" hidden></div>
+        <button type="button" class="fluxer-join" data-action="join-fluxer" id="fluxer-join" title="${tx('Join Fluxer')}">${icons.fluxer}<span>Beddie Fluxer</span></button>
         ${actionbar()}
       </div>
       <div class="update-banner" id="update-progress" role="status" hidden></div>

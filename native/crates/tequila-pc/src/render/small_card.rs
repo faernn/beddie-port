@@ -1,0 +1,172 @@
+//! What is done otherwise on a card of less than 10 GB (`LARP_SMALL_CARD=1`; off by itself until it is measured in play).
+//!
+//! Of a card of 6 GB Windows gives the game about 5 GiB, and the game wants all of that. Margins made for larger cards then say "short" in every frame,
+//! and what is kept for the next frame goes back at once, only to be made again. So here:
+//!
+//! * the margin fits the card ([`margin`], [`reserve`]; `LARP_SMALL_MARGIN`);
+//! * the heaps buffers lie in are smaller, so one granule in use keeps less ([`heap`]; `LARP_SMALL_HEAPS`);
+//! * the engine's streaming follows what is left (`crate::system::follow`; `LARP_STREAM_FOLLOW`, `LARP_STREAM_AHEAD`);
+//! * a file's texture the card has no room for at this moment is asked for again ([`again`]; `LARP_SMALL_AGAIN`);
+//! * what lies scattered in the textures' heaps moves together sooner, and not only once the card is short ([`tight`]; `LARP_SMALL_TIDY`).
+//!
+//! Each of the five can be switched by its own variable, whatever the first one says.
+use std::sync::OnceLock;
+use std::time::Duration;
+
+const MIB: u64 = 1 << 20;
+const GIB: u64 = 1 << 30;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Class {
+    /// Cards of up to 6 GB.
+    Six,
+    /// Those of 8 GB, and what lies between.
+    Eight,
+}
+
+pub(crate) fn class_of(bytes: u64) -> Option<Class> {
+    match bytes {
+        0 => None,
+        _ if bytes < 7 * GIB => Some(Class::Six),
+        _ if bytes < 10 * GIB => Some(Class::Eight),
+        _ => None,
+    }
+}
+
+fn says(value: Option<&str>) -> Option<bool> {
+    match value?.trim().to_ascii_lowercase().as_str() {
+        "1" | "on" | "true" | "yes" => Some(true),
+        "0" | "off" | "false" | "no" => Some(false),
+        _ => None,
+    }
+}
+
+/// Whether a part is wanted: its own variable comes before the one for all.
+fn wanted(own: Option<&str>, all: Option<&str>) -> bool {
+    says(own).or_else(|| says(all)).unwrap_or(false)
+}
+
+pub(crate) fn asks(own: &str) -> bool {
+    let of = |name: &str| std::env::var(name).ok();
+    wanted(of(own).as_deref(), of("LARP_SMALL_CARD").as_deref())
+}
+
+/// Whether a part of a part is wanted, which belongs to it: only its own variable takes it away.
+pub(crate) fn unless(own: &str) -> bool {
+    says(std::env::var(own).ok().as_deref()).unwrap_or(true)
+}
+
+/// The class of the card we draw with, if this part is wanted. (Nothing before there is a card, and then it is not remembered.)
+fn here(kept: &OnceLock<Option<Class>>, own: &str) -> Option<Class> {
+    if let Some(known) = kept.get() {
+        return *known;
+    }
+    let bytes = super::card::get()?.memory;
+    *kept.get_or_init(|| {
+        let class = class_of(bytes).filter(|_| asks(own));
+        tracing::info!("PC renderer: {own}: {}", class.map_or("as on every card".into(), |class| format!("as for a small card ({class:?})")));
+        class
+    })
+}
+
+fn margins() -> Option<Class> {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_MARGIN")
+}
+
+fn margin_of(class: Option<Class>, usual: u64) -> u64 {
+    match class {
+        Some(Class::Six) => 320 * MIB,
+        Some(Class::Eight) => 512 * MIB,
+        None => usual,
+    }
+}
+
+/// With less than this left the card's memory is short.
+pub(super) fn margin(usual: u64) -> u64 {
+    margin_of(margins(), usual)
+}
+
+/// So much textures nobody shows leave to everybody else: they go before the card's memory is short.
+pub(super) fn reserve(usual: u64) -> u64 {
+    margins().map_or(usual, |class| margin_of(Some(class), usual) + 192 * MIB)
+}
+
+/// The size of the heaps buffers lie in.
+pub(super) fn heap(usual: u64) -> u64 {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    if here(&KEPT, "LARP_SMALL_HEAPS").is_some() { MIB } else { usual }
+}
+
+/// Whether the textures' heaps are kept as tight as on a card that is short of memory. (They move as slowly as ever while it is not.)
+pub(super) fn tight() -> bool {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_TIDY").is_some()
+}
+
+/// Whether what the card refuses is asked for again.
+pub(super) fn patient() -> bool {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_AGAIN").is_some()
+}
+
+/// Of so many bytes nobody shows, those that stay when the card has just refused a texture somebody waits for. (Not all go at once: to let go of
+/// hundreds of textures in one turn takes time of its own.)
+pub(super) fn may_stay(kept: u64) -> u64 {
+    kept.saturating_sub(64 * MIB)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Ask {
+    /// It was asked for a moment ago.
+    Later,
+    Again,
+    /// Again, and then no more.
+    Last,
+}
+
+/// What is to be done about something refused so long ago for the first time and for the last.
+pub(super) fn again(first: Duration, last: Duration) -> Ask {
+    const BETWEEN: Duration = Duration::from_millis(50);
+    const MOST: Duration = Duration::from_secs(1);
+    match () {
+        () if last < BETWEEN => Ask::Later,
+        () if first < MOST => Ask::Again,
+        () => Ask::Last,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_small_cards_have_a_class() {
+        // (An RTX 4050 for laptops says 5,920 MiB, one of 8 GB some 8,000.)
+        assert_eq!([0, 5920 * MIB, 6 * GIB, 7 * GIB, 8000 * MIB].map(class_of), [None, Some(Class::Six), Some(Class::Six), Some(Class::Eight), Some(Class::Eight)]);
+        assert_eq!([10 * GIB, 12 * GIB].map(class_of), [None; 2]);
+    }
+
+    #[test]
+    fn a_parts_own_word_comes_before_the_one_for_all() {
+        assert!(!wanted(None, None) && wanted(None, Some("1")) && wanted(Some("on"), Some("0")) && !wanted(Some("0"), Some("1")));
+        assert!(wanted(Some("what"), Some("1")), "a word nobody knows says nothing");
+    }
+
+    #[test]
+    fn a_refusal_takes_some_of_what_nobody_shows() {
+        assert_eq!([may_stay(200 * MIB), may_stay(64 * MIB), may_stay(MIB)], [136 * MIB, 0, 0]);
+    }
+
+    #[test]
+    fn what_was_refused_is_asked_for_twenty_times_and_no_more() {
+        let of = |first, last| again(Duration::from_millis(first), Duration::from_millis(last));
+        assert_eq!([of(0, 0), of(49, 49), of(50, 50), of(999, 60), of(1000, 60), of(1000, 10)], [Ask::Later, Ask::Later, Ask::Again, Ask::Again, Ask::Last, Ask::Later]);
+    }
+
+    #[test]
+    fn without_a_class_everything_is_as_usual() {
+        assert_eq!(margin_of(None, 768 * MIB), 768 * MIB);
+        assert!(margin_of(Some(Class::Six), 768 * MIB) < margin_of(Some(Class::Eight), 768 * MIB));
+    }
+}

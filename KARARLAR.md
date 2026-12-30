@@ -1,0 +1,35 @@
+# Kararlar
+
+- **Dal:** `native`, `main`'den (`93514cc`) sonra `0e93178` üstünden devam eder. Kullanıcı 30 Aralık'ta "son commit edilen halde devam edelim" dedi. Bu, "Tequila'ya bakarak yazma" kuralından önce gelir; `0e93178` geri alınmadı.
+- **Köken:** `0e93178` Tequila 0.8.2'nin kaynağı okunduktan sonra yazıldı. "Görülmeden yazıldı" denmez. Yeni işlerde yine kod kopyalanmaz.
+- **Kapsam:** Yeni kod `beddie-native/` klasörüne yazılır. Oyunu tek başına açmaz, önce klasik motora bağlanır. `LARP_BEDDIE_NATIVE=1` olmadan kapalıdır.
+- **İlk iş:** İnce doku karttaysa kaba mip'i yeniden yüklememek. Üç oyunda %10,5, %14,2 ve %18,5 ölçüldü (sınır %10).
+- **Ekran adları:** Yalnızca native hazırlık penceresi, F1 başlığı ve sürüm satırı "Beddie" oldu. Lisans, teşekkür ve kaynak satırları GPL gereği duruyor. Dosya adları, `TEQUILA_*` değişkenleri ve sürücü profili değişmedi: değişirse eski önbellek ve ayarlar bulunamaz.
+- **Push yok:** Otomatik hatırlatma istese de push ve release yapılmaz.
+- **Yol ile bağlama:** `beddie-native`, `larp-gpu`'ya `Cargo.toml` bağımlılığı olarak değil dosya yoluyla bağlı. `larp-gpu/Cargo.toml` ve kök `Cargo.lock` shader önbelleğinin kimliğinde, değişirse herkesin önbelleği soğur.
+- **Anahtarlar kimlikte değil:** `LARP_BEDDIE_*` hazır shader listesini etkilemez. Açık/kapalı karşılaştırması ancak böyle adil olur.
+- **İnce dokudan kopya:** Beklenen kazanç daha az okuma, çok daha az veri değil (kaba seviyeler küçük). Simülatörde okuma sayısı %3-10 az, veri %0,4-1,3 az. Uydurma yük, ölçüm değil.
+- **Akıllı atma yazılmadı:** Simülatörde en çok %0,5 kazandırdı, çıkarıldı.
+- **Tahmin:** Son saniyenin artışı hedefi 1,5 sn içinde aşacaksa yalnız en uzak iki bant bir seviye iner. Aşım başlayınca karar motorun kendi kuralında.
+- **Shader sırası ve kare düzeni:** Motorda zaten olgun, ikincisi yazılmadı.
+- **Hazırlık penceresi:** F9'un kütüphanesi `larp-overlay` kullanılıyor, kopyası çıkarılmadı. Launcher'a yeni gelen dış paketler yalnız yazı tipi çizimi için (`ab_glyph` ve bağımlılıkları), motor zaten kullanıyordu.
+- **Xiaohu 4.1.2:** Kullanıcı 30 Aralık'ta özellikle bakılmasını istedi. VIctory çatalı olduğu için yalnız belgeleri okundu, kod alınmadı. Seçilenler ve gerekçeler `FIKIRLER-XIAOHU.md`'de.
+- **Reddedilen doku:** Bekleyen yalnız doku yapan iş parçacığıdır, aynı anda bir tane. Kare ve okuma beklemez; dokusu olmayan yükleme en çok 1 saniye sırada kalır.
+- **Düşük öncelikli iş parçacıkları:** Yavaş çekirdeklere bağlanmıyor, iki tür çekirdek de açılıyor; seçimi Windows yapar.
+- **Native F9/F10:** Tequila'nın panelleriydi. Yerine Beddie'nin kendi kütüphanesi `crates/larp-overlay` bağlandı, kopyası çıkarılmadı. `LARP_NATIVE_TEQUILA_PANELS=1` eskisini geri getirir.
+- **Native F10'un farkları:** Ayarların açıklamaları native'in kendi tanımlarından gelir, çünkü iki motorun ayarları aynı değil. F10 boyutu sabit (%100), saydamlık %40'ın altına inmez, sağ tık geri adım atmaz.
+- **F9'da ölçülmeyen:** Kopyalanan MB ve Frame Warp'ın kart süresi native'de ölçülmüyor, uydurulmadı, gösterilmiyor. F9 saniyede 4, F10'daki sayılar saniyede 1 kez yenilenir.
+- **Launcher tasarımı:** Onaylanan "tam manzara" taslağı ayrı bir dosyada (`night.css`), eski stillerin üstüne gelir. Varsayılan renkler F9/F10'un siyahı ve moru oldu. Açık renkli temalarda manzara gösterilmez.
+- **Taslaktan farklar:** "Tahmini VRAM" yerine son oyunda ölçülen değer gösterilir, çünkü tahmin 6 GB kartlarda yanlış çıkıyor. Alt çubuktaki tuş ipuçları konmadı, o tuşlar launcher'da yok. Kayıt yuvası başına tarih de yok, yalnız yuva sayısı ve en yeni tarih var.
+- **Hız ve Görüntü çubukları:** Hazır ayarların birbirine göre sırası, ölçüm değil.
+- **Native'de mod ve yama sorunu:** Launcher'ın "Native" düğmesi programı başlatma ayarları olmadan açıyordu: ek mod klasörü, modları kapatma, geniş ekran, hava düzeltmesi, dil, MFG Unlocker gibi seçimler gitmiyordu. Artık klasik başlatmanın değişkenleri aynen veriliyor, iki ayrı liste tutulmuyor. Liste kurulamazsa oyun yine açılır, yalnız mod seçimi gider.
+- **Çalışma klasörü:** Native oyun `native\` yerine `vodka.exe`'nin klasöründe çalışır, klasik motor gibi. Göreli yol kullanan veya yanında kitaplık arayan modlar için.
+- **VISE:** Windows `xinput1_4.dll`'yi yalnız programın yanından yükler, native ise alt klasörde. Tam yoluyla yükleniyor, yalnız `vise_core.dll` de oradaysa. VISE'ın native oyunla uyumu denenmedi.
+- **Kalan sınır:** Klasik motorda oyun `larp-image-*.dll` adlı ayrı bir parça, native'de programın kendisi. Oyunu bu adla arayan mod native'de bulamaz. Ad taklit edilmedi, sürücü profilini ve başka modları bozabilir.
+- **Hazırlık ekranı:** "1. olan" seçimi son gönderilen dörtlünün ilki (5 numara, dolan düğme) sayıldı, ilk dörtlü beğenilmemişti. Yalnız Oyna sayfasında tam ekran görünür; diğer sayfalarda aynı renk ve düğmeyle en altta tek satır durur. "Bitince oyunu başlat" ayarının varsayılanı değişmedi.
+- **6/8 GB modu:** Launcher ayarı iki motora birden gider, varsayılan kapalı, yalnız bu bilgisayarda kalır (paylaşılan profile yazılmaz). 10 GB ve üstünde açılamaz ama açıksa kapatılabilir. Elle verilmiş değişken önce gelir, `.cmd` dosyaları çalışmaya devam eder.
+- **Önceden sezme (native):** Tek sıçrama artış sayılmaz, iki saniye üst üste artış gerekir ve en çok 192 MB hesaba katılır. Yer yüklerken doku boşuna düşmesin diye.
+- **2.4 deneme paketi:** Linux'ta MSVC hedefiyle derlendi: Microsoft'un NuGet'teki SDK (10.0.26100) ve C++ kitaplıkları (14.11), clang-cl 18, rust-lld. Resmî paket değil. `vodka-portable.txt` içinde, böylece kurulu Beddie'nin ayarına, kaydına ve önbelleğine dokunmaz. Sürüm 2.4.0 yalnız bu deneme için yazıldı.
+- **`target/shader-replace`:** Bulutta testler için konan 64 baytlık sahte shader'lar buradaydı ve build.rs onları yeni sandı. Paketlemeden önce her `.dxil` dosyasının imzası kontrol edilmeli.
+- **Listesiz ilk oturum:** Kendi listemiz yok ve başkasının listesini kopyalamadık. Depodaki `often.bin` adları (3.808), motorun oluşturduğu pipeline'larla eşleştirilip önden derleniyor. Bellek sınırı sonraki açılışlarla aynı. Shader önbelleği kimliği değişmedi.
+- **Ortak sayfa (2.3.0'dan beri olan hata):** Launcher 5, native 7 sayı kullanıyordu. Biten hazırlık "bitmedi", yarıda kesilen "bitti" sayılabiliyordu. Bir test iki düzeni artık karşılaştırıyor.

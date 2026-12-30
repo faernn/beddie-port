@@ -81,6 +81,7 @@ fn fresh(r: &mut Record, new: (u32, u32)) -> Arc<Hosted> {
         name: Some(Name { first, ..BASE }),
         found: false,
         found_hashes: None,
+        finer: None,
         hashes: Hashes::new(),
     });
     r.next_change += 1;

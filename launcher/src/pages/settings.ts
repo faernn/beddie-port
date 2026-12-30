@@ -138,6 +138,10 @@ function renderSettings(): string {
         </button>`).join('')}
       </div>
       <div class="settings-content" id="settings-content"></div>
+      <aside class="settings-aside">
+        <div class="aside-card">${renderMeasuredVram()}</div>
+        <div class="aside-card" id="setting-about" aria-hidden="true"></div>
+      </aside>
     </div>
   </div>`
 }
@@ -190,6 +194,82 @@ function decorateRow(row: HTMLElement, key: string): void {
     data-action="reset-setting" data-revert-key="${esc(key)}" title="${title}" aria-label="${title}">${icons.revert}</button>`)
 }
 
+/** Arrows around a list, one choice at a time, as in the in-game F10. The list
+ * itself keeps the keyboard and the screen reader; these are for the mouse. */
+function addStepper(row: HTMLElement): void {
+  const select = row.querySelector<HTMLSelectElement>('.setting-control-cell select.select-native')
+  const wrap = select?.closest<HTMLElement>('.select-wrap')
+  // A step through the languages would redraw the launcher in each of them.
+  if (!select || !wrap || select.dataset.launcherLanguage) return
+  wrap.classList.add('stepped')
+  const arrow = (by: number) => `<button type="button" class="step-btn" data-step="${by}" tabindex="-1" aria-hidden="true">${icons.chevron}</button>`
+  wrap.insertAdjacentHTML('afterbegin', arrow(-1))
+  wrap.insertAdjacentHTML('beforeend', arrow(1) + '<span class="pips" aria-hidden="true"></span>')
+  drawStepper(select)
+}
+
+function stepFrom(select: HTMLSelectElement, by: number): number {
+  let index = select.selectedIndex + by
+  while (select.options[index]?.disabled) index += by
+  return select.options[index] ? index : -1
+}
+
+function drawStepper(select: HTMLSelectElement): void {
+  const wrap = select.closest<HTMLElement>('.select-wrap.stepped')
+  if (!wrap) return
+  for (const button of wrap.querySelectorAll<HTMLButtonElement>('.step-btn')) {
+    button.disabled = select.disabled || stepFrom(select, Number(button.dataset.step)) < 0
+  }
+  const count = select.options.length
+  wrap.querySelector('.pips')!.innerHTML = count > 12 ? '' :
+    Array.from({ length: count }, (_, i) => `<i${i === select.selectedIndex ? ' class="on"' : ''}></i>`).join('')
+}
+
+let describedKey = ''
+
+/** The side card says what the row under the pointer or the keyboard is for. */
+function describeRow(row: HTMLElement | null): void {
+  const about = el('setting-about')
+  if (!about) return
+  const label = row?.querySelector('.setting-label')?.textContent?.trim()
+  for (const other of document.querySelectorAll('#settings-content .setting-row.described')) other.classList.remove('described')
+  const notes = row ? [...row.querySelectorAll('.setting-desc, .quick-hint')] : []
+  about.hidden = !label || !notes.length
+  if (!row || !label) return
+  describedKey = row.dataset.rowKey ?? ''
+  row.classList.add('described')
+  const title = document.createElement('h3')
+  title.textContent = label
+  about.replaceChildren(title, ...notes.map(note => {
+    const copy = document.createElement('p')
+    copy.textContent = note.textContent
+    return copy
+  }))
+}
+
+function wireSettingsContent(): void {
+  const host = el('settings-content')
+  if (!host) return
+  const point = (event: Event) => {
+    const row = (event.target as Element).closest<HTMLElement>('.setting-row')
+    if (row && !row.classList.contains('described')) describeRow(row)
+  }
+  host.addEventListener('pointerover', point)
+  host.addEventListener('focusin', point)
+  host.addEventListener('change', event => {
+    if (event.target instanceof HTMLSelectElement) drawStepper(event.target)
+  })
+  host.addEventListener('click', event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('.step-btn')
+    const select = button?.parentElement?.querySelector<HTMLSelectElement>('select')
+    if (!button || !select) return
+    const index = stepFrom(select, Number(button.dataset.step))
+    if (index < 0) return
+    select.selectedIndex = index
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
+
 function drawSettingsTabContent(): void {
   const host = el('settings-content')
   if (!host) return
@@ -211,9 +291,7 @@ function drawSettingsTabContent(): void {
     if (changed && !section.keys.some(key => changed.has(key))) continue
     const block = document.createElement('section')
     block.className = 'settings-group'
-    // Beddie: the estimate and its badges are for those who tune by hand.
-    const meter = !simple && !filtering && section.id === 'graphics' ? renderMeasuredVram() : ''
-    block.innerHTML = meter + renderSection(section, filtering)
+    block.innerHTML = renderSection(section, filtering)
     for (const row of block.querySelectorAll<HTMLElement>('.setting-row')) {
       const key = row.dataset.rowKey ?? row.dataset.pathRow!
       // A capture replaces its key pill with the prompt. Keep the row
@@ -236,6 +314,7 @@ function drawSettingsTabContent(): void {
           `<p class="setting-desc">${tx(advice.key, ...advice.params)}</p>`)
       }
       decorateRow(row, key)
+      addStepper(row)
     }
     if (filtering) {
       if (!block.querySelector('.setting-row')) continue
@@ -268,6 +347,8 @@ function drawSettingsTabContent(): void {
   }
   const wasEditing = host.contains(document.activeElement)
   replaceContent(host, fragment)
+  host.closest<HTMLElement>('.settings-shell')!.dataset.section = filtering ? 'search' : state.settingsTab
+  describeRow(host.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(describedKey)}"]`) ?? host.querySelector<HTMLElement>('.setting-row'))
   if (wasEditing && document.activeElement === document.body) {
     const fallback = terms.length ? 'setting-search' : filtering ? 'changed-filter' : 'category-' + state.settingsTab
     el(fallback)?.focus({ preventScroll: true })
@@ -287,6 +368,7 @@ export function selectSettingsSection(section: SettingsTab, selectTab: (tab: 'Se
   else selectTab('Settings')
   const canvas = el('canvas')
   if (canvas) canvas.scrollTop = 0
+  el('settings-content')?.scrollTo?.(0, 0)
   if (path) focusPath(path)
   else el('category-' + section)?.focus()
 }
@@ -299,6 +381,7 @@ export function handleSettingsShortcut(event: KeyboardEvent): boolean {
     input.value = ''
     input.focus()
     el('canvas')?.scrollTo(0, 0)
+    el('settings-content')?.scrollTo?.(0, 0)
     drawSettingsTabContent()
   } else if (event.key === '/' && !(event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]'))) {
     el<HTMLInputElement>('setting-search')?.focus()
@@ -308,7 +391,12 @@ export function handleSettingsShortcut(event: KeyboardEvent): boolean {
 }
 
 const settingsPage: Page = {
-  render: renderSettings, mounted: drawSettingsTabContent,
+  render: renderSettings,
+  mounted() {
+    describedKey = ''
+    drawSettingsTabContent()
+    wireSettingsContent()
+  },
 }
 
 export {

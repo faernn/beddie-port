@@ -383,8 +383,40 @@ struct Change {
     /// the texture's hashes.
     found: bool,
     found_hashes: Option<Arc<Hashes>>,
+    /// Its levels come out of a finer texture of the same content that is on
+    /// the card ([`Store::find_finer`]): the change reads nothing either (but
+    /// with [`kept_check`]), and is one of that texture's users until it is
+    /// complete or dropped.
+    finer: Option<Finer>,
     /// With [`kept_check`]: the hashes of the pieces its reads brought.
     hashes: Hashes,
+}
+
+impl Change {
+    /// Whether its texture is filled with no read: it was found in the
+    /// store, or is copied out of one that was.
+    fn answered(&self) -> bool {
+        self.found || self.finer.is_some()
+    }
+
+    /// The store's textures it uses are let go: it will not complete.
+    fn let_go(&self, store: &mut Store) {
+        if self.found && let (Some(name), Some(hosted)) = (self.name, &self.hosted) {
+            store.release(name, hosted);
+        }
+        if let Some(from) = &self.finer {
+            store.release(from.name, &from.hosted);
+        }
+    }
+}
+
+/// A finer texture a change's levels are copied out of, on the card.
+struct Finer {
+    name: Name,
+    hosted: Arc<Hosted>,
+    /// Every piece of the change's levels: (its subresource there, in the
+    /// change's own texture).
+    subresources: Vec<(u32, u32)>,
 }
 
 /// A handle's record.
@@ -821,7 +853,18 @@ fn queue(ops: impl IntoIterator<Item = Op>) {
 pub(crate) fn take() -> Vec<Op> {
     let mut q = OPS.lock().unwrap_or_else(|e| e.into_inner());
     TAKEN.store(q.queued, Relaxed);
-    std::mem::take(&mut q.ops)
+    let ops = std::mem::take(&mut q.ops);
+    let refused = REFUSED_AT.load(Relaxed);
+    if refused == 0 {
+        return ops;
+    }
+    let now = crate::host::now_ms();
+    if !crate::beddie::again::makes_room(now, refused) {
+        return ops;
+    }
+    let (go, stay) = due(ops, now, refused);
+    q.ops = stay;
+    go
 }
 
 /// The record of `handle`, or the premise its use breaks: not of a
@@ -863,6 +906,26 @@ fn record_in(slots: &mut [Slot], handle: u64) -> Result<&mut Record, usize> {
 /// with the store's texture of its name if it has one (no read), else a
 /// texture of its own.
 fn open_change(store: &mut Store, r: &mut Record, first: u32, new: (u32, u32)) {
+    open_change_with(store, r, first, new, copies_from_finer(), |hosted| hosted.made().is_some());
+}
+
+/// Textures filled out of a finer one since the start, for the summary of
+/// the card's memory (`crate::cardmem`).
+static FINER_COPIES: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn finer_copies() -> u64 {
+    FINER_COPIES.load(Relaxed)
+}
+
+/// `LARP_BEDDIE_FINER` (or all of `LARP_BEDDIE_NATIVE`): off by default.
+fn copies_from_finer() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| crate::beddie::asked(crate::beddie::FINER))
+}
+
+fn open_change_with(
+    store: &mut Store, r: &mut Record, first: u32, new: (u32, u32), from_finer: bool, made: impl Fn(&Hosted) -> bool,
+) {
     let shape = crate::texevents::handle_shape(&r.key, first);
     let name = r.range.content.filter(|_| !r.range.cpu_read).map(|c| Name { path: c.path, index: c.index, first });
     let found = match (&shape, name) {
@@ -883,6 +946,17 @@ fn open_change(store: &mut Store, r: &mut Record, first: u32, new: (u32, u32)) {
             }
             (h, false, None)
         }
+    };
+    // A drop reads nothing as it is: only what would be read is looked for.
+    let mut found_hashes = found_hashes;
+    let finer = match (&shape, &hosted, name) {
+        (Some(shape), Some(hosted), Some(name)) if from_finer && !found && new.0 < new.1 => {
+            store.find_finer(name, &r.key, shape, hosted, made).map(|(finer, hashes)| {
+                found_hashes = hashes;
+                finer
+            })
+        }
+        _ => None,
     };
     if shape.is_none() {
         premise(PLACE, || {
@@ -908,6 +982,7 @@ fn open_change(store: &mut Store, r: &mut Record, first: u32, new: (u32, u32)) {
         name,
         found,
         found_hashes,
+        finer,
         hashes: Hashes::new(),
     });
 }
@@ -1036,7 +1111,7 @@ fn level_delta(r: &Record, first: u32) -> (u32, u32) {
 fn read_levels(r: &Record, c: &Change, shape: &Shape, offset: u64, len: usize) -> (u32, u32) {
     let layout = shape.layout();
     if offset == 0 && len as u64 >= layout.size && r.range.kind == Kind::InPlace
-        && !r.range.shifted && !c.found && c.new.0 < c.new.1 && c.new.1 < layout.desc.mips
+        && !r.range.shifted && !c.answered() && c.new.0 < c.new.1 && c.new.1 < layout.desc.mips
         && layout.desc.dimension == larp_formats::texture::Dimension::Tex2d
         && (!r.shown_whole
             || r.shown.as_ref().is_none_or(|(base, ..)| *base > c.new.1)
@@ -1115,7 +1190,7 @@ pub fn set_levels(handle: u64, first: u32) {
 /// before ([`read_into`] counts it).
 pub fn wants_reads(handle: u64) -> bool {
     with_mips_read(|m| match m.map(|m| mip_record_ref(m, handle)) {
-        Some(Ok(r)) => kept_check() || !r.changes.back().is_some_and(|c| !c.issued && c.found),
+        Some(Ok(r)) => kept_check() || !r.changes.back().is_some_and(|c| !c.issued && c.answered()),
         _ => true,
     })
 }
@@ -1159,7 +1234,7 @@ pub fn read_into(handle: u64, offset: u64, len: u64) -> *mut u8 {
                 match r.changes.back_mut().filter(|c| !c.issued) {
                     // A change answered from the store: read only for the
                     // check, which the change does not wait for.
-                    Some(c) if c.found => {
+                    Some(c) if c.answered() => {
                         if let (true, Some(name), Some(shape), Some(hosted)) =
                             (kept_check(), c.name, c.shape.clone(), c.hosted.clone())
                         {
@@ -1228,7 +1303,7 @@ pub fn issued(handle: u64) {
         }
         // The bounded worker may be full or unavailable. A confirmation
         // is mandatory, unlike speculative creation.
-        confirm_allocations(Some(job));
+        confirm_allocations(Some(job), Confirms::Anyone);
     }
 }
 
@@ -1267,10 +1342,8 @@ pub fn release(handle: u64) {
 /// The store's textures `r` uses (its found changes', the one it shows) are
 /// let go: those no other user holds are kept ([`Store::release`]).
 fn let_go(store: &mut Store, r: &Record) {
-    for c in r.changes.iter().filter(|c| c.found) {
-        if let (Some(name), Some(hosted)) = (c.name, &c.hosted) {
-            store.release(name, hosted);
-        }
+    for c in &r.changes {
+        c.let_go(store);
     }
     if let (Some(name), Some((_, _, hosted))) = (r.shown_name, &r.shown) {
         store.release(name, hosted);
@@ -1542,7 +1615,7 @@ pub fn landed(into: Destination, ok: bool) {
         pending = advance_ready(&mut m.store, handle, r);
         None
     });
-    confirm_allocations(pending);
+    confirm_allocations(pending, Confirms::Anyone);
     let Some((b, work)) = complete else { return };
     let handle = b.handle;
     let shifted_image = |image: Image| match image {
@@ -1619,7 +1692,7 @@ pub fn landed(into: Destination, ok: bool) {
         c.open -= 1;
         pending = advance_ready(&mut m.store, handle, r);
     });
-    confirm_allocations(pending);
+    confirm_allocations(pending, Confirms::Anyone);
 }
 
 /// Help the drain resolve large bursts without waiting for a single
@@ -1728,7 +1801,7 @@ fn texture_maker() -> Option<&'static WorkQueue<TextureJob>> {
                     // Check the handle generation, change and Hosted identity
                     // before allocation. resume checks again under the write lock.
                     if with_mips_read(|m| m.is_some_and(|m| record_ref(m, job.handle).is_ok_and(|r| job.reserved(r)))) {
-                        confirm_allocations(Some(job));
+                        confirm_allocations(Some(job), Confirms::Maker);
                     }
                 }
             }
@@ -2484,15 +2557,156 @@ impl Allocation {
     }
 }
 
-fn confirm_allocations(mut pending: Option<Allocation>) {
+fn again_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| crate::beddie::asked(crate::beddie::AGAIN))
+}
+
+/// Textures the card refused that were asked for again, and those that came then.
+static ASKED_AGAIN: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+
+/// When a texture of the files' was last refused, whoever asked: 0, never.
+/// Only noted for [`asked_later`]'s sake.
+static REFUSED_AT: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn note_refused() {
+    if again_on() {
+        REFUSED_AT.store(crate::host::now_ms().max(1), Relaxed);
+    }
+}
+
+/// Those of `ops` that go now. Uploads into a texture that is not made yet
+/// stay while the card has just refused one (`crate::beddie::again::holds`).
+/// Where something among `ops` goes by what they bring (a loaded texture is
+/// shown with its upload, made or not), they go with it: the order stays.
+fn due(ops: Vec<Op>, now: u64, refused: u64) -> (Vec<Op>, Vec<Op>) {
+    let mut needed = std::collections::HashSet::new();
+    for op in &ops {
+        match op {
+            Op::Shows { hosted, .. } => _ = needed.insert(Arc::as_ptr(hosted)),
+            Op::Copy { from, into, .. } => needed.extend([Arc::as_ptr(from), Arc::as_ptr(into)]),
+            Op::Upload { .. } | Op::GpuUpload { .. } => {}
+        }
+    }
+    // One word for each texture: it may be made while we look, and a later
+    // upload into it must not pass an earlier one.
+    let mut goes = std::collections::HashMap::new();
+    ops.into_iter().partition(|op| match op {
+        Op::Upload { into, .. } | Op::GpuUpload { into, .. } => {
+            let at = Arc::as_ptr(into);
+            *goes.entry(at).or_insert_with(|| needed.contains(&at) || !into.holds_uploads(now, refused))
+        }
+        Op::Copy { .. } | Op::Shows { .. } => true,
+    })
+}
+
+pub(crate) fn asked_again() -> [u64; 2] {
+    ASKED_AGAIN.each_ref().map(|n| n.load(Relaxed))
+}
+
+/// Whose turn it is to wait for room, and what waits for that turn's end.
+/// Only one thread that makes textures waits; the other one puts what is
+/// refused meanwhile aside instead of asking for it over and over.
+struct Turns<T> {
+    // Taken before `rest`, wherever both are.
+    aside: Mutex<Vec<T>>,
+    rest: Mutex<crate::beddie::again::Rest>,
+}
+
+static PARKED: Turns<Allocation> =
+    Turns { aside: Mutex::new(Vec::new()), rest: Mutex::new(crate::beddie::again::Rest::NEW) };
+
+impl<T: Clone> Turns<T> {
+    fn rest(&self) -> Option<std::sync::MutexGuard<'_, crate::beddie::again::Rest>> {
+        match self.rest.try_lock() {
+            Ok(rest) => Some(rest),
+            Err(std::sync::TryLockError::Poisoned(e)) => Some(e.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+        }
+    }
+
+    /// The turn, or `job` is put aside: whoever has the turn takes it out.
+    fn enter(&self, job: &T) -> Option<std::sync::MutexGuard<'_, crate::beddie::again::Rest>> {
+        let mut aside = self.aside.lock().unwrap_or_else(|e| e.into_inner());
+        let rest = self.rest();
+        if rest.is_none() {
+            aside.push(job.clone());
+        }
+        rest
+    }
+
+    /// What was put aside, once nobody has the turn. Whoever had it asks this
+    /// after it: nothing is put aside later than that without a new turn.
+    fn over(&self) -> Vec<T> {
+        let mut aside = self.aside.lock().unwrap_or_else(|e| e.into_inner());
+        if self.rest().is_none() { Vec::new() } else { std::mem::take(&mut aside) }
+    }
+}
+
+/// Who confirms: only the threads that make textures may wait for room.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Confirms {
+    Anyone,
+    Maker,
+}
+
+/// Beddie: makes `job`'s texture, and where the card has no room for it at
+/// this moment has it asked for again for a while (`crate::beddie::again`),
+/// always by a thread that makes textures: neither a frame nor a read waits.
+/// It is made as one made early is, so a refusal is not kept. True: `job` is in
+/// that thread's queue, and its change waits as for any making.
+fn asked_later(job: &Allocation, who: Confirms) -> bool {
+    use crate::texevents::MadeEarly;
+    let hosted = &*job.hosted;
+    if hosted.make_early() != MadeEarly::NotMade {
+        return false;
+    }
+    let queued = || texture_maker().is_some_and(|m| m.give(TextureJob::Confirm(job.clone())) == Given::Queued);
+    if who == Confirms::Anyone {
+        return queued();
+    }
+    let slept = std::cell::Cell::new(false);
+    let nap = |ms| {
+        slept.set(true);
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+        crate::host::now_ms()
+    };
+    // One at a time. The other one goes on with what else is in the queue.
+    let Some(mut rest) = PARKED.enter(job) else { return true };
+    let made = rest.ask(crate::host::now_ms(), || hosted.made().is_none() && !hosted.unmade(), nap, || {
+        hosted.make_early() != MadeEarly::NotMade
+    });
+    // (While resting nobody asks.)
+    ASKED_AGAIN[0].fetch_add(u64::from(slept.get()), Relaxed);
+    ASKED_AGAIN[1].fetch_add(u64::from(made), Relaxed);
+    false
+}
+
+fn confirm_allocations(mut pending: Option<Allocation>, who: Confirms) {
     while let Some(job) = pending {
         // A concurrent drain or the creation worker may already be making
         // this texture. Never allocate or wait for it under the handle lock.
         // Workers catch panics and continue. Release this reservation even
         // if creation panics, or all subsequent changes would remain queued.
-        let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if again_on() && asked_later(&job, who) {
+                return false;
+            }
             let _ = job.hosted.texture(crate::texevents::Maker::Thread);
-        })).is_err();
+            true
+        }));
+        if who == Confirms::Maker && again_on() {
+            for job in PARKED.over() {
+                let given = texture_maker().map(|m| m.give(TextureJob::Confirm(job.clone())));
+                if given != Some(Given::Queued) {
+                    confirm_allocations(Some(job), who);
+                }
+            }
+        }
+        if matches!(made, Ok(false)) {
+            return;
+        }
+        let failed = made.is_err();
         pending = with_mips(|m| {
             let r = record_in(&mut m.slots, job.handle).ok()?;
             if !job.resume(r) {
@@ -2500,10 +2714,8 @@ fn confirm_allocations(mut pending: Option<Allocation>) {
             }
             if failed {
                 add(EARLY_PANICKED, 1);
-                if let Some(c) = r.changes.pop_front()
-                    && c.found && let Some(name) = c.name
-                {
-                    m.store.release(name, &job.hosted);
+                if let Some(c) = r.changes.pop_front() {
+                    c.let_go(&mut m.store);
                 }
             }
             advance_ready(&mut m.store, job.handle, r)
@@ -2540,7 +2752,7 @@ fn advance_until(
 ) -> Option<Allocation> {
     while let Some(c) = r.changes.front_mut().filter(|c| c.issued && c.open == 0) {
         let drop_only = c.new.0 == c.new.1;
-        if !c.found {
+        if !c.answered() {
             let shown = r.shown.as_ref().map(|(base, ..)| *base);
             // A failed growth can leave the actual source coarser than the
             // target. A delta relying on missing levels cannot replace it.
@@ -2560,7 +2772,7 @@ fn advance_until(
         {
             // A failed slice has already ruled this change out. Do not
             // wait for or initiate allocation on the storage thread.
-            if !c.found && let Some(shape) = &c.shape {
+            if !c.answered() && let Some(shape) = &c.shape {
                 let layout = shape.layout();
                 let volume = layout.desc.dimension == larp_formats::texture::Dimension::Tex3d;
                 if (volume || r.shown_whole)
@@ -2574,6 +2786,8 @@ fn advance_until(
             // Keep reads_pending true and this FIFO head exclusively ours
             // while the lock is released. Later changes cannot pass it.
             c.open = 1;
+            // (A copy out of a finer texture has no read to hide it either.)
+            let drop_only = drop_only || c.finer.is_some();
             return Some(Allocation { handle, id: c.id, hosted: hosted.clone(), drop_only });
         }
         let Some(c) = r.changes.pop_front() else { break };
@@ -2607,11 +2821,28 @@ fn complete(
     c: Change,
     show: impl FnOnce(u64, &Record, u32, Arc<Shape>, Arc<Hosted>, Vec<Op>),
 ) {
+    if c.hosted.as_ref().is_some_and(|hosted| hosted.unmade()) {
+        c.let_go(store);
+        return;
+    }
     let (Some(shape), Some(hosted)) = (c.shape, c.hosted) else { return };
-    if hosted.unmade() {
-        if c.found && let Some(name) = c.name {
-            store.release(name, &hosted);
+    if let Some(from) = c.finer {
+        // Every level it has comes with this one copy, whatever the handle
+        // shows. The finer texture's own fill was queued before it entered
+        // the store, so this copy follows it (module comment, "Kept
+        // textures": the order).
+        add(FROM_FINER, 1);
+        FINER_COPIES.fetch_add(1, Relaxed);
+        let ops = vec![Op::Copy { from: from.hosted.clone(), into: hosted.clone(), subresources: from.subresources }];
+        show(handle, r, c.first, shape.clone(), hosted.clone(), ops);
+        let hashes = c.found_hashes;
+        let indexed = c.name.filter(|&name| store.enter(name, r.key, &hosted, hashes.clone()));
+        store.release(from.name, &from.hosted);
+        if let (Some(old_name), Some((_, _, old))) = (r.shown_name, &r.shown) {
+            store.release(old_name, old);
         }
+        r.shown = Some((c.first, shape, hosted));
+        (r.shown_name, r.shown_whole, r.shown_hashes) = (indexed, true, hashes);
         return;
     }
     if c.found {
@@ -2858,6 +3089,40 @@ impl Store {
         Some((s.hosted.clone(), s.hashes.clone()))
     }
 
+    /// The nearest finer texture of `name`'s content, for a change that
+    /// brings the levels of `shape` into `hosted` and found none of its own
+    /// name: now one of its users, with its hashes. None where no such one
+    /// holds every piece, or `made` says the host has not made it.
+    fn find_finer(
+        &mut self, name: Name, key: &[u32; 14], shape: &Shape, hosted: &Hosted, made: impl Fn(&Hosted) -> bool,
+    ) -> Option<(Finer, Option<Arc<Hashes>>)> {
+        let wanted = name.first;
+        let first = crate::beddie::finer::nearest(wanted, |first| {
+            self.by_name.get(&Name { first, ..name }).is_some_and(|s| s.key == *key && made(&s.hosted))
+        })?;
+        let name = Name { first, ..name };
+        let source = crate::texevents::handle_shape(key, first)?;
+        let layout = shape.layout();
+        let three_d = layout.desc.dimension == larp_formats::texture::Dimension::Tex3d;
+        let slices = if three_d { 1 } else { layout.slices };
+        let s = self.by_name.get_mut(&name)?;
+        let subresources: Vec<_> = (wanted..layout.desc.mips)
+            .flat_map(|level| (0..slices).map(move |slice| (level, slice)))
+            .map(|(level, slice)| {
+                Some((subresource(&source, &s.hosted, level, slice)?, subresource(shape, hosted, level, slice)?))
+            })
+            .collect::<Option<_>>()?;
+        if subresources.is_empty() {
+            return None;
+        }
+        if s.users == 0 {
+            self.kept.remove(&s.since);
+            self.kept_bytes = self.kept_bytes.saturating_sub(s.bytes);
+        }
+        s.users += 1;
+        Some((Finer { name, hosted: s.hosted.clone(), subresources }, s.hashes.clone()))
+    }
+
     /// `hosted`, a complete texture of `name` that a handle shows from now
     /// on, made by a change that was not found: the store's, with that
     /// handle its user, unless a texture of the name has users already (it
@@ -2935,7 +3200,9 @@ impl Store {
             self.trim_to_limit(frame, 0);
             return;
         };
-        self.limit = limit;
+        // Beddie: a texture somebody wants comes before any that is only kept.
+        let room = crate::beddie::again::makes_room(crate::host::now_ms(), REFUSED_AT.load(Relaxed));
+        self.limit = if room { limit.min(crate::beddie::again::may_stay(self.kept_bytes)) } else { limit };
         self.trim_for_budget(frame, asked, kept_holes);
     }
 
@@ -3036,6 +3303,12 @@ fn kept_budget(figures: Option<crate::cardmem::Figures>, cap: Option<u64>) -> Op
     // room here too drains reusable mips before the ordinary margin (#4993).
     let target = f.base_target();
     let asked = f.used.saturating_add(f.reserve()).saturating_sub(target);
+    static KEEP: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let asked = if *KEEP.get_or_init(|| crate::beddie::asked(crate::beddie::KEEP)) {
+        crate::beddie::keep::asked(asked, f.reserve(), f.over_budget())
+    } else {
+        asked
+    };
     Some((kept_limit(target, cap), asked))
 }
 
@@ -4627,7 +4900,8 @@ const DEFERRED: usize = 52;
 const FALLBACK: usize = 53;
 const LANDING_US: usize = 54;
 const PREPARED_HIT: usize = 55;
-const COUNTS: usize = 56;
+const FROM_FINER: usize = 56;
+const COUNTS: usize = 57;
 
 static FRAME: [AtomicU64; COUNTS] = [const { AtomicU64::new(0) }; COUNTS];
 
@@ -4747,13 +5021,14 @@ pub(crate) fn line(frames: f64) {
             });
             tracing::debug!(
                 "kept mip textures per frame: changes answered from a shown texture {:.2}, from a kept one {:.2}, not \
-                 found {:.2}; reads not made {:.2}, {:.2} MB; textures kept {:.2}, dropped for the limit {:.2} ({:.2} \
+                 found {:.2} (of them copied out of a finer one {:.2}); reads not made {:.2}, {:.2} MB; textures kept {:.2}, dropped for the limit {:.2} ({:.2} \
                  MB), kept ones replaced by a new texture of their name {:.2}, new textures of a name shown elsewhere \
                  (not indexed) {:.2}; the check: pieces compared {:.1}, different {:.2} (expected 0), with nothing to \
                  compare {:.1}; now {kept} kept textures, {:.1} MB, {} shown; the card: {card}",
                 c[FROM_SHOWN],
                 c[FROM_KEPT],
                 c[NOT_FOUND],
+                c[FROM_FINER],
                 c[READS_SAVED],
                 mb(READ_BYTES_SAVED),
                 c[KEPT_ENTERED],
@@ -4793,6 +5068,9 @@ pub(crate) fn line(frames: f64) {
 
 #[cfg(test)]
 mod allocation_tests;
+
+#[cfg(test)]
+mod finer_tests;
 
 #[cfg(test)]
 mod read_tests;
@@ -4985,6 +5263,51 @@ mod loaded_tests {
         });
         field_names(handle, false);
         assert!(OPS.lock().unwrap().loaded.is_empty());
+    }
+
+    #[test]
+    fn what_is_put_aside_during_a_turn_comes_back_after_it_and_none_is_lost() {
+        static TURNS: Turns<u32> = Turns { aside: Mutex::new(Vec::new()), rest: Mutex::new(crate::beddie::again::Rest::NEW) };
+        let turn = TURNS.enter(&1).expect("nobody has the turn");
+        std::thread::spawn(|| {
+            assert!(TURNS.enter(&2).is_none() && TURNS.enter(&3).is_none());
+            assert!(TURNS.over().is_empty(), "the turn is not over");
+        }).join().unwrap();
+        drop(turn);
+        assert_eq!(TURNS.over(), [2, 3]);
+        // Two threads and many jobs: each is done by a turn or comes back.
+        let done = AtomicU64::new(0);
+        std::thread::scope(|s| {
+            for _ in 0..2 {
+                s.spawn(|| for n in 0..2000 {
+                    if let Some(turn) = TURNS.enter(&n) {
+                        done.fetch_add(1, Relaxed);
+                        std::thread::yield_now();
+                        drop(turn);
+                        done.fetch_add(TURNS.over().len() as u64, Relaxed);
+                    }
+                });
+            }
+        });
+        assert_eq!(done.load(Relaxed), 4000);
+    }
+
+    /// Beddie: the bytes of a texture the card just refused wait, those of
+    /// others and all that a view or a copy goes by do not.
+    #[test]
+    fn uploads_wait_for_a_refused_texture_unless_something_goes_by_them() {
+        let into = |hosted: &Arc<Hosted>| Op::Upload { into: hosted.clone(), buffer: buffer(), copies: Vec::new() };
+        let uploads = |ops: &[Op]| ops.iter().filter(|op| matches!(op, Op::Upload { .. })).count();
+        let [refused, lost, shown] = [0; 3].map(Hosted::for_compaction_test);
+        lost.failed_for_test();
+        let ops = || vec![into(&refused), into(&lost), into(&shown), Op::Shows { handle: 1, hosted: shown.clone() }];
+        // Nothing was refused lately: all go.
+        assert!(due(ops(), 9000, 1000).1.is_empty());
+        let (go, stay) = due(ops(), 9000, 9000);
+        assert_eq!((go.len(), uploads(&go), stay.len()), (3, 2, 1));
+        assert!(matches!(&stay[0], Op::Upload { into, .. } if Arc::ptr_eq(into, &refused)));
+        // A second later it goes, however lately the card refused.
+        assert!(due(ops(), 10_000, 10_000).1.is_empty());
     }
 
     #[test]

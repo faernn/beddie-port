@@ -518,8 +518,9 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_DISPLAY",
     "LARP_WINDOW_MEMORY",
 ];
-/// Nor do those with these prefixes.
-const RUNTIME_ONLY_PREFIXES: [&str; 3] = ["LARP_PRELOAD_", "LARP_LOG_", "LARP_FRAME_WARP"];
+/// Nor do those with these prefixes. (`LARP_BEDDIE_`: `crate::beddie`, which decides over memory alone. A start with
+/// its switch the other way must find the same pipelines ready, or a comparison of the two compares warm-ups.)
+const RUNTIME_ONLY_PREFIXES: [&str; 4] = ["LARP_PRELOAD_", "LARP_LOG_", "LARP_FRAME_WARP", "LARP_BEDDIE_"];
 
 /// `LARP_WARM_MANIFEST`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1453,6 +1454,15 @@ mod tests {
         for name in ["LARP_CLAMP_HOIST", "LARP_BIND_UNIFIED"] {
             for value in ["0", "1"] {
                 assert!(blob_env([(OsString::from(name), OsString::from(value))].into_iter()).is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn beddies_memory_switches_keep_what_is_warm() {
+        for name in crate::beddie::PARTS.into_iter().chain([crate::beddie::ALL]) {
+            for value in ["0", "1"] {
+                assert!(blob_env([(OsString::from(name), OsString::from(value))].into_iter()).is_empty(), "{name}");
             }
         }
     }

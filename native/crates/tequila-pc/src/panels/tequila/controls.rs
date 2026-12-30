@@ -119,6 +119,48 @@ pub(super) struct Rebind {
 }
 
 impl Rebind {
+    pub(super) fn new(control: usize) -> Self {
+        Self { control, waits: true, ignored: Vec::new() }
+    }
+
+    pub(super) fn control(&self) -> usize {
+        self.control
+    }
+
+    /// The next key or mouse button is the control's; Escape leaves it as it was, Delete takes its keys. Once that is over: what to say of it, or
+    /// why it failed. `escape` was pressed just now; what began it is still `held`.
+    pub(super) fn hears(&mut self, escape: bool, held: bool, keys: &[u8]) -> Option<Result<String, String>> {
+        const ESCAPE: u8 = 0x1B;
+        const DELETE: u8 = 0x2E;
+        if self.waits && !escape {
+            mnk::set_capturing_rebind(false);
+            if !held {
+                self.waits = false;
+                self.ignored.extend_from_slice(keys);
+                mnk::set_capturing_rebind(true);
+            }
+            return None;
+        }
+        let mouse = mnk::take_rebind_mouse_vk();
+        let vk = if escape { ESCAPE } else { mouse.or_else(|| self.next_key(keys))? };
+        let control = &mnk::CONTROLS[self.control];
+        mnk::set_capturing_rebind(false);
+        Some(match vk {
+            ESCAPE => Ok("Rebind cancelled.".into()),
+            DELETE => match mnk::set_binding(control.key, None) {
+                Ok(path) => Ok(format!("Cleared {} (saved {}).", control.label, file(&path))),
+                Err(e) => Err(format!("Cleared {}, could not save ({e}).", control.label)),
+            },
+            _ => {
+                let name = mnk::vk_name(vk);
+                match mnk::set_binding(control.key, Some(vk)) {
+                    Ok(path) => Ok(format!("Bound {} -> {name} ({}).", control.label, file(&path))),
+                    Err(e) => Err(format!("Could not bind {} -> {name} ({e}).", control.label)),
+                }
+            }
+        })
+    }
+
     fn next_key(&mut self, keys: &[u8]) -> Option<u8> {
         self.ignored.retain(|key| keys.contains(key));
         let mut fresh = keys.iter().copied().filter(|vk| *vk != 0 && !self.ignored.contains(vk));
@@ -150,7 +192,7 @@ fn file(path: &Path) -> &str {
 
 impl Control {
     /// Its choices as the menu says them, and which it is at.
-    fn choices(self) -> (Vec<String>, usize) {
+    pub(super) fn choices(self) -> (Vec<String>, usize) {
         let switch = |on: bool| (vec!["off".into(), "on".into()], usize::from(on));
         let steps = |steps: &[f32], digits: usize, is: f32| (steps.iter().map(|v| format!("{v:.digits$}")).collect(), nearest(steps, is));
         match self {
@@ -176,7 +218,7 @@ impl Control {
     }
 
     /// Chooses the `n`th: what to say of it.
-    fn choose(self, n: usize) -> String {
+    pub(super) fn choose(self, n: usize) -> String {
         let said = |name: &str, value: &str, done: Result<PathBuf, String>| match done {
             Ok(path) => format!("{name} -> {value} ({})", file(&path)),
             Err(e) => format!("Could not save bindings.ini ({e})."),
@@ -202,7 +244,7 @@ impl Control {
     }
 
     /// Label, value, when a change counts, and what it is.
-    fn view(self) -> (&'static str, String, &'static str, &'static str) {
+    pub(super) fn view(self) -> (&'static str, String, &'static str, &'static str) {
         let value = match self {
             // (As they are: a file may have any number.)
             Self::Aim => format!("{:.4}", mnk::aim_sensitivity()),
@@ -272,7 +314,7 @@ impl Menu {
                 return;
             }
             match control {
-                Control::Bind(control) => self.rebind = Some(Rebind { control, waits: true, ignored: Vec::new() }),
+                Control::Bind(control) => self.rebind = Some(Rebind::new(control)),
                 Control::Reset => {
                     self.note = Some(match mnk::reset_defaults() {
                         Ok(path) => format!("Reset controls to defaults ({}).", file(&path)),
@@ -288,38 +330,10 @@ impl Menu {
 
     /// The next key or mouse button is the control's; Escape leaves it as it was, Delete takes its keys. Whether that is over.
     pub(super) fn listens(&mut self, pressed: u32, held: u32, keys: &[u8]) -> bool {
-        const ESCAPE: u8 = 0x1B;
-        const DELETE: u8 = 0x2E;
         let Some(rebind) = &mut self.rebind else { return false };
-        let escape = pressed & BACK != 0;
-        if rebind.waits && !escape {
-            mnk::set_capturing_rebind(false);
-            if held & CONFIRM == 0 {
-                rebind.waits = false;
-                rebind.ignored.extend_from_slice(keys);
-                mnk::set_capturing_rebind(true);
-            }
-            return false;
-        }
-        let mouse = mnk::take_rebind_mouse_vk();
-        let Some(vk) = (if escape { Some(ESCAPE) } else { mouse.or_else(|| rebind.next_key(keys)) }) else { return false };
-        let control = &mnk::CONTROLS[rebind.control];
-        mnk::set_capturing_rebind(false);
+        let Some(said) = rebind.hears(pressed & BACK != 0, held & CONFIRM != 0, keys) else { return false };
         self.rebind = None;
-        self.note = Some(match vk {
-            ESCAPE => "Rebind cancelled.".into(),
-            DELETE => match mnk::set_binding(control.key, None) {
-                Ok(path) => format!("Cleared {} (saved {}).", control.label, file(&path)),
-                Err(e) => format!("Cleared {}, could not save ({e}).", control.label),
-            },
-            _ => {
-                let name = mnk::vk_name(vk);
-                match mnk::set_binding(control.key, Some(vk)) {
-                    Ok(path) => format!("Bound {} -> {name} ({}).", control.label, file(&path)),
-                    Err(e) => format!("Could not bind {} -> {name} ({e}).", control.label),
-                }
-            }
-        });
+        self.note = Some(said.unwrap_or_else(|failed| failed));
         true
     }
 

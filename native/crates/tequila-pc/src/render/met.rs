@@ -6,6 +6,9 @@
 //!
 //! Such a pipeline takes the driver up to half a second, and a draw that finds nothing stands still for it. So it is made as soon as the engine has
 //! created it, on the threads that make things ahead: by the first draw it is there, or at least begun.
+//!
+//! In a first session no list says what draws, and nothing of it was compiled before play. The engine then creates all of its pipelines while it starts,
+//! before anything of the world is seen, so those that are often drawn with ([`super::ahead::OFTEN`]) are made from here on.
 use std::collections::HashSet;
 use std::fs::{File, OpenOptions};
 use std::io::{Seek, SeekFrom, Write};
@@ -16,7 +19,7 @@ use std::time::Duration;
 
 use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
 
-use super::ahead::name_of;
+use super::ahead::{Wanted as Form, name_of};
 use super::compiled::Name;
 use super::created;
 use super::desc::Pipeline;
@@ -36,6 +39,8 @@ type Wanted = (u8, u64, Vec<u8>);
 
 pub(super) struct Met {
     pack: Arc<Pack>,
+    /// What is often drawn with, by name.
+    often: HashSet<Name>,
     new: Mutex<Vec<Arc<[u8]>>>,
     /// Something is in `new`, where nothing was.
     more: Condvar,
@@ -47,8 +52,10 @@ pub(super) struct Met {
 }
 
 impl Met {
-    pub(super) fn new(pack: Arc<Pack>) -> Met {
-        Met { pack, new: Mutex::default(), more: Condvar::new(), without: Mutex::default(), created: AtomicU64::new(0), unheard: AtomicU64::new(0) }
+    /// `often`: names of sixteen bytes each ([`super::ahead::OFTEN`]).
+    pub(super) fn new(pack: Arc<Pack>, often: &[u8]) -> Met {
+        let often = often.as_chunks::<16>().0.iter().map(|n| Name::from_le_bytes(*n)).collect();
+        Met { pack, often, new: Mutex::default(), more: Condvar::new(), without: Mutex::default(), created: AtomicU64::new(0), unheard: AtomicU64::new(0) }
     }
 
     /// The engine created a pipeline. `words`: as it is written down ([`created`]).
@@ -74,15 +81,16 @@ impl Met {
         }
     }
 
-    /// Writes down what is new, into `folder`, until the process ends. `lists`: those there are, with this PC's own. `make` has it made.
-    pub(super) fn work(&self, folder: &Path, lists: Arc<Vec<created::List>>, make: &dyn Fn(&Pipeline)) {
+    /// Writes down what is new, into `folder`, until the process ends. `lists`: those there are, with this PC's own. `make` has it made;
+    /// `ahead`: what is often drawn with, where there is no list to know it from.
+    pub(super) fn work(&self, folder: &Path, lists: Arc<Vec<created::List>>, make: &dyn Fn(&Pipeline), ahead: &dyn Fn(Form)) {
         // SAFETY: a plain call on the thread itself.
         let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) };
         let book = Book::open(folder, &lists);
         drop(lists);
         match book {
             Ok(mut book) => loop {
-                self.look(&mut book, make);
+                self.look(&mut book, make, ahead);
                 let new = self.new.lock().unwrap_or_else(PoisonError::into_inner);
                 drop(self.more.wait_timeout_while(new, OFTEN, |new| new.is_empty()));
             },
@@ -96,12 +104,17 @@ impl Met {
         }
     }
 
-    fn look(&self, book: &mut Book, make: &dyn Fn(&Pipeline)) {
+    fn look(&self, book: &mut Book, make: &dyn Fn(&Pipeline), ahead: &dyn Fn(Form)) {
         let new = std::mem::take(&mut *self.new.lock().unwrap_or_else(PoisonError::into_inner));
         // (Without a list all of the engine's would be new, tens of thousands at the start.)
         let listed = book.listed;
         for of in new.iter().filter_map(|words| book.pipeline(words)) {
-            if self.unheard.fetch_add(1, Relaxed) < AT_ONCE && listed {
+            let few = self.unheard.fetch_add(1, Relaxed) < AT_ONCE;
+            if !listed {
+                // (A compute program has one form, and is compiled without a list.)
+                let forms = [false, true].into_iter().filter(|_| of.compute.is_none());
+                forms.filter(|&quad| self.often.contains(&name_of(&of, quad))).for_each(|quad| ahead((of.clone(), quad)));
+            } else if few {
                 make(&of);
             }
         }
@@ -226,14 +239,14 @@ mod tests {
         let asked = std::cell::RefCell::new(Vec::new());
         let make = |of: &Pipeline| asked.borrow_mut().push(of.compute.unwrap());
         let run = |of: &[u64], code: &[(u8, u64, &[u8])]| {
-            let met = Met::new(there.clone());
+            let met = Met::new(there.clone(), &[]);
             let mut book = Book::open(&folder, &lists).unwrap();
             for &hash in of {
                 met.pipeline(&compute(hash));
-                met.look(&mut book, &make);
+                met.look(&mut book, &make, &|_| panic!("there is a list"));
             }
             code.iter().for_each(|(stage, hash, code)| met.program(*stage, *hash, code));
-            met.look(&mut book, &make);
+            met.look(&mut book, &make, &|_| ());
             met.line()
         };
         let line = run(&[1, 2, 3, 2], &[]);
@@ -258,5 +271,33 @@ mod tests {
         std::fs::write(&own, b"something else").unwrap();
         run(&[5], &[]);
         assert_eq!(hashes(), [5]);
+    }
+
+    #[test]
+    fn without_a_list_what_is_often_drawn_with_is_made_as_it_is_created() {
+        let folder = folder("met-often");
+        let draws = |pixel: u64| -> Arc<[u8]> {
+            let mut words = vec![2, 0];
+            words.extend(7u64.to_le_bytes());
+            words.push(1);
+            words.extend(pixel.to_le_bytes());
+            words.push(0);
+            words.into()
+        };
+        let name = |words: &[u8], quad| name_of(&created::pipeline(words).unwrap(), quad).to_le_bytes();
+        let often = [name(&draws(1), false), name(&draws(2), true), name(&compute(3), false)].concat();
+        let there = Arc::new(pack("met-often", &[(7, 3, 0, Vec::new(), Vec::new())]));
+        let run = |lists: &[created::List]| {
+            let met = Met::new(there.clone(), &often);
+            let mut book = Book::open(&folder, lists).unwrap();
+            [draws(1), draws(2), draws(4), compute(3), draws(1)].iter().for_each(|words| met.pipeline(words));
+            let asked = std::cell::RefCell::new(Vec::new());
+            met.look(&mut book, &|_| asked.borrow_mut().push((0, false)), &|(of, quad)| asked.borrow_mut().push((of.pixel.unwrap(), quad)));
+            asked.into_inner()
+        };
+        let own = || [created::List::new(folder.join(PIPELINES))];
+        assert_eq!(run(&own()), [(1, false), (2, true)], "each once, in the form it is drawn in, and nothing else");
+        // The next start knows them, and makes them from its list.
+        assert_eq!(run(&own()), []);
     }
 }

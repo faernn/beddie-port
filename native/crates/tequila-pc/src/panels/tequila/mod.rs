@@ -1,7 +1,9 @@
-//! Tequila's own panels: F9 (off, small, full), F10 (the settings), the alerts F11 dismisses and the pipelines' progress. They are painted by
-//! `tequila-overlay`, out of the sources of the other way to run the game, so that both look and behave the same.
+//! The panels over the game: F9 (off, small, full), F10 (the settings), the alerts F11 dismisses and the pipelines' progress. They are Beddie's, the
+//! ones the classic engine has (`crates/larp-overlay`, filled in by [`beddie`] and `tequila_overlay::overlay::beddie`).
 //!
+//! `LARP_NATIVE_TEQUILA_PANELS=1` brings Tequila's back, which were here before ([`menu`], painted by `tequila-overlay`).
 //! `LARP_F1_MENU=1` brings the imported menu instead, with its pages for the trainer and more (`docs/F1_MENU.md`).
+mod beddie;
 mod controls;
 mod menu;
 #[cfg(test)]
@@ -90,6 +92,8 @@ fn dots() -> Option<(u32, u32)> {
 #[derive(Default)]
 pub(super) struct Tequila {
     menu: menu::Menu,
+    /// Beddie's, which is the one that opens unless Tequila's panels are wanted.
+    own: beddie::Menu,
     /// When the panels hear next how things stand, and when of the card's work.
     next: Option<Instant>,
     second: Option<Instant>,
@@ -106,17 +110,29 @@ impl Tequila {
 
     /// What is held, by keys and pads. Whether the menu has the input.
     pub(super) fn input(&mut self, held: u32, keys: &[u8]) -> bool {
-        self.menu.poll(held, keys)
+        if overlay::beddie::worn() { self.own.poll(held, keys) } else { self.menu.poll(held, keys) }
     }
 
     pub(super) fn clicked(&mut self, click: Click) {
-        self.menu.click(self.size, click.at, click.right);
+        if overlay::beddie::worn() {
+            self.own.click(self.size, click.at, click.right);
+        } else {
+            self.menu.click(self.size, click.at, click.right);
+        }
+    }
+
+    pub(super) fn wheel(&mut self, notches: f32) {
+        self.own.wheel(notches);
     }
 
     /// How things stand goes to the panels, now and then; what follows the mouse follows it. `size`: of the picture.
     pub(super) fn turn(&mut self, size: [u32; 2], now: Instant) {
         self.size = size;
-        if self.menu.drags() {
+        if self.own.open {
+            // SAFETY: a plain question.
+            let down = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON)) } < 0;
+            self.own.follow(size, mouse(), down);
+        } else if self.menu.drags() {
             // SAFETY: a plain question.
             let down = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON)) } < 0;
             self.menu.dragged(size, mouse(), down);
@@ -177,7 +193,11 @@ impl Starts {
         let now = (done, done + waiting);
         if seen && self.shown != Some(now) {
             self.shown = Some(now);
-            overlay::show_at_top(progress(now.0, now.1));
+            if overlay::beddie::worn() {
+                overlay::show_notice_at_top(overlay::beddie::progress(now.0, now.1));
+            } else {
+                overlay::show_at_top(progress(now.0, now.1));
+            }
         }
         true
     }

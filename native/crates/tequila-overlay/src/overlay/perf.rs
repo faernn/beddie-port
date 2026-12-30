@@ -436,7 +436,7 @@ mod sampler {
     };
     use super::super::{
         Band, CornerOutput, Panel, Place as OverlayPlace, Prepared, Row, Span, Tone,
-        legacy_menu_forced, mark_shown, prepare_corner, prepare_corner_tequila,
+        beddie, legacy_menu_forced, mark_shown, prepare_corner, prepare_corner_tequila,
     };
     use crate::console::Console;
     use crate::hostmem::{self, NoPoolHint, Place, Pool};
@@ -461,7 +461,7 @@ mod sampler {
 
     #[inline]
     fn refresh_interval() -> Duration {
-        if legacy_menu_forced() {
+        if legacy_menu_forced() || beddie::worn() {
             REFRESH_LEGACY
         } else {
             REFRESH_TEQUILA
@@ -470,7 +470,7 @@ mod sampler {
 
     #[inline]
     fn present_samples_cap() -> usize {
-        if legacy_menu_forced() {
+        if legacy_menu_forced() || beddie::worn() {
             PRESENT_SAMPLES_LEGACY
         } else {
             PRESENT_SAMPLES_TEQUILA
@@ -645,6 +645,7 @@ mod sampler {
     fn draw_panels() {
         let mut legacy_panel: Option<(u32, Panel)> = None;
         let mut tequila_snap: Option<(u32, PerfSnapshot)> = None;
+        let mut own_view: Option<(u32, larp_overlay::PerfView)> = None;
         loop {
             let (session, output, figures) = {
                 let work = WORK.lock().unwrap_or_else(|e| e.into_inner());
@@ -655,13 +656,19 @@ mod sampler {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let use_legacy = legacy_menu_forced();
                 if let Some(figures) = &figures {
-                    if use_legacy {
+                    if beddie::worn() {
+                        own_view = Some((session, figures.view()));
+                    } else if use_legacy {
                         legacy_panel = Some((session, figures.panel()));
                     } else {
                         tequila_snap = Some((session, figures.snapshot()));
                     }
                 }
                 let out = output?;
+                if beddie::worn() {
+                    let (made_for, view) = own_view.as_ref()?;
+                    return if *made_for == session { beddie::figures(view, out) } else { None };
+                }
                 if use_legacy {
                     let (made_for, panel) = legacy_panel.as_ref()?;
                     if *made_for != session {
@@ -1123,6 +1130,21 @@ mod sampler {
                 rows.push(line("compiling", format!("{making} now, {} queued", waiting.saturating_sub(making)), Tone::Fixed));
             }
             Panel { columns: COLUMNS, rows }
+        }
+
+        /// The figures as Beddie's own panel has them (`crates/larp-overlay`).
+        fn view(&self) -> larp_overlay::PerfView {
+            // (The graph has the last 12 seconds, but for rates nobody could tell apart in it.)
+            const OVER_MS: f32 = 12_000.0;
+            const MOST: usize = 3072;
+            let mut sum = 0.0f32;
+            let last = self.minute.iter().rev().take(MOST).take_while(|&&ms| {
+                let more = sum < OVER_MS;
+                sum += ms;
+                more
+            }).count();
+            let frames_ms = self.minute.range(self.minute.len() - last..).copied().collect();
+            beddie::perf_view(&self.snapshot(), frames_ms)
         }
 
         /// Builds a structured Tequila F9 [`PerfSnapshot`] off-present on the

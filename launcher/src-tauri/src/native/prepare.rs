@@ -26,8 +26,8 @@ use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE};
 
 use super::window::{PIPELINES, STEPS_DONE, step_line};
 
-/// Says for which card, driver, runtime and programs everything was made.
-const DONE: &str = "prepared.txt";
+/// Says for which card, driver, runtime and programs everything was made. (`prepared.txt` before it may say so of what was broken off: see [`Sheet`].)
+const DONE: &str = "prepared-2.txt";
 /// Held open by the process that makes the rest behind the game, and the file that asks it to stop.
 const LOCK: &str = "preparing.lock";
 const STOP: &str = "preparing.stop";
@@ -221,10 +221,11 @@ impl Far {
     }
 }
 
-/// The page as `native/`'s `render/prepare.rs` has it: both have to be the same.
+/// The page as `native/`'s `render/prepare.rs` has it: both have to be the same (the test `the_page_is_the_one_the_game_writes` compares them).
 #[repr(C)]
 struct Sheet {
-    far: [AtomicU32; 5],
+    /// [`Far`], in its order, and two numbers for whoever lets the player begin early: what the compute programs cost, and how many are left.
+    far: [AtomicU32; 7],
     stop: AtomicU32,
     whole: AtomicU32,
     /// The names of the driver's files, which the game's program asks for itself.
@@ -380,7 +381,7 @@ mod tests {
         // SAFETY: the handle this process inherited, and a view of all of it.
         let sheet = unsafe { &*MapViewOfFile(handle as HANDLE, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, size_of::<Sheet>()).Value.cast::<Sheet>() };
         for made in 0..=4 {
-            [100, 4, made, 40, made * 10].iter().zip(&sheet.far).for_each(|(n, to)| to.store(*n, Ordering::Release));
+            [100, 4, made, 40, made * 10, 20, 4 - made].iter().zip(&sheet.far).for_each(|(n, to)| to.store(*n, Ordering::Release));
             std::thread::sleep(Duration::from_millis(500));
             if sheet.stop.load(Ordering::Acquire) != 0 {
                 return;
@@ -388,6 +389,19 @@ mod tests {
         }
         assert_ne!(how, "fails");
         sheet.whole.store(1, Ordering::Release);
+    }
+
+    /// With two numbers fewer here, `stop` and `whole` were read where the game's program writes those: what was made whole counted as broken off, and
+    /// what was broken off early as whole, so that nothing was ever made before play again.
+    #[test]
+    fn the_page_is_the_one_the_game_writes() {
+        let theirs = include_str!("../../../../native/crates/tequila-pc/src/render/prepare.rs");
+        let fields = |text: &str| -> Vec<String> {
+            let page = text.split_once("\nstruct Sheet {").unwrap().1.split_once("\n}").unwrap().0;
+            page.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with("//")).map(str::to_owned).collect()
+        };
+        assert_eq!(fields(include_str!("prepare.rs")), fields(theirs));
+        assert_eq!(std::mem::offset_of!(Sheet, stop), 28);
     }
 
     #[test]

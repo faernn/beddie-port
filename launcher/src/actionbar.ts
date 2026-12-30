@@ -25,8 +25,8 @@ function actionbar(): string {
         </label>
       </div>
     </div>
+    <span class="foot-look" id="foot-look"></span>
     <div class="launch-group">
-      <button type="button" class="fluxer-join" data-action="join-fluxer" id="fluxer-join" title="${tx('Join Fluxer')}">${icons.fluxer}<span>Beddie Fluxer</span></button>
       <button type="button" class="btn primary btn-launch" id="topbar-launch" data-action="topbar-launch" disabled>
         ${icons.play}<span>${tx('Play')}</span>
       </button>
@@ -92,7 +92,8 @@ function updateActionbar(): void {
   main.classList.toggle('is-running', active)
   main.classList.toggle('is-preparing', preparing)
   main.disabled = state.stopping || state.starting || (!active && (blocked || !firstRunReady()))
-  main.title = !active && !firstRunReady() ? firstRunPlayHint() : ''
+  // On Play the button is only its sign while the game is made ready.
+  main.title = preparing ? label : !active && !firstRunReady() ? firstRunPlayHint() : ''
 
   const more = el<HTMLButtonElement>('launch-more')!
   more.hidden = active

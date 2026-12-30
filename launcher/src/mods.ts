@@ -65,8 +65,9 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
       ${group('script', vise.scriptsDir, vise.scripts)}
       ${vise.scripts.length ? `<p class="setting-desc">${esc(t('Scripts require vise-luau.asi.'))} ${vise.watch ? '' : esc(t('Live reload is off.'))}</p>` : ''}
     </section>` : ''
+  const on = disabled ? 0 : list.mods.filter(file => file.enabled && !file.conflict && !file.shadowed).length
+  const clashes = list.mods.filter(file => file.conflict).length
   return `<div class="mods-page">
-    <div class="mod-head"><p class="setting-desc">${esc(t('Only add mods you trust. Copy .dll or .asi files directly into the mods folder.'))}</p>${refresh}</div>
     ${busy ? `<p class="callout" role="status">${esc(t('Stop the current operation before changing mods.'))}</p>` : ''}
     ${list.warnings.length ? `<details class="mod-warning"><summary>${esc(t('Check your mod folders.'))}</summary>
       ${list.warnings.map(warning => `<bdi class="mod-path">${esc(warning)}</bdi>`).join('')}</details>` : ''}
@@ -74,7 +75,15 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
       ${row(t('Native mods'), { kind: 'native' }, !disabled, list.noMods ? 'LARP_NO_MODS=1' : '', list.noMods)}
       ${native || `<p class="setting-desc">${esc(t('Check the game folder and VODKA core in Settings → Folders.'))}</p>`}
       ${list.mods.length === 0 ? `<p class="setting-desc">${esc(t('No native mods found.'))}</p>` : ''}
-      <div class="mod-head">
+    </section>
+    ${visePanel}
+    <aside class="mods-aside">
+      <section class="card mod-count">
+        <p><strong>${on}</strong><span>${esc(t('of {0} mods on', list.mods.length))}</span></p>
+        ${clashes ? `<p class="mod-clash">${esc(conflict)} · ${clashes}</p>` : ''}
+        ${refresh}
+      </section>
+      <section class="card mod-extra">
         <div><strong>${esc(t('Extra mods folder'))}</strong>
           <p class="setting-desc">${esc(t('Optional. Mods here load first.'))}</p>
           ${extra && !list.folders.some(f => f.path === extra) ? `<bdi class="mod-path" dir="ltr">${esc(extra)}</bdi>` : ''}
@@ -83,8 +92,8 @@ export function renderMods(list: ModList | undefined, extra: string, nativeOff: 
           ${extra ? `<button id="mods-clear" class="btn sm" data-action="mods-clear" ${busy ? 'disabled' : ''}>${esc(t('Clear'))}</button>` : ''}
           <button id="mods-browse" class="btn sm" data-action="mods-browse" ${busy ? 'disabled' : ''}>${esc(t('Browse'))}</button>
         </div>
-      </div>
-    </section>
-    ${visePanel}
+      </section>
+      <section class="card"><p class="setting-desc">${esc(t('Only add mods you trust. Copy .dll or .asi files directly into the mods folder.'))}</p></section>
+    </aside>
   </div>`
 }

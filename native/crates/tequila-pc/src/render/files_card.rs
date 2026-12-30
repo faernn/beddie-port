@@ -25,6 +25,7 @@ use super::decode::{self, family, members, pc_format, typeless};
 use super::files_tiles::{self as tiles, Key, Read, Rows};
 use super::limit;
 use super::slow::{self, On};
+use super::small_card::{self, Ask};
 use super::space::buffer_desc;
 use crate::d3d::err;
 
@@ -165,6 +166,8 @@ impl Drop for Made {
 enum Stand {
     New,
     There(Arc<Made>),
+    /// The card had no room, first and last asked then.
+    Refused { first: Instant, last: Instant },
     /// The card would not.
     Failed,
 }
@@ -227,10 +230,33 @@ impl Tex {
     /// Where it lies now; it is made if it was not. `None`: the card would not.
     pub(super) fn there(&self) -> Option<Arc<Made>> {
         let mut made = lock(&self.made);
-        if let Stand::New = *made {
+        if let Stand::New | Stand::Refused { .. } = *made {
             *made = self.make().map_or(Stand::Failed, Stand::There);
         }
         if let Stand::There(m) = &*made { Some(m.clone()) } else { None }
+    }
+
+    /// Makes it if it was not, for the worker, whose job can wait: `false` while the card has no room and it is worth asking again a little later.
+    /// (Else a card that is full for a moment costs the texture for good.) `full`: it has just refused another one. Then it is not asked for this
+    /// one: a card that is full for longer would be asked for hundreds of them again and again.
+    fn comes(&self, now: Instant, full: &mut bool) -> bool {
+        let mut made = lock(&self.made);
+        let (first, last) = match *made {
+            Stand::New => (now, false),
+            Stand::Refused { first, last } => match small_card::again(now.saturating_duration_since(first), now.saturating_duration_since(last)) {
+                Ask::Later => return false,
+                ask => (first, ask == Ask::Last),
+            },
+            Stand::There(_) | Stand::Failed => return true,
+        };
+        // (Its last time it is asked for in any case: none is given up unasked.)
+        *made = match (last || !*full).then(|| self.make()).flatten() {
+            Some(m) => Stand::There(m),
+            None if last => Stand::Failed,
+            None => Stand::Refused { first, last: now },
+        };
+        *full |= !matches!(*made, Stand::There(_));
+        !matches!(*made, Stand::Refused { .. })
     }
 
     /// Bytes of its memory (0 while it has none).
@@ -424,6 +450,8 @@ pub(super) struct Card {
     moves: Mutex<VecDeque<Weak<Tex>>>,
     /// Windows lets us have little more than we have.
     short: AtomicBool,
+    /// It had no room for a texture somebody waits for ([`Card::refused`]).
+    refused: AtomicBool,
     /// What is left until textures go beside the card ([`limit::left`]), less what was made since that was looked at.
     left: AtomicI64,
     room: Mutex<Room>,
@@ -449,6 +477,11 @@ impl Drop for Card {
     }
 }
 
+/// So much free in heaps of `all` bytes is worth moving textures for: an eighth, a sixteenth if they are to be tight, two heaps at the least.
+fn much(all: u64, heap: u64, tight: bool) -> u64 {
+    (2 * heap).max(all / if tight { 16 } else { 8 })
+}
+
 impl Card {
     pub(super) fn new(device: &ID3D12Device) -> Result<Arc<Card>, String> {
         // SAFETY: plain creations and queries.
@@ -472,6 +505,7 @@ impl Card {
                 jobs: Mutex::default(),
                 frames: AtomicU64::new(0),
                 hurried: Mutex::default(),
+                refused: AtomicBool::new(false),
                 woken: [Event::new()?, Event::new()?],
                 adapter,
                 failures: Mutex::default(),
@@ -580,7 +614,7 @@ impl Card {
     /// Chooses the emptiest heap of either kind to become empty, if much of the heaps is free and the others have room for what is in it. Then all of
     /// its textures are to move.
     fn choose(&self) {
-        let short = self.short.load(Relaxed);
+        let (short, tight) = (self.short.load(Relaxed), super::small_card::tight());
         let mut moves = Vec::new();
         for (kind, heaps) in lock(&self.heaps).iter_mut().enumerate() {
             let (mut all, mut free, mut closing) = (0, 0, 0);
@@ -605,7 +639,7 @@ impl Card {
                 moves.extend(h.of.values().cloned());
                 continue;
             }
-            if closing >= if short { 3 } else { 1 } || free < (2 * HEAP[kind]).max(all / if short { 16 } else { 8 }) {
+            if closing >= if short { 3 } else { 1 } || free < much(all, HEAP[kind], short || tight) {
                 continue;
             }
             // (Some is lost where the others have it in short stretches.)
@@ -656,7 +690,7 @@ impl Card {
         // SAFETY: a plain query into our own structure.
         unsafe { self.adapter.as_ref()?.QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &mut info) }.ok()?;
         let (room, used) = (limit::of(info.Budget), info.CurrentUsage);
-        self.short.store(used + SHORT > room, Relaxed);
+        self.short.store(used + super::small_card::margin(SHORT) > room, Relaxed);
         self.left.store(limit::left([used, room]), Relaxed);
         Some((room, used))
     }
@@ -778,6 +812,11 @@ impl Card {
         let _ = unsafe { SetEvent(self.woken[0].0) };
     }
 
+    /// Whether the card had no room for a texture since this was asked last.
+    pub(super) fn refused(&self) -> bool {
+        self.refused.swap(false, Relaxed)
+    }
+
     /// Jobs for one list, those `pace` lets go.
     fn next(&self, pace: &mut Pace) -> Vec<Job> {
         let mut jobs = lock(&self.jobs);
@@ -789,7 +828,18 @@ impl Card {
         let goes = pace.picks(jobs.iter().map(|j| (j.handle, j.kept.is_some(), j.uploads.iter().map(|u| u.bytes).sum::<u64>())));
         let (go, wait): (Vec<_>, Vec<_>) = jobs.drain(..).zip(goes).partition(|(_, goes)| *goes);
         jobs.extend(wait.into_iter().map(|(j, _)| j));
-        go.into_iter().map(|(j, _)| j).collect()
+        let go = go.into_iter().map(|(j, _)| j).collect();
+        if !small_card::patient() {
+            return go;
+        }
+        // (Whoever has more jobs for us does not wait while textures are made.)
+        drop(jobs);
+        let (now, mut full) = (Instant::now(), false);
+        let (go, wait) = held_back(go, |j| j.handle, |j| pace.hurried.contains(&j.handle) || j.into.comes(now, &mut full));
+        self.refused.fetch_or(full, Relaxed);
+        let mut jobs = lock(&self.jobs);
+        wait.into_iter().rev().for_each(|j| jobs.push_front(j));
+        go
     }
 
     /// A frame begins: it has bytes for finer levels again, and whatever waits for them goes.
@@ -975,6 +1025,19 @@ fn fill(card: &Card, list: &ID3D12GraphicsCommandList7, jobs: &[Job], held: &mut
         }
         held.push(into);
     }
+}
+
+/// Those that can go, and those that cannot yet: whatever comes after one of them for the same handle is among them.
+fn held_back<T>(all: Vec<T>, handle: impl Fn(&T) -> u64, mut can: impl FnMut(&T) -> bool) -> (Vec<T>, Vec<T>) {
+    let mut waiting = Vec::new();
+    all.into_iter().partition(|one| {
+        let its = handle(one);
+        let goes = !waiting.contains(&its) && can(one);
+        if !goes {
+            waiting.push(its);
+        }
+        goes
+    })
 }
 
 /// See [`Card::hurry`].
@@ -1188,6 +1251,19 @@ mod tests {
     use super::super::files_tiles::tests::{described, painted};
     use super::super::testgpu::Gpu;
     use super::*;
+
+    #[test]
+    fn tight_heaps_move_together_for_half_as_much() {
+        assert_eq!([false, true].map(|tight| much(2 << 30, HEAP[1], tight) >> 20), [256, 128]);
+        assert_eq!([false, true].map(|tight| much(256 << 20, HEAP[1], tight) >> 20), [64, 64]);
+    }
+
+    #[test]
+    fn what_waits_for_room_holds_only_what_comes_after_it_for_the_same_texture() {
+        let jobs = vec![(1, 'a'), (2, 'b'), (1, 'c'), (3, 'd'), (2, 'e')];
+        let (go, wait) = held_back(jobs, |j| j.0, |j| j.1 != 'b');
+        assert_eq!((go, wait), (vec![(1, 'a'), (1, 'c'), (3, 'd')], vec![(2, 'b'), (2, 'e')]));
+    }
 
     #[test]
     fn stretches_are_dealt_out_the_shortest_first_and_join_again() {

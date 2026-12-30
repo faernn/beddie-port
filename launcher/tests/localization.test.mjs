@@ -309,7 +309,7 @@ test('Frame Warp and reach show localized requirements and preserve degree choic
 test('the Play page keeps preparation results and cancellation available while the data folder needs setup', () => {
   const render = statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'renderPlay')
   const state = {
-    tx: esc, icons: {}, renderFactsBarInner: () => '', renderFirstRunSetup: () => 'SETUP',
+    tx: esc, icons: {}, renderFactsBarInner: () => '', renderFirstRunSetup: () => 'SETUP', renderPrepareStage: () => '',
     showFirstRun: () => !state.ready || state.firstRunPending,
     renderQuickGraphicsInner: () => 'QUICK',
   }
@@ -338,7 +338,7 @@ test('the Play page keeps preparation results and cancellation available while t
 })
 
 test('the preparation bar is localized and a short memory adds nothing that comes and goes', async () => {
-  const names = ['resetLiveMetrics', 'ingestLogMetrics', 'updateShaderDrawer']
+  const names = ['resetLiveMetrics', 'ingestLogMetrics', 'updateShaderDrawer', 'isPreparing']
   const functions = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
   const progress = {}, percent = {}
   const elements = { 'shader-msg': progress, 'shader-pct': percent }
@@ -357,6 +357,30 @@ test('the preparation bar is localized and a short memory adds nothing that come
     }
   }
   assert.ok(!asked.has('shader-drawer') && !asked.has('shader-compile-limit'))
+  await setLanguage('en', null)
+})
+
+test('Play says how far the preparation is, in the words of the language', async () => {
+  const names = ['updateShaderDrawer', 'isPreparing', 'renderPrepareStage']
+  const functions = statements.filter(node => ts.isFunctionDeclaration(node) && names.includes(node.name?.text))
+  const elements = {}
+  const state = { tab: 'Play', process: { active: true, kind: 'shaders' }, telemetry: { startedAt: Date.now() - 240_500 },
+    shaderStats: new ShaderStats(), el: id => id.startsWith('prepare-') ? elements[id] ??= {} : undefined,
+    t, tx: key => esc(t(key)), esc, getLanguage, formatDuration: ms => String(Math.floor(ms / 60_000)) }
+  runInNewContext(launcherScript(functions.map(fn => fn.getText()).join('\n')), state)
+  await setLanguage('tr', null)
+  const page = state.renderPrepareStage()
+  for (const text of ['Hazırlanıyor', 'Yalnızca bir kez yapılır', 'Kalan süre', 'Geçen süre']) assert.ok(page.includes(text), text)
+  const shown = () => ['left', 'elapsed', 'count'].map(id => elements['prepare-' + id].textContent)
+  state.updateShaderDrawer()
+  assert.deepEqual(shown(), ['—', '4', '—'])
+  state.shaderStats.ingest('PROGRESS 4000/10000')
+  state.updateShaderDrawer()
+  assert.deepEqual(shown(), ['~7 dakika', '4', '4.000 / 10.000'])
+  assert.match(elements['prepare-about'].textContent, /^Oyun ilk açılışa hazırlanıyor\. /)
+  state.shaderStats.ingest('PROGRESS 10000/10000')
+  state.updateShaderDrawer()
+  assert.deepEqual(shown(), ['—', '4', '10.000 / 10.000'])
   await setLanguage('en', null)
 })
 

@@ -1,0 +1,13 @@
+# A workspace of its own: the root Cargo.toml and lock file are part of the
+# shader cache's identity and stay as they are.
+[workspace]
+
+[package]
+name = "beddie-native"
+description = "Decisions for smooth play on cards with 6 and 8 GB, without the game or a graphics card."
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]

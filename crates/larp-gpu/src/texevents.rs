@@ -438,6 +438,8 @@ pub(crate) struct Hosted {
     kind: usize,
     /// It has had a drain: it is in the shader-read state.
     ready: AtomicBool,
+    /// When uploads into it were first held ([`Hosted::holds_uploads`]): 0, never.
+    held_since: AtomicU64,
     /// A slot or loaded resource object can expose even an undrained texture.
     /// Sticky across registry removal and reuse of the same Hosted.
     slot_requested: AtomicBool,
@@ -671,6 +673,18 @@ impl Hosted {
         Arc::new(h)
     }
 
+    /// Of `shape`'s levels and slices, with no texture behind it.
+    #[cfg(test)]
+    pub(crate) fn of_shape_for_test(shape: &Shape) -> Arc<Self> {
+        let desc = D3D12_RESOURCE_DESC {
+            Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+            MipLevels: shape.levels as u16,
+            DepthOrArraySize: shape.layout.slices as u16,
+            ..Default::default()
+        };
+        Arc::new(Self::described(desc, shape.desc, MIP_HANDLE))
+    }
+
     #[cfg(test)]
     pub(crate) fn failed_for_test(&self) {
         assert!(self.made.set(None).is_ok());
@@ -691,6 +705,7 @@ impl Hosted {
             made: OnceLock::new(),
             kind,
             ready: AtomicBool::new(false),
+            held_since: AtomicU64::new(0),
             slot_requested: AtomicBool::new(false),
             unlanded: AtomicBool::new(false),
             sent: AtomicU64::new(0),
@@ -851,7 +866,10 @@ impl Hosted {
 
     fn make_texture(&self, by: Maker) -> Option<(ID3D12Resource, u64)> {
         let _zone = larp_tracy::zone!("texture events: a host texture for the placement");
-        let (texture, bytes) = crate::resource::placed_host_texture(&self.title)?;
+        let Some((texture, bytes)) = crate::resource::placed_host_texture(&self.title) else {
+            crate::mips::note_refused();
+            return None;
+        };
         // SAFETY: a live resource. Its allocation size was already returned by the allocator.
         let made = unsafe { texture.GetDesc() };
         // What the footprints go by ([`footprints`]).
@@ -888,6 +906,18 @@ impl Hosted {
     /// Its bytes on the card, if it was made.
     pub(crate) fn bytes(&self) -> Option<u64> {
         self.made.get()?.as_ref().map(|(_, bytes)| *bytes)
+    }
+
+    /// Beddie: whether uploads into it wait (`crate::beddie::again::holds`).
+    /// Asked under the lock of `crate::mips`'s queue only.
+    pub(crate) fn holds_uploads(&self, now: u64, refused: u64) -> bool {
+        if self.made.get().is_some() {
+            return false;
+        }
+        let mut since = self.held_since.load(Relaxed);
+        let holds = crate::beddie::again::holds(now, refused, &mut since);
+        self.held_since.store(since, Relaxed);
+        holds
     }
 
     /// The host had no memory for it (it never will).

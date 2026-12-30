@@ -74,6 +74,8 @@ enum Event {
     Page,
     /// A mouse button went down while Tequila's menu is open.
     Click(tequila::Click),
+    /// The wheel turned while Beddie's menu is open, in notches.
+    Wheel(f32),
 }
 
 fn lock<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -292,6 +294,9 @@ pub(crate) fn pointer(window: HWND, message: u32, wparam: usize, lparam: isize) 
         {
             tell(Event::Click(click));
         }
+        if message == WM_MOUSEWHEEL {
+            tell(Event::Wheel(f32::from((wparam >> 16) as u16 as i16) / 120.0));
+        }
         return;
     }
     match message {
@@ -472,6 +477,9 @@ impl Panels {
         if !others {
             if let Some(Event::Click(click)) = &event {
                 self.tequila.clicked(*click);
+            }
+            if let Some(Event::Wheel(notches)) = &event {
+                self.tequila.wheel(*notches);
             }
             self.tequila.turn(picture, now);
         }

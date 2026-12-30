@@ -1034,6 +1034,12 @@ struct Shared {
 
 static STATE: Mutex<Shared> = Mutex::new(Shared { alerts: Alerts::new(), limiter: Steady::NEW, drawn: None });
 
+/// No alert was shown yet ([`super::beddie::wear`]): one that was is quiet for [`COOLDOWN`].
+pub(super) fn anew() {
+    *STATE.lock().unwrap_or_else(|e| e.into_inner()) = Shared { alerts: Alerts::new(), limiter: Steady::NEW, drawn: None };
+    super::hide_alert();
+}
+
 /// [`DISMISS_KEY`] was pressed (`larp_hle`'s gameinput). Whether it did
 /// anything; if not the title keeps the key.
 pub fn hotkey() -> bool {
@@ -1148,6 +1154,13 @@ fn tick(now: Instant, fps: Option<f32>) {
         return;
     }
     match &banner {
+        Some(_) if super::beddie::worn() => {
+            let cause = state.alerts.shown.and_then(|kind| state.alerts.tracks[kind as usize].cause);
+            match super::beddie::banner(cause, &diagnosis) {
+                Some(notice) => super::show_alert_notice(notice),
+                None => super::hide_alert(),
+            }
+        }
         Some(panel) => super::show_alert(panel.clone()),
         None => super::hide_alert(),
     }

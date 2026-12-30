@@ -44,6 +44,8 @@ use window::{Look, Outcome};
 /// Which version starts where nobody says which.
 const DEFAULT: Engine = Engine::Classic;
 pub(crate) const ENGINE: &str = "LARP_ENGINE";
+/// Names the folder of `vodka.exe` to the native program (its `mods.rs`), which else takes the one above its own.
+const HOME: &str = "LARP_LAUNCHER_HOME";
 
 /// Beddie: the data and cache folders our launcher already knows, where
 /// Tequila's `larp_core::Config` stood. `game_dir` stays for the tests.
@@ -94,6 +96,37 @@ pub(crate) struct Run<'a> {
     pub(crate) card_budget: Option<u64>,
     /// For the game itself.
     pub(crate) arguments: &'a [String],
+    /// The player's choices in the launcher, as the classic engine gets them, by the variables they go by.
+    pub(crate) env: &'a [(OsString, Option<OsString>)],
+    /// The folder of `vodka.exe`: `mods` lies there, and a mod's own relative paths begin there.
+    pub(crate) root: Option<&'a Path>,
+}
+
+impl<'a> Run<'a> {
+    /// A start from the launcher's window: all that the player chose there, as the classic engine gets it.
+    pub(crate) fn from_launcher(game: &'a Path, launch: &crate::config::LaunchOptions, given: &'a crate::process::NativeLaunch) -> Self {
+        if let Some(why) = &given.missed {
+            println!("native         of the launcher's settings only the mods' go along: {why}");
+        }
+        Run {
+            game,
+            series_s: launch.console == "series-s",
+            stream_budget: launch.stream_budget,
+            card_budget: launch.card_budget,
+            arguments: &given.arguments,
+            env: &given.env,
+            root: given.root.as_deref(),
+        }
+    }
+
+    /// What the game's program finds under a name: the player's choice in the launcher, else what this process has.
+    fn variable(&self, name: &str) -> Option<OsString> {
+        let value = match self.env.iter().find(|(key, _)| key.eq_ignore_ascii_case(name)) {
+            Some((_, given)) => given.clone(),
+            None => std::env::var_os(name),
+        };
+        value.filter(|value| !value.is_empty())
+    }
 }
 
 /// What became of the start.
@@ -120,7 +153,7 @@ static MAKING_FIRST: Look = Look {
 /// The same where a file of an earlier Tequila is there, which will do.
 static UPDATING: Look = Look {
     title: "Preparing the game",
-    about: "The game's shaders here were made by another Tequila. This one makes its own.",
+    about: "The game's shaders here were made by another version. This one makes its own.",
     play: "Play now",
     play_about: "Play now keeps what is made and uses the old shaders; the next start goes on.",
 };
@@ -336,12 +369,21 @@ impl Native<'_> {
 
     /// Where everything is, for whatever runs the game's program: the same folders as this process has, by whichever way it found them.
     fn around(&self, run: &mut Command) {
+        for (variable, value) in self.run.env {
+            match value {
+                Some(value) => run.env(variable, value),
+                None => run.env_remove(variable),
+            };
+        }
+        if let Some(root) = self.run.root {
+            run.env(HOME, root);
+        }
         run.current_dir(self.folder)
             .env("LARP_GAME_DIR", self.title)
             .env("LARP_DATA_DIR", &self.config.data_dir)
             .env("LARP_CACHE_DIR", &self.config.cache_dir);
         // (What the launcher names anyway; for a start without it.)
-        let unset = |variable: &str| std::env::var_os(variable).is_none_or(|value| value.is_empty());
+        let unset = |variable: &str| self.run.variable(variable).is_none();
         for (variable, name) in [("LARP_DLSS_PATH", "dlss"), ("LARP_FSR_PATH", "fsr"), ("LARP_XESS_PATH", "xess"), ("LARP_STREAMLINE_DIR", "streamline")] {
             let models = self.beside.join(name);
             if unset(variable) && models.is_dir() {
@@ -353,7 +395,7 @@ impl Native<'_> {
         if unset("LARP_MNK_BINDINGS") && keys.is_file() {
             run.env("LARP_MNK_BINDINGS", keys);
         }
-        rr::forward(run, unset("LARP_DLSS_RR_PRESET"), std::env::var("LARP_RR_PRESET").ok().as_deref());
+        rr::forward(run, unset("LARP_DLSS_RR_PRESET"), self.run.variable("LARP_RR_PRESET").and_then(|v| v.into_string().ok()).as_deref());
         // What `tequila run` takes on its command line, where the environment says nothing. (Series X is what the program takes for itself.)
         let given = [
             ("LARP_CONSOLE", self.run.series_s.then(|| "series-s".to_owned())),
@@ -370,6 +412,10 @@ impl Native<'_> {
     fn play(&self, program: &Path, job: &prepare::Job, later: Option<bool>) -> Result<Start> {
         let mut run = Command::new(program);
         self.around(&mut run);
+        // As the classic engine: what a mod names without a folder, and a library it needs, are looked for beside `vodka.exe`.
+        if let Some(root) = self.run.root.filter(|root| root.is_dir()) {
+            run.current_dir(root);
+        }
         // (What it was started by is settled. Left there, its menu could not choose another one for the next start.)
         run.args(self.run.arguments).env_remove(ENGINE);
         if later.is_some() && std::env::var_os("LARP_PC_RENDER_PREPARE").is_none() {
@@ -525,10 +571,10 @@ fn make(game: &Path, folder: &Path, source: &making::Source, job: &prepare::Job)
         if !will_do {
             return Err(why);
         }
-        println!("native         {names}: that of an earlier Tequila stays in use: {why:#}");
+        println!("native         {names}: that of an earlier version stays in use: {why:#}");
         return Ok(Next::On(0));
     }
-    println!("native         made from the game's files now{}: {names}", if will_do { ", for it is of an earlier Tequila" } else { "" });
+    println!("native         made from the game's files now{}: {names}", if will_do { ", for it is of an earlier version" } else { "" });
     let mut other = Command::new(std::env::current_exe()?);
     other.arg("native-make").args([game, folder]).args([source.build, source.by]);
     let look = if will_do {
@@ -542,7 +588,7 @@ fn make(game: &Path, folder: &Path, source: &making::Source, job: &prepare::Job)
     Ok(match window::show(other, look, (0, usize::from(job.no_room().is_none()))) {
         Outcome::Finished(Ok(ended)) if ended.success() => Next::On(missing.len()),
         Outcome::Finished(ended) if will_do => {
-            println!("native         {names}: that of an earlier Tequila stays in use: {}", failed(ended));
+            println!("native         {names}: that of an earlier version stays in use: {}", failed(ended));
             Next::On(0)
         }
         Outcome::Finished(ended) => bail!("the files were not made: {}", failed(ended)),
@@ -733,7 +779,13 @@ mod tests {
         let at = Scratch::new("around");
         std::fs::create_dir_all(at.0.join("dlss")).unwrap();
         let config = Config { game_dir: None, cache_dir: at.0.join("cache"), data_dir: at.0.join("data") };
-        let run = Run { game: &at.0.join("game").join(GAME), series_s: true, stream_budget: Some(3000), card_budget: None, arguments: &[] };
+        let given: Vec<(OsString, Option<OsString>)> = vec![
+            ("LARP_MODS_DIR".into(), Some("extra".into())),
+            ("LARP_XESS_PATH".into(), Some("chosen".into())),
+            ("LARP_GAME_DIR".into(), Some("other".into())),
+            ("LARP_VSYNC".into(), None),
+        ];
+        let run = Run { game: &at.0.join("game").join(GAME), series_s: true, stream_budget: Some(3000), card_budget: None, arguments: &[], env: &given, root: Some(&at.0) };
         let (title, folder) = (at.0.join("game"), at.0.join("native"));
         let logs = Logs { log: log_beside(&at.0.join("tequila.log")), said_here: false };
         assert_eq!(logs.log, at.0.join("tequila-native.log"));
@@ -743,10 +795,24 @@ mod tests {
         let of = |name: &str| command.get_envs().find(|(k, _)| *k == name).and_then(|(_, v)| Some(PathBuf::from(v?)));
         assert_eq!((of("LARP_GAME_DIR"), of("LARP_DATA_DIR"), of("LARP_CACHE_DIR")), (Some(title.clone()), Some(at.0.join("data")), Some(at.0.join("cache"))));
         assert_eq!(command.get_current_dir(), Some(&*folder));
+        // The player's choices go along, the folders named here before them.
+        assert_eq!((of("LARP_MODS_DIR"), of("LARP_XESS_PATH"), of(HOME)), (Some("extra".into()), Some("chosen".into()), Some(at.0.clone())));
+        assert!(command.get_envs().any(|(key, value)| key == "LARP_VSYNC" && value.is_none()));
         if ["LARP_DLSS_PATH", "LARP_FSR_PATH", "LARP_CONSOLE", "LARP_STREAM_BUDGET_MB"].iter().all(|name| std::env::var_os(name).is_none()) {
             assert_eq!((of("LARP_DLSS_PATH"), of("LARP_FSR_PATH")), (Some(at.0.join("dlss")), None));
             assert_eq!((of("LARP_CONSOLE"), of("LARP_STREAM_BUDGET_MB"), of("LARP_CARD_BUDGET_MB")), (Some("series-s".into()), Some("3000".into()), None));
         }
+    }
+
+    #[test]
+    fn a_start_from_the_window_keeps_the_players_console_and_budgets() {
+        let game = Path::new("game");
+        let mut launch = crate::config::LaunchOptions::default();
+        let given = crate::process::NativeLaunch::default();
+        let of = |run: Run| (run.series_s, run.stream_budget, run.card_budget);
+        assert_eq!(of(Run::from_launcher(game, &launch, &given)), (true, None, None), "Series S is the launcher's own default");
+        (launch.console, launch.stream_budget, launch.card_budget) = ("series-x".into(), Some(3000), Some(5120));
+        assert_eq!(of(Run::from_launcher(game, &launch, &given)), (false, Some(3000), Some(5120)));
     }
 
     #[test]

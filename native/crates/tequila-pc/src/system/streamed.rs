@@ -9,8 +9,9 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering::Relaxed};
 use std::sync::{Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use super::follow::{self, Follow};
 use super::memory::{self, PAGE};
 
 const SLOT: usize = 4 << 10;
@@ -538,6 +539,8 @@ mod place {
 static POOL: OnceLock<Mutex<Pool>> = OnceLock::new();
 static CAME_BACK: Condvar = Condvar::new();
 static ASKED: OnceLock<Asked> = OnceLock::new();
+/// What the engine aims for while the game runs, on a small card ([`super::follow`]).
+static FOLLOW: Mutex<Option<Follow>> = Mutex::new(None);
 
 /// What the pool has to know from others.
 pub struct Asked {
@@ -555,7 +558,7 @@ fn pool() -> Option<MutexGuard<'static, Pool>> {
 }
 
 /// A budget of the engine's for one kind of thing, when it is to aim for `target` instead of the `pool` it has.
-fn part_of(share: u64, target: u64, pool: u64) -> u64 {
+pub(super) fn part_of(share: u64, target: u64, pool: u64) -> u64 {
     ((u128::from(share) * u128::from(target) / u128::from(pool)) as u64) & !(PAGE as u64 - 1)
 }
 
@@ -598,7 +601,14 @@ extern "system" fn begin(bytes: usize, _memory: usize) -> bool {
         // The engine shows less detail of what matters least of a kind that is over its budget. The pool itself stays as large as it is: what has to
         // be there, such as a map or a phone, comes out of it too, and has nobody to make room for it.
         if let Some(target) = asked.and_then(|asked| asked.target).filter(|&target| target < budget) {
+            let stand = || std::array::from_fn::<_, { follow::KINDS }, _>(|i| figure(place::SHARES + 8 * i).load(Relaxed));
+            let own = stand();
             shares(target, budget);
+            // (A budget the player names is the player's.)
+            if let Some(asked) = asked.filter(|asked| asked.asked.is_none() && follow::wanted()) {
+                *FOLLOW.lock().unwrap_or_else(PoisonError::into_inner) = Some(Follow::new(asked.card, budget, target, own, stand()).looking_ahead(follow::ahead()));
+                tracing::info!("streamed memory: what the engine aims for follows the card's free memory");
+            }
             tracing::info!("streamed memory: the engine aims for {} MiB, in a pool of {} MiB", target >> 20, budget >> 20);
         }
         let awaited = asked.map_or((|_, _| false) as fn(usize, usize) -> bool, |asked| asked.awaited);
@@ -619,6 +629,11 @@ pub(super) fn frame() {
     let next = super::pool_size::frame(now, pool.figures.used.load(Relaxed));
     if next != now {
         pool.figures.budget.store(next, Relaxed);
+    }
+    if let Some(follow) = &mut *FOLLOW.lock().unwrap_or_else(PoisonError::into_inner) {
+        // SAFETY: the engine's budgets, which it reads and writes word by word too.
+        let budgets = std::array::from_fn(|i| unsafe { AtomicU64::from_ptr((super::base() + place::SHARES + 8 * i) as *mut u64) });
+        follow.frame(Instant::now(), pool.figures.used.load(Relaxed), &budgets);
     }
 }
 
@@ -670,7 +685,7 @@ pub(super) fn line() -> String {
     let mb = |bytes: &AtomicU64| bytes.load(Relaxed) >> 20;
     format!(
         "streamed memory: {} of {} MiB in use, {} at the most, {} MiB more kept; since the last line {} lists out, {} back, {} refused for the budget and {} for want \
-         of room, {} blocks came back before their data had arrived",
+         of room, {} blocks came back before their data had arrived{}",
         mb(pool.figures.used),
         mb(pool.figures.budget),
         mb(pool.figures.most),
@@ -680,6 +695,7 @@ pub(super) fn line() -> String {
         counts.over_budget,
         counts.no_room,
         counts.landed_late,
+        FOLLOW.lock().unwrap_or_else(PoisonError::into_inner).as_ref().map_or_else(String::new, Follow::line),
     )
 }
 

@@ -6,6 +6,7 @@
 // Beddie: the outer tree's overlay files, vendored in for a self-contained
 // native workspace (Tequila v0.7.1's `crates/larp-gpu/src/overlay`).
 pub mod advisor;
+pub mod beddie;
 mod canvas;
 mod font;
 mod pagefile;
@@ -106,11 +107,19 @@ enum Place {
 
 const PLACES: [Place; 4] = [Place::Middle, Place::Corner, Place::Top, Place::Alert];
 
+/// What stands at a place: a grid of text, or one of Beddie's own views (`crates/larp-overlay`).
+#[derive(Clone)]
+enum Scene {
+    Grid(Panel),
+    Settings(Box<larp_overlay::SettingsView>),
+    Notice(larp_overlay::Notice),
+}
+
 /// A place's panel: whether it shows, and the panel with its number (one
 /// more at each show, over all places).
 struct Slot {
     shown: AtomicBool,
-    panel: Mutex<Option<(u64, Panel)>>,
+    panel: Mutex<Option<(u64, Scene)>>,
 }
 
 static SLOTS: [Slot; 4] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 4];
@@ -121,7 +130,7 @@ static SHOWN: AtomicBool = AtomicBool::new(false);
 static CHANGING: Mutex<()> = Mutex::new(());
 static NUMBER: AtomicU64 = AtomicU64::new(0);
 
-fn put(place: Place, panel: Panel) {
+fn put(place: Place, panel: Scene) {
     let slot = &SLOTS[place as usize];
     let number = NUMBER.fetch_add(1, Ordering::Relaxed) + 1;
     *slot.panel.lock().unwrap_or_else(|e| e.into_inner()) = Some((number, panel));
@@ -144,7 +153,12 @@ fn take_away(place: Place) {
 /// Shows `panel` in the middle from the next present on, in place of the
 /// one shown there.
 pub fn show(panel: Panel) {
-    put(Place::Middle, panel);
+    put(Place::Middle, Scene::Grid(panel));
+}
+
+/// Shows Beddie's settings in the middle from the next present on.
+pub fn show_settings(view: larp_overlay::SettingsView) {
+    put(Place::Middle, Scene::Settings(Box::new(view)));
 }
 
 /// Shows no panel in the middle from the next present on.
@@ -171,7 +185,7 @@ fn legacy_menu_forced() -> bool {
 /// of the one shown there.
 pub(crate) fn show_in_corner(mut panel: Panel) {
     crate::readings::grid(&mut panel);
-    put(Place::Corner, panel);
+    put(Place::Corner, Scene::Grid(panel));
 }
 
 /// Shows no panel in the corner from the next present on.
@@ -209,7 +223,12 @@ pub fn panel_scale() -> u32 {
 /// Shows `panel` in the middle of the top from the next present on, in
 /// place of the one shown there.
 pub fn show_at_top(panel: Panel) {
-    put(Place::Top, panel);
+    put(Place::Top, Scene::Grid(panel));
+}
+
+/// Shows one of Beddie's notices there.
+pub fn show_notice_at_top(notice: larp_overlay::Notice) {
+    put(Place::Top, Scene::Notice(notice));
 }
 
 /// Shows no panel at the top from the next present on.
@@ -220,7 +239,11 @@ pub fn hide_top() {
 
 /// Shows the advisor's `panel` under the top's from the next present on.
 pub(crate) fn show_alert(panel: Panel) {
-    put(Place::Alert, panel);
+    put(Place::Alert, Scene::Grid(panel));
+}
+
+pub(crate) fn show_alert_notice(notice: larp_overlay::Notice) {
+    put(Place::Alert, Scene::Notice(notice));
 }
 
 /// Shows no advisor panel from the next present on.
@@ -370,7 +393,7 @@ pub fn menu_slider_column(output: (u32, u32), cursor: [f32; 2], dragging: bool) 
         return None;
     }
     let guard = slot.panel.lock().unwrap_or_else(|e| e.into_inner());
-    let panel = &guard.as_ref()?.1;
+    let Scene::Grid(panel) = &guard.as_ref()?.1 else { return None };
     if !legacy_menu_forced() && tequila_ui::is_settings_menu(panel) {
         let cached = LAST_MENU_LAYOUT.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((size, layout)) = cached.as_ref()
@@ -405,7 +428,7 @@ pub fn menu_hit(output: (u32, u32), cursor: [f32; 2]) -> Option<MenuHit> {
         return None;
     }
     let guard = slot.panel.lock().unwrap_or_else(|e| e.into_inner());
-    let panel = &guard.as_ref()?.1;
+    let Scene::Grid(panel) = &guard.as_ref()?.1 else { return None };
     if legacy_menu_forced() || !tequila_ui::is_settings_menu(panel) {
         return None;
     }
@@ -630,17 +653,19 @@ pub struct Image {
     pub size: [u32; 2],
     pub texels: Vec<u32>,
     inset: u32,
+    /// Where it was painted for, if its painter has said.
+    at: Option<[u32; 2]>,
 }
 
 impl Image {
     fn of(width: u32, height: u32, rgba: &[[u8; 4]], inset: u32) -> Prepared {
         let texels = rgba.iter().map(|&[r, g, b, a]| u32::from_le_bytes([b, g, r, a])).collect();
-        Arc::new(Image { size: [width, height], texels, inset })
+        Arc::new(Image { size: [width, height], texels, inset, at: None })
     }
 
     fn plain(picture: &Picture, inset: u32) -> Prepared {
         let texels = picture.pixels.iter().map(|&[r, g, b]| u32::from_le_bytes([b, g, r, 255])).collect();
-        Arc::new(Image { size: [picture.width, picture.height], texels, inset })
+        Arc::new(Image { size: [picture.width, picture.height], texels, inset, at: None })
     }
 }
 
@@ -797,7 +822,7 @@ struct Room {
 
 /// Snapshot the new panel under the same lock as its generation. Fitting,
 /// rasterizing and uploading all happen after releasing the lock.
-fn changed_panel(place: Place, drawn: u64) -> Option<(u64, Panel)> {
+fn changed_panel(place: Place, drawn: u64) -> Option<(u64, Scene)> {
     let panel = SLOTS[place as usize].panel.lock().unwrap_or_else(|e| e.into_inner());
     let (number, panel) = panel.as_ref()?;
     (*number != drawn).then(|| (*number, panel.clone()))
@@ -857,13 +882,20 @@ struct Painted {
     number: u64,
     size: [u32; 2],
     tick: u64,
+    /// The panels' opacity, for those that are painted with it.
+    opacity: u32,
     room: Room,
     image: Option<Prepared>,
 }
 
 static PAINTED: [Mutex<Option<Painted>>; 4] = [const { Mutex::new(None) }; 4];
 
-fn paint(place: Place, panel: &Panel, [width, height]: [u32; 2], room: Room) -> Option<Prepared> {
+fn paint(place: Place, scene: &Scene, [width, height]: [u32; 2], room: Room) -> Option<Prepared> {
+    let panel = match scene {
+        Scene::Settings(view) => return beddie::settings(view, (width, height)),
+        Scene::Notice(notice) => return beddie::notice(notice, (width, height), room),
+        Scene::Grid(panel) => panel,
+    };
     let (dpi, inside) = dots(height);
     let theme = theme::glass_theme();
     let plain = |look: Look, inset| Image::plain(&raster(panel, look), inset);
@@ -899,7 +931,8 @@ pub fn lay(size: [u32; 2]) -> Vec<Laid> {
     // (The menu says what limits the frames itself: no alert over the game while it is open.)
     let menu = shown(Place::Middle);
     let mut room = Room { reserve_alert: !menu && shown(Place::Alert), ..Room::default() };
-    let mut all = Vec::new();
+    let own = beddie::worn();
+    let mut all: Vec<Laid> = Vec::new();
     for place in PLACES {
         let visible = match place {
             Place::Alert => room.reserve_alert,
@@ -914,11 +947,12 @@ pub fn lay(size: [u32; 2]) -> Vec<Laid> {
         } else {
             let mut kept = PAINTED[place as usize].lock().unwrap_or_else(|e| e.into_inner());
             // (The menu's figures once a second, as in the other way.)
-            let tick = if place == Place::Middle { advisor::telemetry_epoch() / 2 } else { 0 };
-            let around = if place == Place::Alert { room } else { Room::default() };
-            let stands = kept.as_ref().filter(|p| p.size == size && p.tick == tick && p.room == around).map_or(0, |p| p.number);
+            let tick = if place == Place::Middle && !own { advisor::telemetry_epoch() / 2 } else { 0 };
+            let opacity = PANEL_OPACITY.load(Ordering::Relaxed);
+            let around = if place == Place::Alert || own && place == Place::Top { room } else { Room::default() };
+            let stands = kept.as_ref().filter(|p| p.size == size && p.tick == tick && p.opacity == opacity && p.room == around).map_or(0, |p| p.number);
             if let Some((number, panel)) = changed_panel(place, stands) {
-                *kept = Some(Painted { number, size, tick, room: around, image: paint(place, &panel, size, around) });
+                *kept = Some(Painted { number, size, tick, opacity, room: around, image: paint(place, &panel, size, around) });
             }
             kept.as_ref().and_then(|p| p.image.clone())
         };
@@ -928,6 +962,7 @@ pub fn lay(size: [u32; 2]) -> Vec<Laid> {
             continue;
         }
         let at = match place {
+            _ if image.at.is_some() => image.at.map(|[x, y]| (x, y)),
             Place::Middle => Some(((width - w) / 2, (height - h) / 2)),
             Place::Corner => Some((inset, corner_y(width, height, w, h, inset, room.reserve_alert))),
             Place::Top => Some(((width - w) / 2, inset)),
@@ -940,6 +975,10 @@ pub fn lay(size: [u32; 2]) -> Vec<Laid> {
             Place::Middle | Place::Alert => {}
         }
         all.push(Laid { at: [x, y], image });
+    }
+    // (Beddie's settings lie over its figures, which take no clicks.)
+    if own && menu && all.len() > 1 {
+        all.rotate_left(1);
     }
     all
 }

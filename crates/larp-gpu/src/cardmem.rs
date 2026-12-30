@@ -203,6 +203,8 @@ struct Look {
     // the ordinary budget margin counts toward sustained pressure.
     over_since: Option<u64>,
     margin_since: Option<u64>,
+    /// When that began ([`crate::host::now_ms`]), for [`sustained`].
+    margin_from: u64,
 }
 
 /// Looks taken since the start. Separate from [`LOOKS`], which the log line
@@ -216,7 +218,7 @@ pub(crate) fn sample_id() -> u64 {
 }
 
 static LOOK: Mutex<Look> = Mutex::new(Look {
-    frame: 0, at: None, figures: None, heaps: 0, slabs: 0, placed: 0, over_since: None, margin_since: None,
+    frame: 0, at: None, figures: None, heaps: 0, slabs: 0, placed: 0, over_since: None, margin_since: None, margin_from: 0,
 });
 
 /// The figures of this frame and the streamed textures' heaps' bytes at the
@@ -437,6 +439,9 @@ pub(crate) struct Sample {
 enum CardPressure {
     Unknown,
     Clear,
+    /// Beddie: under the target still, but not for long
+    /// (`crate::beddie::forecast`, `LARP_BEDDIE_FORECAST`).
+    Rising,
     FgReserve,
     Margin,
     Sustained,
@@ -447,6 +452,7 @@ impl CardPressure {
     fn floor(self) -> u32 {
         match self {
             Self::Unknown | Self::Clear => 0,
+            Self::Rising => CARD_RISING,
             Self::FgReserve | Self::Margin => CARD_OVER,
             Self::Sustained => EMERGENCY,
             Self::OverBudget => MOST_PRESSURE,
@@ -455,6 +461,9 @@ impl CardPressure {
 }
 
 pub(crate) const MOST_PRESSURE: u32 = 4;
+/// One level off the two farthest bands: what is near is not touched for
+/// something that has not happened yet.
+const CARD_RISING: u32 = 1;
 /// Keep the nearest band whole for short excursions into the margin.
 const CARD_OVER: u32 = 2;
 const EMERGENCY: u32 = 3;
@@ -536,8 +545,8 @@ static PRESSURE_LEVEL: AtomicU64 = AtomicU64::new(0);
 /// The frame the pressure was last stepped in.
 static PRESSURE_FRAME: AtomicU64 = AtomicU64::new(u64::MAX);
 /// The pressure, cumulative refusal counts and observations since the last summary.
-static PRESSURE: Mutex<(Pressure, Refusals, BudgetWindow)> =
-    Mutex::new((Pressure::NEW, Refusals { budget: 0, space: 0 }, BudgetWindow::EMPTY));
+static PRESSURE: Mutex<(Pressure, Refusals, BudgetWindow, crate::beddie::steady::Beat)> =
+    Mutex::new((Pressure::NEW, Refusals { budget: 0, space: 0 }, BudgetWindow::EMPTY, crate::beddie::steady::Beat::NEW));
 
 /// A brief spike or budget cut can be gone by the next summary (#1236, #1239).
 /// Adapted from hodenbaer's VODKA #1201 (1d8e69f1).
@@ -608,7 +617,7 @@ pub(crate) fn pressure_tick(frame: u64) {
     // the sample and elastic step so two ticks cannot consume the same event.
     let Ok(mut g) = PRESSURE.try_lock() else { return };
     let Some((budget_total, space_total, used, budget)) = crate::pager::pressure_sample() else { return };
-    let (p, seen, window) = &mut *g;
+    let (p, seen, window, beat) = &mut *g;
     let delta = seen.sample(budget_total, space_total);
     let refused = delta.budget.saturating_add(delta.space);
     // Without a usable budget, keep the pool size and count real refusals.
@@ -617,10 +626,11 @@ pub(crate) fn pressure_tick(frame: u64) {
         .map_or((None, false), |f| crate::pager::elastic_tick(f.used, texture_heap_room(), f.target(), delta.budget));
     // An allocation the arena has no space for needs the full relief.
     let ram_held = held && delta.space == 0;
-    let pressure = sample.pressure();
+    let pressure = with_forecast(sample.pressure(), valid_card, crate::host::now_ms());
     let pool_milli = if budget == 0 { 0 } else { (u128::from(used) * 1000 / u128::from(budget)) as u64 };
     let shortage = shortage(refused, delta.space, budget, next_budget);
-    let changed = p.step(Sample { refused: shortage, ram_held, pool_milli, card: pressure });
+    let due = if steady() { beat.frame(crate::host::now_ms(), shortage, ram_held) } else { Some((shortage, ram_held)) };
+    let changed = due.and_then(|(refused, ram_held)| p.step(Sample { refused, ram_held, pool_milli, card: pressure }));
     let level = p.level;
     if changed.is_some() {
         PRESSURE_LEVEL.store(u64::from(level), Relaxed);
@@ -653,6 +663,43 @@ pub(crate) fn pressure_tick(frame: u64) {
         summary(level, used, budget, refused, f, interval);
     }
 }
+
+/// Beddie: a clear card that will be full soon is said to be so. Off by
+/// default (`LARP_BEDDIE_FORECAST`, or all of `LARP_BEDDIE_NATIVE`): then it
+/// is only counted, for the comparison of the two.
+fn with_forecast(pressure: CardPressure, card: Option<Figures>, now: u64) -> CardPressure {
+    static ON: OnceLock<bool> = OnceLock::new();
+    let on = *ON.get_or_init(|| crate::beddie::asked(crate::beddie::FORECAST));
+    let mut foresight = FORESIGHT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (trend, tally) = &mut *foresight;
+    let said = forecast(trend, pressure, card, now);
+    if let Some(f) = card {
+        tally.look(now, f.used, f.target(), trend.says(now));
+    }
+    if said == CardPressure::Rising {
+        RISING_FRAMES.fetch_add(1, Relaxed);
+    }
+    if on { said } else { pressure }
+}
+
+type Foresight = (crate::beddie::forecast::Trend, crate::beddie::forecast::Tally);
+static FORESIGHT: Mutex<Foresight> =
+    Mutex::new((crate::beddie::forecast::Trend::NEW, crate::beddie::forecast::Tally::NEW));
+
+/// Every look goes into the trend, whatever the pressure is.
+fn forecast(
+    trend: &mut crate::beddie::forecast::Trend, pressure: CardPressure, card: Option<Figures>, now: u64,
+) -> CardPressure {
+    let rising = card.is_some_and(|f| trend.look(now, f.used, f.target()));
+    if rising && pressure == CardPressure::Clear {
+        return CardPressure::Rising;
+    }
+    pressure
+}
+
+/// Frames the card was said to fill up in, since the start, whether or not
+/// something was done about it.
+static RISING_FRAMES: AtomicU64 = AtomicU64::new(0);
 
 /// Free space in the texture heaps the pool's next textures are placed in,
 /// less one heap (the allocator keeps one empty): room under the card's
@@ -723,6 +770,7 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         crate::heaps::card_free_mb();
     let (slab_live, slab_kept) = crate::ownedslab::stats();
     let rt = crate::rt::memory();
+    let over = FORESIGHT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).1;
     #[cfg(windows)]
     let [ram_mb, committed_mb, pc_ram_free_mb, pc_commit_free_mb] = host_memory_mb();
     #[cfg(not(windows))]
@@ -768,6 +816,14 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         pool_budget_mb = mb(pool_budget),
         refused,
         level,
+        finer_copies = crate::mips::finer_copies(),
+        asked_again = crate::mips::asked_again()[0],
+        came_after_all = crate::mips::asked_again()[1],
+        rising_frames = RISING_FRAMES.load(Relaxed),
+        times_over_target = over.times,
+        foreseen = over.foreseen,
+        over_target_ms = over.over_ms,
+        most_over_mb = mb(over.most),
         // (Each host pipeline's code lies in the card's memory in no pool:
         // what the driver holds grows with them.)
         pipelines = { let [made, loaded, ..] = crate::pipeline::host_counts(); made + loaded },
@@ -866,6 +922,19 @@ pub(crate) fn may_place(bytes: u64) -> bool {
     true
 }
 
+/// Beddie: whether the steps of the pressure go by time where frames are very
+/// short (`crate::beddie::steady`).
+fn steady() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| crate::beddie::asked(crate::beddie::STEADY))
+}
+
+/// Whether `frames` over the target since `from` are a lasting shortage.
+fn sustained(frames: u64, from: u64, steady: bool) -> bool {
+    frames >= SUSTAINED_FRAMES - 1
+        && (!steady || crate::host::now_ms().saturating_sub(from) >= crate::beddie::steady::least_ms(SUSTAINED_FRAMES))
+}
+
 impl Look {
     fn record(&mut self, frame: u64, figures: Option<Figures>) {
         self.record_with_headroom(frame, figures, configured_fg_headroom());
@@ -879,7 +948,11 @@ impl Look {
         let card = pressure_figures(figures);
         let above_target = |room| card.is_some_and(|f| f.used > target_for(f.budget, room));
         self.over_since = streak(self.over_since, above_target(headroom));
-        self.margin_since = streak(self.margin_since, above_target(0));
+        let margin = streak(self.margin_since, above_target(0));
+        if margin != self.margin_since {
+            self.margin_from = crate::host::now_ms();
+        }
+        self.margin_since = margin;
         self.frame = frame;
         self.figures = figures;
     }
@@ -892,7 +965,7 @@ impl Look {
             return CardPressure::OverBudget;
         }
         match self.margin_since {
-            Some(first) if self.frame.saturating_sub(first) >= SUSTAINED_FRAMES - 1 => CardPressure::Sustained,
+            Some(first) if sustained(self.frame.saturating_sub(first), self.margin_from, steady()) => CardPressure::Sustained,
             Some(_) => CardPressure::Margin,
             None if self.over_since.is_some() => CardPressure::FgReserve,
             None => CardPressure::Clear,
@@ -1445,6 +1518,37 @@ mod tests {
     }
 
     // LarpCity PR #5691: the streaming pressure.
+    #[test]
+    fn a_card_that_fills_up_thins_only_the_farthest_and_recovers() {
+        TEST_GENERATED_EACH.set(Some(0));
+        const M: u64 = 1 << 20;
+        let budget = 5226 * M;
+        let of = |used: u64| Some(Figures { budget, system: budget, used: used * M });
+        let target = of(0).unwrap().target() / M;
+        let mut trend = crate::beddie::forecast::Trend::NEW;
+        let mut p = Pressure::NEW;
+        let mut most = 0;
+        let mut frame = |used: u64, frame: u64| {
+            let clear = if used < target { CardPressure::Clear } else { CardPressure::Margin };
+            let card = forecast(&mut trend, clear, of(used), frame * 1000 / 60);
+            p.step(Sample { refused: 0, ram_held: false, pool_milli: 700, card });
+            most = most.max(p.level);
+            p.level
+        };
+        // 250 MB/s from 500 MB below: thinned before the target is there.
+        let early = (0..110).find(|&n| frame(target - 500 + n * 250 / 60, n) > 0).expect("thinned early");
+        let mut last = 1;
+        for n in early + 1..early + 600 {
+            last = frame(target - 400, n);
+        }
+        assert_eq!(last, 0);
+        assert_eq!(most, 1);
+        // No budget from the system, and pressure of another kind, stay what they are.
+        assert_eq!(forecast(&mut trend, CardPressure::Unknown, None, 0), CardPressure::Unknown);
+        assert_eq!(forecast(&mut trend, CardPressure::OverBudget, of(6000), 1), CardPressure::OverBudget);
+        TEST_GENERATED_EACH.set(None);
+    }
+
     const PRESSED: Sample = Sample { refused: 1000, ram_held: false, pool_milli: 1000, card: CardPressure::Clear };
     const CALM: Sample = Sample { refused: 0, ram_held: false, pool_milli: 700, card: CardPressure::Clear };
     const OVER_TARGET: Sample = Sample { card: CardPressure::Margin, ..CALM };
@@ -1936,6 +2040,35 @@ mod tests {
         assert_eq!(p.bounces, 1);
         assert!(run(&mut p, PRESSED, 10_000).is_empty());
         assert_eq!(p.bounces, 1);
+    }
+
+    /// Beddie: a loading screen of 1700 frames a second on which a card is
+    /// full for a tenth of a second in every half.
+    #[test]
+    fn a_loading_screen_teaches_no_long_wait_when_steps_go_by_time() {
+        let load = |steady: bool| {
+            let (mut p, mut beat) = (Pressure::default(), crate::beddie::steady::Beat::NEW);
+            let mut changes = 0;
+            for n in 0..1700 * 5u64 {
+                let now = 1000 + n * 1000 / 1700;
+                let refused = u64::from(now % 500 < 100);
+                let due = if steady { beat.frame(now, refused, false) } else { Some((refused, false)) };
+                changes += usize::from(due.and_then(|(refused, _)| p.step(Sample { refused, ..CALM })).is_some());
+            }
+            (p.bounces, changes)
+        };
+        let (bounces, changes) = load(false);
+        assert!(bounces == MOST_BOUNCES && changes > 10, "{bounces} {changes}");
+        let (bounces, changes) = load(true);
+        assert!(bounces == 0 && changes <= 4, "{bounces} {changes}");
+    }
+
+    #[test]
+    fn a_shortage_lasts_by_time_as_well_where_steps_do() {
+        let now = crate::host::now_ms();
+        assert!(sustained(SUSTAINED_FRAMES, now, false));
+        assert!(!sustained(SUSTAINED_FRAMES, now, true));
+        assert!(!sustained(SUSTAINED_FRAMES - 2, 0, false));
     }
 }
 
