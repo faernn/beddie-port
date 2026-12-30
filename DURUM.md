@@ -2,23 +2,39 @@
 
 Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 
-## Bitti
-- [x] Launcher'daki konsol ve bellek seçimi native'e gidiyor (`0e93178`)
-- [x] 6/8 GB için bellek payı, 1 MB bloklar, canlı doku hedefi (`LARP_SMALL_CARD=1`, varsayılan kapalı)
+## Bitti (bulutta)
+- [x] Launcher'daki konsol ve bellek seçimi native'e gidiyor
+- [x] Native, 6/8 GB: bellek payı, 1 MB bloklar, canlı doku hedefi (`LARP_SMALL_CARD=1`)
 - [x] Takılan shader yalnızca bir kez, en çok 30 sn bekleniyor
-- [x] Native hazırlık penceresinde ve F1 başlığında "Tequila" yerine "Beddie"
+- [x] Hazırlık penceresi "Beddie" adıyla ve F9 panelinin tasarımıyla
+- [x] `beddie-native/`: bellek kararları, simülatör, testler
+- [x] İnce doku karttaysa kabası diskten okunmuyor, kartta kopyalanıyor (`LARP_BEDDIE_FINER`)
+- [x] Kart dolmadan önce yalnız en uzak dokular bir seviye iniyor (`LARP_BEDDIE_FORECAST`)
+- [x] `LARP_STREAM_STANDING` açıkken bütçelerin giderek küçülmesi düzeltildi
+- [x] Shader sırası ve kare düzeni incelendi, motorda zaten var (`TUR-5.md`)
+- [x] 5 inceleme turu: `TUR-1.md` ... `TUR-5.md`
 
-Bulutta yalnızca Windows için tür denetimi yapıldı. Paket derlenmedi, Windows testleri çalışmadı, oyunda denenmedi.
+`LARP_BEDDIE_NATIVE=1` klasik motordaki iki yeni parçayı birden açar. Hepsi varsayılan kapalı.
 
-## Kaldı (sırayla)
-1. [ ] Windows'ta derle, `larp-launcher`, `tequila-pc` ve `larp-gpu` testlerini çalıştır (`legacy_v1_fingerprint` eskiden de kalıyordu)
-2. [ ] `beddie-native/` klasörü: bellek ve doku kararları, oyunsuz simülatör
-3. [ ] İnce doku karttaysa kabasını yüklememe, klasik motora anahtarla bağlı
-4. [ ] VRAM bütçesi ve kademeli doku düşürme (6 ve 8 GB)
-5. [ ] Shader sırası ve kare düzeni
-6. [ ] Ayrı klasöre deneme paketi
-7. [ ] 5 inceleme turu: `TUR-1.md` ... `TUR-5.md`
-8. [ ] Son rapor
+## Test sonuçları (Linux'ta Wine ile)
+| Parça | Geçen | Hata | Değişiklikten önce |
+|---|---|---|---|
+| `beddie-native` | 12 | 0 | yok |
+| `larp-gpu` | 2819 | 85 + 1 çökme | aynı testler |
+| `tequila-pc` | 1276 | 14 | aynı testler |
+| launcher | 676 | 15 | aynı testler |
+
+Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Windows'ta görülecek. MSVC tür denetimi geçti.
+
+**Yapılmadı:** gerçek Windows derlemesi, gerçek ekran kartı, oyun. FPS veya takılma kazancı ölçülmedi.
+
+## Kaldı (bilgisayarda, sırayla)
+1. [ ] Windows'ta derle; `larp-gpu`, `larp-launcher`, `tequila-pc`, `beddie-native` testlerini çalıştır
+2. [ ] Kartta sahte dokularla kısa kopya testi (`LARP_BEDDIE_FINER`), görüntü bozulmadan aynı baytlar gelmeli
+3. [ ] Ayrı klasöre deneme paketi, native parçaları içinde
+4. [ ] Hazırlık penceresini gerçek Windows'ta aç, resmine bak
+5. [ ] Kullanıcı oynar: aynı yol, bir kez anahtar kapalı, bir kez açık. Günlükte "card memory summary" satırındaki `finer_copies`, `times_over_target`, `foreseen`, `over_target_ms`, `most_over_mb` karşılaştırılır
+6. [ ] Son rapor
 
 ## Sıradaki adım
-1. madde.
+Bilgisayarda 1. madde.
