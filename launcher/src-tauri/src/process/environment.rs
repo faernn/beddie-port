@@ -1,4 +1,5 @@
 use super::*;
+use std::ffi::OsString;
 
 pub(super) const RAW_MOUSE_THREAD: &str = "LARP_MOUSE_RAW_THREAD";
 
@@ -125,6 +126,112 @@ pub(crate) fn is_managed_larp_env(upper_name: &str) -> bool {
 }
 
 pub(super) const NATIVE_MODS_OVERRIDE: &str = "LARP_NO_MODS";
+
+/// The Mods page's choice: all off, or the extra folder, if there is one.
+fn mods_env(config: &Config) -> Option<(&'static str, OsString)> {
+    if config.launch.disable_native_mods {
+        return Some((NATIVE_MODS_OVERRIDE, "1".into()));
+    }
+    let dir = crate::mods::extra_dir(config).ok().flatten()?;
+    Some(("LARP_MODS_DIR", dir.into()))
+}
+
+/// What a start of the native engine gets of the player's choices: the same
+/// variables and game arguments as the classic engine's start. That program is
+/// made to be started with them (Tequila's launcher always did).
+#[derive(Default)]
+pub(crate) struct NativeLaunch {
+    /// `None`: a leftover of this process' own environment, taken away.
+    pub(crate) env: Vec<(OsString, Option<OsString>)>,
+    pub(crate) arguments: Vec<String>,
+    /// The folder of `vodka.exe`, where `mods`, `ultrawide` and proxies lie.
+    pub(crate) root: Option<PathBuf>,
+    /// Why only the choice of mods goes along, if the rest cannot be read.
+    pub(crate) missed: Option<String>,
+}
+
+pub(crate) fn native_launch(mut config: Config) -> NativeLaunch {
+    let root = config.paths.larp_exe.parent().filter(|dir| dir.is_absolute()).map(Path::to_owned);
+    let command = (|| {
+        let ctx = LaunchContext::new(&mut config, Kind::Play)?;
+        configure_for_vendor(&mut config, Kind::Play, crate::hardware::detect().vendor_id)?;
+        let root = root.as_deref().context("No folder of vodka.exe")?;
+        planned(&ctx, &config, root, Kind::Play, false)
+    })();
+    native_launch_of(&config, root, command)
+}
+
+fn native_launch_of(config: &Config, root: Option<PathBuf>, command: Result<Command>) -> NativeLaunch {
+    match command {
+        Ok(command) => NativeLaunch {
+            env: command.get_envs().map(|(key, value)| (key.to_owned(), value.map(ToOwned::to_owned))).collect(),
+            arguments: command.get_args().skip_while(|arg| *arg != "--").skip(1).map(|arg| arg.to_string_lossy().into_owned()).collect(),
+            root,
+            missed: None,
+        },
+        // The native program does without some of what the classic one needs.
+        Err(why) => NativeLaunch {
+            env: mods_env(config).map(|(key, value)| (key.into(), Some(value))).into_iter().collect(),
+            root,
+            missed: Some(format!("{why:#}")),
+            ..Default::default()
+        },
+    }
+}
+
+#[cfg(all(windows, test))]
+mod native_launch_tests {
+    use super::*;
+
+    fn value<'a>(given: &'a NativeLaunch, key: &str) -> Option<&'a std::ffi::OsStr> {
+        given.env.iter().find(|(name, _)| name == key)?.1.as_deref()
+    }
+
+    #[test]
+    fn a_native_start_gets_the_mods_and_the_choices_of_a_classic_one() {
+        let temp = tempfile::tempdir().unwrap();
+        let at = |name: &str| {
+            let dir = temp.path().join(name);
+            fs::create_dir_all(&dir).unwrap();
+            dir
+        };
+        let (root, game, extra) = (at("launcher"), at("game"), at("my-mods"));
+        fs::create_dir_all(root.join("shader-replace")).unwrap();
+        fs::write(game.join(GAME_EXE), b"exe").unwrap();
+        let mut config = Config {
+            paths: config::Paths {
+                game_dir: game,
+                larp_exe: root.join("vodka.exe"),
+                data_dir: temp.path().join("data"),
+                cache_dir: temp.path().join("cache"),
+                mods_dir: extra.clone(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        config.launch.ultrawide = true;
+        config.launch.skip_intro = true;
+        config.launch.weather_fix = true;
+        let of = |config: &Config| native_launch_of(config, Some(root.clone()), prepare_command(config, &root, Kind::Play));
+        let given = of(&config);
+        assert_eq!(given.missed, None);
+        assert_eq!(value(&given, "LARP_MODS_DIR").map(|dir| Path::new(dir).canonicalize().unwrap()), Some(extra.canonicalize().unwrap()));
+        assert_eq!(value(&given, NATIVE_MODS_OVERRIDE), None);
+        assert_eq!(value(&given, "LARP_ULTRAWIDE"), Some("1".as_ref()));
+        assert_eq!(value(&given, "LARP_WEATHER_FIX"), Some("1".as_ref()));
+        assert_eq!(given.arguments, ["-skipToIIS"]);
+
+        // Without the rest, the choice of mods still goes along.
+        let given = native_launch_of(&config, None, Err(anyhow::anyhow!("no folder")));
+        assert!(value(&given, "LARP_MODS_DIR").is_some() && given.arguments.is_empty());
+        assert_eq!(given.missed.as_deref(), Some("no folder"));
+
+        config.launch.disable_native_mods = true;
+        let given = of(&config);
+        assert_eq!(value(&given, NATIVE_MODS_OVERRIDE), Some("1".as_ref()));
+        assert_eq!(value(&given, "LARP_MODS_DIR"), None);
+    }
+}
 
 #[cfg(all(windows, test))]
 pub(super) fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> {
@@ -478,10 +585,8 @@ fn build_for_adapter(
     // Optional mods never block shader preparation or Play. A missing
     // custom folder is reported in Mods and can be cleared there.
     if kind == Kind::Play || !crate::platform::WRAPPED {
-        if launch.disable_native_mods {
-            child.env(NATIVE_MODS_OVERRIDE, "1");
-        } else if let Ok(Some(dir)) = crate::mods::extra_dir(config) {
-            child.env("LARP_MODS_DIR", dir);
+        if let Some((key, value)) = mods_env(config) {
+            child.env(key, value);
         }
     }
     if let Some(bias) = launch.mip_bias {

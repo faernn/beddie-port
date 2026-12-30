@@ -5,7 +5,11 @@
 //! are reported and never loaded, and `all-off.txt` turns mods off.
 //!
 //! A `winmm.dll` proxy beside `tequila.exe`, one folder up from this program,
-//! is loaded by its full path before them ([`load_winmm`]).
+//! is loaded by its full path before them ([`load_proxies`]), and so is VISE's
+//! `xinput1_4.dll`: Windows loads those by themselves only beside the program.
+//!
+//! `LARP_LAUNCHER_HOME` (Beddie's launcher) names the folder of the classic
+//! program, where that is not the one above this program's.
 //! `LARP_HOST_NAME=<file name>` ([`host_name`]): the main module goes by that
 //! name while all of this loads.
 //!
@@ -187,8 +191,16 @@ fn tequilas(program: &Path) -> Option<&Path> {
     if program.file_name().is_some_and(|name| name.eq_ignore_ascii_case(NATIVE)) { program.parent() } else { Some(program) }
 }
 
+/// The classic program's folder as the launcher names it.
+fn home() -> Option<PathBuf> {
+    std::env::var_os("LARP_LAUNCHER_HOME").map(PathBuf::from).filter(|dir| dir.is_absolute() && dir.is_dir())
+}
+
 /// The folder `name` that lies beside `tequila.exe`, or else beside this program; where neither has it, the first.
 pub(crate) fn beside(name: &str) -> Option<PathBuf> {
+    if let Some(home) = home() {
+        return Some(home.join(name));
+    }
     let program = std::env::current_exe().ok()?.parent()?.to_owned();
     Some(beside_of(&program, name, Path::is_dir))
 }
@@ -198,10 +210,10 @@ fn beside_of(program: &Path, name: &str, there: impl Fn(&Path) -> bool) -> PathB
     if !there(&tequilas) && there(&own) { own } else { tequilas }
 }
 
-/// The folders mods are read from, in order, each once: `named` (`LARP_MODS_DIR`); `mods` beside `tequila.exe`; and `mods` beside this program, whose
-/// folder is `program`.
-fn dirs_of(named: Option<PathBuf>, program: Option<&Path>) -> Vec<PathBuf> {
-    let beside = [program.and_then(tequilas), program].into_iter().flatten().map(|dir| dir.join("mods"));
+/// The folders mods are read from, in order, each once: `named` (`LARP_MODS_DIR`); `mods` in `home`, the classic program's folder; `mods` beside
+/// `tequila.exe`; and `mods` beside this program, whose folder is `program`.
+fn dirs_of(named: Option<PathBuf>, home: Option<&Path>, program: Option<&Path>) -> Vec<PathBuf> {
+    let beside = [home, program.and_then(tequilas), program].into_iter().flatten().map(|dir| dir.join("mods"));
     let mut dirs: Vec<PathBuf> = Vec::new();
     for dir in named.into_iter().chain(beside) {
         if !dirs.contains(&dir) {
@@ -211,31 +223,42 @@ fn dirs_of(named: Option<PathBuf>, program: Option<&Path>) -> Vec<PathBuf> {
     dirs
 }
 
-/// Loads a `winmm.dll` that lies beside `tequila.exe`, if this program runs from the folder below it. (One beside this program is Windows' to load.)
-fn load_winmm(program: &Path) {
-    let Some(proxy) = tequilas(program).filter(|&dir| dir != program).map(|dir| dir.join("winmm.dll")) else { return };
-    if !proxy.is_file() || program.join("winmm.dll").is_file() {
-        return;
+/// The proxies in `from` that are loaded for a program in `program`: `winmm.dll`, and `xinput1_4.dll` where VISE is, which that one starts. (Those beside
+/// the program are Windows' to load.)
+fn proxies_of(from: &Path, program: &Path, there: impl Fn(&Path) -> bool) -> Vec<PathBuf> {
+    if from == program {
+        return Vec::new();
     }
-    match load_library(&proxy) {
-        Ok(()) => tracing::info!(path = %proxy.display(), "mods: the winmm.dll beside tequila.exe is loaded"),
-        Err(code) => tracing::warn!(path = %proxy.display(), error = code, "mods: the winmm.dll beside tequila.exe did not load"),
+    let vise = there(&from.join("vise_core.dll"));
+    let names = std::iter::once("winmm.dll").chain(vise.then_some("xinput1_4.dll"));
+    names.filter(|name| !there(&program.join(name))).map(|name| from.join(name)).filter(|proxy| there(proxy)).collect()
+}
+
+/// Loads the proxies that lie beside `tequila.exe`, or in `home`.
+fn load_proxies(home: Option<&Path>, program: &Path) {
+    let Some(from) = home.or_else(|| tequilas(program)) else { return };
+    for proxy in proxies_of(from, program, Path::is_file) {
+        match load_library(&proxy) {
+            Ok(()) => tracing::info!(path = %proxy.display(), "mods: this proxy is loaded"),
+            Err(code) => tracing::warn!(path = %proxy.display(), error = code, "mods: this proxy did not load"),
+        }
     }
 }
 
-/// Loads a `winmm.dll` proxy, then the `.dll` and `.asi` mods ([`dirs_of`], [`load_folders`]), the mods unless `LARP_NO_MODS=1`.
+/// Loads a `winmm.dll` proxy, then the `.dll` and `.asi` mods ([`dirs_of`], [`load_folders`]), these unless `LARP_NO_MODS=1`.
 pub fn load_mods() {
     let program = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.to_owned()));
     let folder = |variable: &str| std::env::var_os(variable).filter(|value| !value.is_empty()).map(PathBuf::from);
     let _name = host_name::apply();
+    let home = home();
     if let Some(program) = &program {
-        load_winmm(program);
+        load_proxies(home.as_deref(), program);
     }
     if larp_modman::env_off() {
         tracing::info!("mods: off (LARP_NO_MODS=1)");
         return;
     }
-    let dirs = dirs_of(folder("LARP_MODS_DIR"), program.as_deref());
+    let dirs = dirs_of(folder("LARP_MODS_DIR"), home.as_deref(), program.as_deref());
     let there: Vec<String> = dirs.iter().filter(|dir| dir.is_dir()).map(|dir| dir.display().to_string()).collect();
     tracing::info!("mods: folders read: {}", if there.is_empty() { "none is there".to_owned() } else { there.join(", ") });
     let mut loaded = Vec::new();
@@ -361,12 +384,28 @@ mod tests {
 
     #[test]
     fn the_folders_are_tequilas_wherever_this_program_lies() {
-        let below = dirs_of(None, Some(Path::new("root/bin/native")));
+        let below = dirs_of(None, None, Some(Path::new("root/bin/native")));
         assert_eq!(below, ["root/bin/mods", "root/bin/native/mods"].map(PathBuf::from));
         // Where `tequila.exe` would be: beside it is its own, once.
-        let beside = dirs_of(Some("mine".into()), Some(Path::new("root/bin")));
+        let beside = dirs_of(Some("mine".into()), None, Some(Path::new("root/bin")));
         assert_eq!(beside, ["mine", "root/bin/mods"].map(PathBuf::from));
-        assert!(dirs_of(None, None).is_empty());
+        assert!(dirs_of(None, None, None).is_empty());
+        // The classic program elsewhere: its folder is the one the launcher shows. The same one is read once.
+        let elsewhere = dirs_of(None, Some(Path::new("vodka")), Some(Path::new("root/bin/native")));
+        assert_eq!(elsewhere, ["vodka/mods", "root/bin/mods", "root/bin/native/mods"].map(PathBuf::from));
+        assert_eq!(dirs_of(None, Some(Path::new("root/bin")), Some(Path::new("root/bin/native"))), below);
+    }
+
+    #[test]
+    fn proxies_come_from_the_folder_above_and_xinput_only_with_vise() {
+        let of = |from: &str, there: &[&str]| {
+            let there: Vec<PathBuf> = there.iter().map(PathBuf::from).collect();
+            super::proxies_of(Path::new(from), Path::new("bin/native"), |file| there.contains(&file.to_owned()))
+        };
+        assert!(of("bin", &["bin/xinput1_4.dll"]).is_empty());
+        assert_eq!(of("bin", &["bin/xinput1_4.dll", "bin/vise_core.dll", "bin/winmm.dll"]), ["bin/winmm.dll", "bin/xinput1_4.dll"].map(PathBuf::from));
+        assert!(of("bin", &["bin/winmm.dll", "bin/native/winmm.dll"]).is_empty());
+        assert!(of("bin/native", &["bin/native/winmm.dll"]).is_empty());
     }
 
     #[test]

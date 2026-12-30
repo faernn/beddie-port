@@ -22,3 +22,7 @@
 - **Launcher tasarımı:** Onaylanan "tam manzara" taslağı ayrı bir dosyada (`night.css`), eski stillerin üstüne gelir. Varsayılan renkler F9/F10'un siyahı ve moru oldu. Açık renkli temalarda manzara gösterilmez.
 - **Taslaktan farklar:** "Tahmini VRAM" yerine son oyunda ölçülen değer gösterilir, çünkü tahmin 6 GB kartlarda yanlış çıkıyor. Alt çubuktaki tuş ipuçları konmadı, o tuşlar launcher'da yok. Kayıt yuvası başına tarih de yok, yalnız yuva sayısı ve en yeni tarih var.
 - **Hız ve Görüntü çubukları:** Hazır ayarların birbirine göre sırası, ölçüm değil.
+- **Native'de mod ve yama sorunu:** Launcher'ın "Native" düğmesi programı başlatma ayarları olmadan açıyordu: ek mod klasörü, modları kapatma, geniş ekran, hava düzeltmesi, dil, MFG Unlocker gibi seçimler gitmiyordu. Artık klasik başlatmanın değişkenleri aynen veriliyor, iki ayrı liste tutulmuyor. Liste kurulamazsa oyun yine açılır, yalnız mod seçimi gider.
+- **Çalışma klasörü:** Native oyun `native\` yerine `vodka.exe`'nin klasöründe çalışır, klasik motor gibi. Göreli yol kullanan veya yanında kitaplık arayan modlar için.
+- **VISE:** Windows `xinput1_4.dll`'yi yalnız programın yanından yükler, native ise alt klasörde. Tam yoluyla yükleniyor, yalnız `vise_core.dll` de oradaysa. VISE'ın native oyunla uyumu denenmedi.
+- **Kalan sınır:** Klasik motorda oyun `larp-image-*.dll` adlı ayrı bir parça, native'de programın kendisi. Oyunu bu adla arayan mod native'de bulamaz. Ad taklit edilmedi, sürücü profilini ve başka modları bozabilir.

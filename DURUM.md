@@ -18,6 +18,9 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 - [x] Launcher'ın beş sayfası yeni tasarımda (`launcher/src/night.css`): Oyna, Ayarlar, Kayıtlar, Modlar, Sistem; ilk kurulum, çökme ve tuş atama da uyumlu
 - [x] Native'in oyun içi F9, F10, uyarı ve shader ilerleme panelleri Beddie'nin (eskileri: `LARP_NATIVE_TEQUILA_PANELS=1`)
 
+- [x] Native artık launcher'daki mod, yama ve diğer başlatma ayarlarını klasik motorla aynı alıyor (`process/environment.rs` `native_launch`); VISE'ın `xinput1_4.dll` dosyası da yükleniyor
+- [x] Beddie Fluxer düğmesi beş sayfanın hepsinde
+
 `LARP_BEDDIE_NATIVE=1` klasik motordaki altı parçayı birden açar. Bir parçayı ayrı kapatmak için onun adını `0` yap (örnek: `LARP_BEDDIE_CORES=0`). Hepsi varsayılan kapalı.
 
 ## Test sonuçları (Linux'ta Wine ile)
@@ -26,8 +29,8 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 | `beddie-native` | 23 | 0 | yok |
 | `larp-gpu` | 2834 | 85 + 1 çökme | aynı testler |
 | `larp-hle` | 917 | 8 | aynı testler |
-| `tequila-pc` | 1284 | 14 | aynı testler |
-| launcher Rust (yeni tasarımdan sonra çalıştırılmadı) | 676 | 15 | aynı testler |
+| `tequila-pc` | 1286 | 13 | önceki 14'ün içinden |
+| launcher Rust | 677 | 15 | aynı testler |
 | launcher sayfa testleri (JS) | 146 | 154 | aynı testler |
 
 Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Windows'ta görülecek. MSVC tür denetimi geçti. Bütün Beddie anahtarları açıkken `larp-gpu`'da 6 eski test daha düşer, nedeni `TUR-7.md`'de.
@@ -38,6 +41,7 @@ Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Wi
 
 ## Kaldı (bilgisayarda, sırayla)
 0. [ ] Yeni launcher tasarımını Windows'ta aç, sayfalara bak (yalnız tarayıcıda sahte verilerle görüldü)
+0. [ ] Native'i bir `.asi`/`.dll` modla, sonra VISE ile aç; `tequila-native.log` içinde `mods summary` ve `mod loaded` satırlarına bak
 1. [ ] Windows'ta derle; `larp-gpu`, `larp-launcher`, `tequila-pc`, `beddie-native` testlerini çalıştır
 2. [ ] Kartta sahte dokularla kısa kopya testi (`LARP_BEDDIE_FINER`), görüntü bozulmadan aynı baytlar gelmeli
 3. [ ] Ayrı klasöre deneme paketi, native parçaları içinde
