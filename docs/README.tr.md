@@ -1,4 +1,4 @@
-<p align="center"><img src="../.github/assets/banner.png" alt="Beddie: 6 ve 8 GB ekran kartları için"></p>
+<p align="center"><img src="../.github/assets/beddie-sunset-banner.png" alt="Beddie: 6 ve 8 GB ekran kartları için"></p>
 
 <p align="center"><a href="../README.md">English</a> &nbsp;·&nbsp; <b>Türkçe</b> &nbsp;·&nbsp; <a href="../docs/README.pt-BR.md">Português</a></p>
 

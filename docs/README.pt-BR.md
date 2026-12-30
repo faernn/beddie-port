@@ -1,4 +1,4 @@
-<p align="center"><img src="../.github/assets/banner.png" alt="Beddie: feito para placas de 6 e 8 GB"></p>
+<p align="center"><img src="../.github/assets/beddie-sunset-banner.png" alt="Beddie: feito para placas de 6 e 8 GB"></p>
 
 <p align="center"><a href="../README.md">English</a> &nbsp;·&nbsp; <a href="../docs/README.tr.md">Türkçe</a> &nbsp;·&nbsp; <b>Português</b></p>
 
