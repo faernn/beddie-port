@@ -27,7 +27,6 @@ function actionbar(): string {
     </div>
     <span class="foot-look" id="foot-look"></span>
     <div class="launch-group">
-      <button type="button" class="fluxer-join" data-action="join-fluxer" id="fluxer-join" title="${tx('Join Fluxer')}">${icons.fluxer}<span>Beddie Fluxer</span></button>
       <button type="button" class="btn primary btn-launch" id="topbar-launch" data-action="topbar-launch" disabled>
         ${icons.play}<span>${tx('Play')}</span>
       </button>

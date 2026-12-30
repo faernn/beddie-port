@@ -789,6 +789,7 @@ function mountShell(): void {
       <div class="foot">
         <span class="foot-pc" id="foot-pc"></span>
         <div class="foot-quick" id="foot-quick" role="group" aria-label="${tx('Quick graphics settings')}" hidden></div>
+        <button type="button" class="fluxer-join" data-action="join-fluxer" id="fluxer-join" title="${tx('Join Fluxer')}">${icons.fluxer}<span>Beddie Fluxer</span></button>
         ${actionbar()}
       </div>
       <div class="update-banner" id="update-progress" role="status" hidden></div>
