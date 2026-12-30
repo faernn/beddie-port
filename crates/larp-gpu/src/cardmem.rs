@@ -662,16 +662,26 @@ pub(crate) fn pressure_tick(frame: u64) {
 }
 
 /// Beddie: a clear card that will be full soon is said to be so. Off by
-/// default (`LARP_BEDDIE_FORECAST`, or all of `LARP_BEDDIE_NATIVE`).
+/// default (`LARP_BEDDIE_FORECAST`, or all of `LARP_BEDDIE_NATIVE`): then it
+/// is only counted, for the comparison of the two.
 fn with_forecast(pressure: CardPressure, card: Option<Figures>, now: u64) -> CardPressure {
     static ON: OnceLock<bool> = OnceLock::new();
-    static TREND: Mutex<crate::beddie::forecast::Trend> = Mutex::new(crate::beddie::forecast::Trend::NEW);
-    if !*ON.get_or_init(|| crate::beddie::asked(crate::beddie::FORECAST)) {
-        return pressure;
+    let on = *ON.get_or_init(|| crate::beddie::asked(crate::beddie::FORECAST));
+    let mut foresight = FORESIGHT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (trend, tally) = &mut *foresight;
+    let said = forecast(trend, pressure, card, now);
+    if let Some(f) = card {
+        tally.look(now, f.used, f.target(), trend.says(now));
     }
-    let mut trend = TREND.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    forecast(&mut trend, pressure, card, now)
+    if said == CardPressure::Rising {
+        RISING_FRAMES.fetch_add(1, Relaxed);
+    }
+    if on { said } else { pressure }
 }
+
+type Foresight = (crate::beddie::forecast::Trend, crate::beddie::forecast::Tally);
+static FORESIGHT: Mutex<Foresight> =
+    Mutex::new((crate::beddie::forecast::Trend::NEW, crate::beddie::forecast::Tally::NEW));
 
 /// Every look goes into the trend, whatever the pressure is.
 fn forecast(
@@ -679,13 +689,13 @@ fn forecast(
 ) -> CardPressure {
     let rising = card.is_some_and(|f| trend.look(now, f.used, f.target()));
     if rising && pressure == CardPressure::Clear {
-        RISING_FRAMES.fetch_add(1, Relaxed);
         return CardPressure::Rising;
     }
     pressure
 }
 
-/// Frames the card was said to fill up in, since the start.
+/// Frames the card was said to fill up in, since the start, whether or not
+/// something was done about it.
 static RISING_FRAMES: AtomicU64 = AtomicU64::new(0);
 
 /// Free space in the texture heaps the pool's next textures are placed in,
@@ -757,6 +767,7 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         crate::heaps::card_free_mb();
     let (slab_live, slab_kept) = crate::ownedslab::stats();
     let rt = crate::rt::memory();
+    let over = FORESIGHT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).1;
     #[cfg(windows)]
     let [ram_mb, committed_mb, pc_ram_free_mb, pc_commit_free_mb] = host_memory_mb();
     #[cfg(not(windows))]
@@ -804,6 +815,10 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64, f: Figures, in
         level,
         finer_copies = crate::mips::finer_copies(),
         rising_frames = RISING_FRAMES.load(Relaxed),
+        times_over_target = over.times,
+        foreseen = over.foreseen,
+        over_target_ms = over.over_ms,
+        most_over_mb = mb(over.most),
         // (Each host pipeline's code lies in the card's memory in no pool:
         // what the driver holds grows with them.)
         pipelines = { let [made, loaded, ..] = crate::pipeline::host_counts(); made + loaded },

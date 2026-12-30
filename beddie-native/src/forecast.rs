@@ -41,6 +41,13 @@ impl Trend {
     /// A look at `now` (milliseconds): `used` bytes with `target` as the most
     /// there should be. True while the card is about to be full.
     pub fn look(&mut self, now: u64, used: u64, target: u64) -> bool {
+        if target != 0 && used >= target {
+            // It has happened: the engine's own rule for it goes on from
+            // here. Neither what was said nor the growth that led here may
+            // delay its recovery.
+            (self.len, self.until) = (0, 0);
+            return false;
+        }
         match self.len.checked_sub(1).map(|last| self.looks[last].0) {
             // The clock went back, or nothing was seen for a while (a pause):
             // what was before says nothing about now.
@@ -54,17 +61,19 @@ impl Trend {
         }
         self.looks[self.len] = (now, used);
         self.len += 1;
-        if target != 0 && self.passes(now, used, target) {
-            self.until = now + HOLD_MS;
+        if self.passes(now, used, target) {
+            self.until = now.saturating_add(HOLD_MS);
         }
         now < self.until
     }
 
+    /// What the last [`Self::look`] said, still at `now`.
+    pub fn says(&self, now: u64) -> bool {
+        now < self.until
+    }
+
     fn passes(&self, now: u64, used: u64, target: u64) -> bool {
-        if used >= target {
-            return true;
-        }
-        if target - used > target / NEAR {
+        if used >= target || target - used > target / NEAR {
             return false;
         }
         self.rate(now).is_some_and(|rate| {
@@ -90,6 +99,41 @@ impl Trend {
         let (old, new) = looks.split_at(looks.len() / 2);
         let ((t0, b0), (t1, b1)) = (middle(old), middle(new));
         (t1 > t0).then(|| (b1 - b0) * 1000 / i128::from(t1 - t0))
+    }
+}
+
+/// What became of the card, to tell in play whether [`Trend`] helps: the same
+/// figures come with it on and off.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Tally {
+    /// Times the card went over its target, and those said before.
+    pub times: u64,
+    pub foreseen: u64,
+    /// Milliseconds over it, and the most it was over, in bytes.
+    pub over_ms: u64,
+    pub most: u64,
+    over: bool,
+    said: bool,
+    last: Option<u64>,
+}
+
+impl Tally {
+    pub const NEW: Tally = Tally { times: 0, foreseen: 0, over_ms: 0, most: 0, over: false, said: false, last: None };
+
+    /// A look at `now`, the figures as [`Trend::look`] had them, and what it said.
+    pub fn look(&mut self, now: u64, used: u64, target: u64, said: bool) {
+        let over = target != 0 && used >= target;
+        if over {
+            if !self.over {
+                self.times += 1;
+                self.foreseen += u64::from(self.said);
+            } else if let Some(last) = self.last {
+                // (A pause is not time over the target.)
+                self.over_ms += now.saturating_sub(last).min(OVER_MS);
+            }
+            self.most = self.most.max(used - target);
+        }
+        (self.over, self.said, self.last) = (over, said, Some(now));
     }
 }
 
@@ -132,16 +176,51 @@ mod tests {
         }
     }
 
+    /// A trend that said so at the returned time, 4500 MB and 300 MB/s on.
+    fn said() -> (Trend, u64) {
+        let mut t = Trend::NEW;
+        let at = (0..1600).step_by(50).find(|at| t.look(*at, 4500 * M + at * 3 * M / 10, TARGET));
+        (t, at.expect("said"))
+    }
+
     #[test]
     fn once_said_it_holds_and_then_ends() {
-        let mut t = Trend::NEW;
-        assert!(t.look(0, TARGET, TARGET));
-        assert!(t.look(HOLD_MS - 50, 100 * M, TARGET) || t.len == 1);
-        let mut t = Trend::NEW;
-        t.look(0, TARGET, TARGET);
-        let still: Vec<bool> = (50..3000).step_by(50).map(|at| t.look(at, 4000 * M, TARGET)).collect();
+        let (mut t, from) = said();
+        let still: Vec<bool> = (1..60).map(|n| t.look(from + n * 50, 4000 * M, TARGET)).collect();
         assert!(still[..38].iter().all(|&s| s));
         assert!(still[40..].iter().all(|&s| !s));
+    }
+
+    #[test]
+    fn a_card_that_is_full_is_the_engines_own_matter() {
+        let (mut t, from) = said();
+        assert!(!t.look(from + 50, TARGET, TARGET) && !t.says(from + 50));
+        // Room again, and shrinking: nothing left of it holds.
+        assert!((2..60).all(|n| !t.look(from + n * 50, TARGET - n * 5 * M, TARGET)));
+    }
+
+    #[test]
+    fn the_tally_tells_what_was_foreseen() {
+        let (mut t, mut tally) = (Trend::NEW, Tally::NEW);
+        let mut look = |at: u64, used: u64| {
+            let said = t.look(at, used, TARGET);
+            tally.look(at, used, TARGET, said);
+            tally
+        };
+        // Slowly filling, said before; then 500 ms over; then room again.
+        for at in (0..2000).step_by(50) {
+            look(at, 4500 * M + at * M / 4);
+        }
+        for at in (2000..2550).step_by(50) {
+            look(at, 5010 * M);
+        }
+        let t1 = look(2550, 4000 * M);
+        assert_eq!((t1.times, t1.foreseen, t1.over_ms, t1.most), (1, 1, 500, 10 * M));
+        // Out of nowhere, long after.
+        look(60_000, 4000 * M);
+        let t2 = look(60_050, 5100 * M);
+        assert_eq!((t2.times, t2.foreseen, t2.most), (2, 1, 100 * M));
+        assert_eq!(look(600_000, 5100 * M).over_ms, 500 + OVER_MS);
     }
 
     /// A made-up walk, the same each time: no sum may overflow, whatever a driver says.
