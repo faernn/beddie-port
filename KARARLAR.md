@@ -31,3 +31,5 @@
 - **Önceden sezme (native):** Tek sıçrama artış sayılmaz, iki saniye üst üste artış gerekir ve en çok 192 MB hesaba katılır. Yer yüklerken doku boşuna düşmesin diye.
 - **2.4 deneme paketi:** Linux'ta MSVC hedefiyle derlendi: Microsoft'un NuGet'teki SDK (10.0.26100) ve C++ kitaplıkları (14.11), clang-cl 18, rust-lld. Resmî paket değil. `vodka-portable.txt` içinde, böylece kurulu Beddie'nin ayarına, kaydına ve önbelleğine dokunmaz. Sürüm 2.4.0 yalnız bu deneme için yazıldı.
 - **`target/shader-replace`:** Bulutta testler için konan 64 baytlık sahte shader'lar buradaydı ve build.rs onları yeni sandı. Paketlemeden önce her `.dxil` dosyasının imzası kontrol edilmeli.
+- **Listesiz ilk oturum:** Kendi listemiz yok ve başkasının listesini kopyalamadık. Depodaki `often.bin` adları (3.808), motorun oluşturduğu pipeline'larla eşleştirilip önden derleniyor. Bellek sınırı sonraki açılışlarla aynı. Shader önbelleği kimliği değişmedi.
+- **Ortak sayfa (2.3.0'dan beri olan hata):** Launcher 5, native 7 sayı kullanıyordu. Biten hazırlık "bitmedi", yarıda kesilen "bitti" sayılabiliyordu. Bir test iki düzeni artık karşılaştırıyor.

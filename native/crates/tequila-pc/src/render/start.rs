@@ -1,4 +1,5 @@
 //! Puts the renderer together and in the engine's place (`docs/PC_RENDER.md`, "Switches").
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -138,7 +139,7 @@ pub unsafe fn install(base: usize, places: &Places) -> Result<(), String> {
     let screen = Arc::new(Screen::new(&device, lists.queue(0).clone(), textures.clone(), Box::new(Asked), |_| window::handle(), crate::panels::over)?);
     // SAFETY: the caller's.
     let engine = unsafe { Engine::at(base) };
-    let met = Arc::new(Met::new(pack.clone()));
+    let met = Arc::new(Met::new(pack.clone(), OFTEN));
     let made: &'static Device = Box::leak(Device::new(Parts {
         objects: Objects::new(lists.clone(), screen.clone(), base),
         writer: Writer::new(views.clone(), engine.views),
@@ -173,7 +174,17 @@ pub unsafe fn install(base: usize, places: &Places) -> Result<(), String> {
     let descriptions = Arc::new(known(places).into_iter().map(created::List::new).collect::<Vec<_>>());
     if let Some(folder) = folder {
         let (known, r) = (descriptions.clone(), r.clone());
-        thread("pc-met".into(), Box::new(move || met.work(&folder, known, &|of| r.programs.soon(of))))?;
+        let often = move || {
+            let many = Cell::new(0);
+            let ahead = |of| {
+                if many.get() == 0 {
+                    tracing::info!("PC renderer: there is no list of the engine's pipelines yet: what is often drawn with is made as the engine creates it");
+                }
+                many.set(r.programs.ahead(&[of], many.get()));
+            };
+            met.work(&folder, known, &|of| r.programs.soon(of), &ahead)
+        };
+        thread("pc-met".into(), Box::new(often))?;
     }
     {
         let l = lists.clone();

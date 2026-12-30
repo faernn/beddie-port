@@ -52,5 +52,12 @@ Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Wi
 5. [ ] Kullanıcı oynar: aynı yol, bir kez "6/8 GB ekran kartı modu" kapalı, bir kez açık. Native günlüğünde `the engine aims for` satırı (`times ahead of need`) da bakılır. Günlükte "card memory summary" satırındaki `finer_copies`, `times_over_target`, `foreseen`, `over_target_ms`, `most_over_mb`, `asked_again`, `came_after_all` karşılaştırılır
 6. [ ] Son rapor
 
+## İlk gerçek deneme (30 Aralık)
+Paket Windows'ta açıldı ve native motorla oyuna girildi. Oyunda sürekli "Gölgelendiriciler oluşturuluyor" çıktı ve oyun dondu (6 gerçek FPS görüldü).
+Nedeni: paketin içinde pipeline listesi yok, ilk oturumda yalnız compute shader'ları önden derleniyor.
+- [x] Listesiz ilk oturumda sık çizilenler, motor onları oluşturdukça derlenir (`render/met.rs`).
+- [x] Launcher ile native motorun ortak sayfası aynı düzene getirildi (`launcher/src-tauri/src/native/prepare.rs`).
+- [ ] İkisi de oyunda denenmedi.
+
 ## Sıradaki adım
-Kullanıcı deneme paketini açar, sonucuna göre devam.
+Kullanıcı yeni paketi aynı klasöre açar, native'i yeniden başlatır ve hazırlığın bitmesini bekler. Sonucuna göre devam.
