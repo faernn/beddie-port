@@ -1443,4 +1443,8 @@ export default {
   "Previous look": "Visual anterior",
   "Next look": "Próximo visual",
   "of {0} mods on": "de {0} mods ativos",
+  "Getting ready": "Preparando",
+  "Time left": "Tempo restante",
+  "Shaders done": "Shaders prontos",
+  "Fewer stutters once this is done.": "Depois disso, menos travadinhas.",
 } satisfies Record<string, string>

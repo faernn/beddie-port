@@ -1605,4 +1605,8 @@ export default {
   "Previous look": "前のプリセット",
   "Next look": "次のプリセット",
   "of {0} mods on": "/ {0} 個のMODが有効",
+  "Getting ready": "準備中",
+  "Time left": "残り時間",
+  "Shaders done": "完了したシェーダー",
+  "Fewer stutters once this is done.": "完了するとカクつきが減ります。",
 } satisfies Record<string, string>

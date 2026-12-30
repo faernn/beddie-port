@@ -1680,4 +1680,8 @@ export default {
   "Previous look": "上一個預設",
   "Next look": "下一個預設",
   "of {0} mods on": "/ {0} 個模組已啟用",
+  "Getting ready": "準備中",
+  "Time left": "剩餘時間",
+  "Shaders done": "已完成的著色器",
+  "Fewer stutters once this is done.": "完成後卡頓會減少。",
 } satisfies Record<string, string>

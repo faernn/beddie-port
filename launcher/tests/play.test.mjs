@@ -12,7 +12,7 @@ import { launcherScript, statements } from './launcher-source.mjs'
 const names = ['getFieldDimState', 'runAction', 'applyGraphicsPreset', 'applyPreset', 'presetOverrides', 'graphicsPresets', 'thisPc', 'chooseFirstLook', 'tunings', 'tuningCard', 'saveTuning', 'tuningSettings', 'applyTuning', 'undoTuning',
   'showFirstRun', 'requiredSetupFailure', 'firstRunReady', 'firstRunPlayHint', 'firstRunSubtitle',
   'matchesPreset', 'graphicsSnapshot', 'settingValue', 'formatChoiceLabel', 'beginPreparation', 'finishPreparation',
-  'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'remember', 'remembered', 'isPlaying',
+  'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'remember', 'remembered', 'isPlaying', 'isPreparing',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',
   'requestPlayAfterFocus', 'renderFactsBarInner', 'keptBefore', 'enterConsole', 'leaveConsole']
 const variables = ['TITLE_CASE', 'lookLabels', 'tuningKey', 'snapshotKey', 'snapshot', 'activeInputs', 'preparedInputs', 'launchAfter', 'focusAfterStart', 'beforeConsoleKey', 'beforeConsole']

@@ -1640,4 +1640,8 @@ export default {
   "Previous look": "上一个预设",
   "Next look": "下一个预设",
   "of {0} mods on": "/ {0} 个模组已启用",
+  "Getting ready": "正在准备",
+  "Time left": "剩余时间",
+  "Shaders done": "已完成的着色器",
+  "Fewer stutters once this is done.": "完成后卡顿会减少。",
 } satisfies Record<string, string>

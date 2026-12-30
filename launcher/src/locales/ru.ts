@@ -1695,4 +1695,8 @@ export default {
   "Previous look": "Предыдущий вид",
   "Next look": "Следующий вид",
   "of {0} mods on": "из {0} модов включено",
+  "Getting ready": "Подготовка",
+  "Time left": "Осталось",
+  "Shaders done": "Готово шейдеров",
+  "Fewer stutters once this is done.": "После этого рывков станет меньше.",
 } satisfies Record<string, string>

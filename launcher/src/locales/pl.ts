@@ -1443,4 +1443,8 @@ export default {
   "Previous look": "Poprzedni wygląd",
   "Next look": "Następny wygląd",
   "of {0} mods on": "z {0} modów włączonych",
+  "Getting ready": "Przygotowanie",
+  "Time left": "Pozostały czas",
+  "Shaders done": "Gotowe shadery",
+  "Fewer stutters once this is done.": "Potem będzie mniej przycięć.",
 } satisfies Record<string, string>

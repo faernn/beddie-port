@@ -92,7 +92,8 @@ function updateActionbar(): void {
   main.classList.toggle('is-running', active)
   main.classList.toggle('is-preparing', preparing)
   main.disabled = state.stopping || state.starting || (!active && (blocked || !firstRunReady()))
-  main.title = !active && !firstRunReady() ? firstRunPlayHint() : ''
+  // On Play the button is only its sign while the game is made ready.
+  main.title = preparing ? label : !active && !firstRunReady() ? firstRunPlayHint() : ''
 
   const more = el<HTMLButtonElement>('launch-more')!
   more.hidden = active

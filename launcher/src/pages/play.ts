@@ -67,10 +67,9 @@ function updateShaderDrawer(): void {
       summary.title = state.shaderStats.summary(state.shaderResult.interrupted, t, getLanguage())
     }
   }
-  // The bar in the foot says it all. A short memory, which comes and goes, is in
-  // its minutes left: a line of its own moved the whole page each time.
-  const show = !!state.process?.active && state.process.kind === 'shaders'
-  if (!show || !state.process) return
+  // A short memory, which comes and goes, is in the minutes left: a line of its
+  // own moved the whole page each time.
+  if (!isPreparing() || !state.process) return
 
   const msgEl = el('shader-msg')
   const pctEl = el('shader-pct')
@@ -84,18 +83,26 @@ function updateShaderDrawer(): void {
   const pct = hasDeterminate ? Math.min(100, Math.round((Math.min(done, total) / total) * 100)) : null
   const finishing = hasDeterminate && done >= total
 
-  if (msgEl) {
-    msgEl.textContent = finishing ? t('Almost ready') : hasDeterminate ? t('Getting the game ready') : t("Reading the game's files")
-  }
+  const step = finishing ? t('Almost ready') : hasDeterminate ? t('Getting the game ready') : t("Reading the game's files")
+  if (msgEl) msgEl.textContent = step
   if (pctEl) {
     pctEl.textContent = pct == null ? '' : (pct / 100).toLocaleString(getLanguage(), { style: 'percent' })
   }
+  const elapsed = state.telemetry.startedAt ? Date.now() - state.telemetry.startedAt : 0
+  const minutes = hasDeterminate && done > 0 && elapsed > 0 ? Math.ceil(elapsed * (total - done) / done / 60_000) : null
   if (eta) {
-    const elapsed = state.telemetry.startedAt ? Date.now() - state.telemetry.startedAt : 0
-    const minutes = hasDeterminate && done > 0 && elapsed > 0 ? Math.ceil(elapsed * (total - done) / done / 60_000) : null
     const left = finishing || !hasDeterminate ? '' : minutes == null ? t('Estimating…')
       : minutes <= 1 ? t('About a minute left') : t('About {0} minutes left', minutes.toLocaleString(getLanguage()))
     eta.textContent = [left, t('only needed once')].filter(Boolean).join(' · ')
+  }
+  const stage = state.tab === 'Play' ? el('prepare-about') : null
+  if (stage) {
+    const locale = getLanguage()
+    stage.textContent = `${step}. ${t('Fewer stutters once this is done.')}`
+    el('prepare-left')!.textContent = finishing || !hasDeterminate ? '—' : minutes == null ? t('Estimating…')
+      : '~' + Math.max(1, minutes).toLocaleString(locale, { style: 'unit', unit: 'minute', unitDisplay: 'long' })
+    el('prepare-elapsed')!.textContent = formatDuration(elapsed)
+    el('prepare-count')!.textContent = hasDeterminate ? `${Math.min(done, total).toLocaleString(locale)} / ${total.toLocaleString(locale)}` : '—'
   }
   if (track && fill) {
     if (pct == null) track.removeAttribute('aria-valuenow')
@@ -109,9 +116,14 @@ function isPlaying(): boolean {
   return !!state.process?.active && state.process.kind === 'play'
 }
 
+function isPreparing(): boolean {
+  return !!state.process?.active && state.process.kind === 'shaders'
+}
+
 /** Which face Play wears: the first run and a crash need room for their own text. */
-export function playMode(): 'look' | 'playing' | 'other' {
+export function playMode(): 'look' | 'playing' | 'preparing' | 'other' {
   if (isPlaying()) return 'playing'
+  if (isPreparing()) return 'preparing'
   return showFirstRun() || state.process?.crash ? 'other' : 'look'
 }
 
@@ -121,6 +133,7 @@ function playHeading(): [string, string] {
     const subtitle = t('Changes here apply the next time you start the game. Press F10 in game to change settings now.')
     return [t('Playing'), total ? `${subtitle} · ${t('In the game so far: {0}', total)}` : subtitle]
   }
+  if (isPreparing()) return [t('Getting the game ready'), '']
   if (showFirstRun()) return [t('Set up Beddie'), firstRunSubtitle()]
   if (state.process?.crash) {
     return [t('The game closed unexpectedly'), '']
@@ -159,7 +172,7 @@ const lastFacts = new WeakMap<HTMLElement, string>()
 function updateFactsBar(): void {
   const bar = el('play-facts')
   if (!bar) return
-  bar.hidden = state.tab !== 'Play' || showFirstRun() || isPlaying()
+  bar.hidden = state.tab !== 'Play' || showFirstRun() || isPlaying() || isPreparing()
   if (bar.hidden) return
   const html = renderFactsBarInner()
   if (lastFacts.get(bar) !== html) {
@@ -272,12 +285,26 @@ function updateQuickGraphics(): void {
   views.updateChrome()
 }
 
+/** The page while the game is made ready. The bar itself is the foot's, on every page. */
+function renderPrepareStage(): string {
+  const name = t('Getting ready')
+  const once = t('only needed once')
+  const fact = (id: string, label: string): string => `<div><span>${tx(label)}</span><strong id="prepare-${id}">—</strong></div>`
+  return `<section class="look-stage prepare-stage" aria-label="${tx('Getting the game ready')}">
+    <div class="look-top"><span class="look-badge">${esc(once.charAt(0).toLocaleUpperCase(getLanguage()) + once.slice(1))}</span></div>
+    <div class="look-title"><strong class="look-name" style="--letters:${Math.max(4, [...name].length)}">${esc(name)}</strong></div>
+    <p class="look-about" id="prepare-about"></p>
+    <div class="look-meters">${fact('left', 'Time left')}${fact('elapsed', 'Elapsed')}${fact('count', 'Shaders done')}</div>
+  </section>`
+}
+
 function renderPlay(): string {
   const setup = showFirstRun()
   // Prepare can run before the data folder is ready for Play.
   return `
     <div class="play-stack">
       <section id="crash-card" tabindex="-1" aria-labelledby="crash-title" hidden></section>
+      ${renderPrepareStage()}
       ${setup ? renderFirstRunSetup() : ''}
       <div class="update-banner" id="update-banner" role="region" aria-label="${tx('Beddie update')}" hidden></div>
       <div class="callout" id="shader-result" hidden>
@@ -302,7 +329,7 @@ const playPage: Page = {
     updatePlayAdvice()
     const quick = el('quick-graphics-body')
     if (quick) quick.classList.toggle('playing', isPlaying())
-    if (!state.process?.active || state.process.kind !== 'shaders') updateShaderDrawer()
+    updateShaderDrawer()
   },
 }
 

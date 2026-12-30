@@ -26,3 +26,4 @@
 - **Çalışma klasörü:** Native oyun `native\` yerine `vodka.exe`'nin klasöründe çalışır, klasik motor gibi. Göreli yol kullanan veya yanında kitaplık arayan modlar için.
 - **VISE:** Windows `xinput1_4.dll`'yi yalnız programın yanından yükler, native ise alt klasörde. Tam yoluyla yükleniyor, yalnız `vise_core.dll` de oradaysa. VISE'ın native oyunla uyumu denenmedi.
 - **Kalan sınır:** Klasik motorda oyun `larp-image-*.dll` adlı ayrı bir parça, native'de programın kendisi. Oyunu bu adla arayan mod native'de bulamaz. Ad taklit edilmedi, sürücü profilini ve başka modları bozabilir.
+- **Hazırlık ekranı:** "1. olan" seçimi son gönderilen dörtlünün ilki (5 numara, dolan düğme) sayıldı, ilk dörtlü beğenilmemişti. Yalnız Oyna sayfasında tam ekran görünür; diğer sayfalarda alttaki çubuk eskisi gibi. "Bitince oyunu başlat" ayarının varsayılanı değişmedi.

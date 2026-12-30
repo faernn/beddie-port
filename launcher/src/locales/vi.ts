@@ -2439,4 +2439,8 @@ export default {
   "Previous look": "Kiểu trước",
   "Next look": "Kiểu tiếp theo",
   "of {0} mods on": "trên {0} mod đang bật",
+  "Getting ready": "Đang chuẩn bị",
+  "Time left": "Thời gian còn lại",
+  "Shaders done": "Shader đã xong",
+  "Fewer stutters once this is done.": "Sau khi xong, game sẽ ít bị giật hơn.",
 } satisfies Record<string, string>

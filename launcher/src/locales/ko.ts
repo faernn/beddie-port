@@ -1656,4 +1656,8 @@ export default {
   "Previous look": "이전 프리셋",
   "Next look": "다음 프리셋",
   "of {0} mods on": "/ {0}개 모드 켜짐",
+  "Getting ready": "준비 중",
+  "Time left": "남은 시간",
+  "Shaders done": "완료된 셰이더",
+  "Fewer stutters once this is done.": "완료되면 끊김이 줄어듭니다.",
 } satisfies Record<string, string>

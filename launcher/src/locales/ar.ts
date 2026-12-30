@@ -1443,4 +1443,8 @@ export default {
   "Previous look": "المظهر السابق",
   "Next look": "المظهر التالي",
   "of {0} mods on": "من {0} تعديلات مفعّلة",
+  "Getting ready": "جارٍ التحضير",
+  "Time left": "الوقت المتبقي",
+  "Shaders done": "التظليلات الجاهزة",
+  "Fewer stutters once this is done.": "سيقل التقطيع بعد الانتهاء.",
 } satisfies Record<string, string>

@@ -1450,4 +1450,8 @@ export default {
   "Previous look": "Önceki görünüm",
   "Next look": "Sonraki görünüm",
   "of {0} mods on": "/ {0} mod açık",
+  "Getting ready": "Hazırlanıyor",
+  "Time left": "Kalan süre",
+  "Shaders done": "Hazırlanan shader",
+  "Fewer stutters once this is done.": "Bitince takılmalar azalır.",
 } satisfies Record<string, string>

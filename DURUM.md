@@ -20,6 +20,7 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 
 - [x] Native artık launcher'daki mod, yama ve diğer başlatma ayarlarını klasik motorla aynı alıyor (`process/environment.rs` `native_launch`); VISE'ın `xinput1_4.dll` dosyası da yükleniyor
 - [x] Beddie Fluxer düğmesi beş sayfanın hepsinde
+- [x] Hazırlık ekranı yeni tasarımda: Oyna düğmesi ilerleme çubuğuna dönüşür, üstünde kalan süre, geçen süre ve shader sayısı
 
 `LARP_BEDDIE_NATIVE=1` klasik motordaki altı parçayı birden açar. Bir parçayı ayrı kapatmak için onun adını `0` yap (örnek: `LARP_BEDDIE_CORES=0`). Hepsi varsayılan kapalı.
 
