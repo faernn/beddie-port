@@ -26,8 +26,8 @@ use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE};
 
 use super::window::{PIPELINES, STEPS_DONE, step_line};
 
-/// Says for which card, driver, runtime and programs everything was made.
-const DONE: &str = "prepared.txt";
+/// Says for which card, driver, runtime and programs everything was made. (`prepared.txt` before it may say so of what was broken off: see [`Sheet`].)
+const DONE: &str = "prepared-2.txt";
 /// Held open by the process that makes the rest behind the game, and the file that asks it to stop.
 const LOCK: &str = "preparing.lock";
 const STOP: &str = "preparing.stop";
