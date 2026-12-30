@@ -17,8 +17,6 @@
   <a href="https://x.com/beddieport"><img src=".github/assets/buttons/x.svg" height="52" alt="@beddieport on X, the official account"></a>
 </p>
 
-<p align="center"><img src=".github/assets/beddie-2-launcher-en.png" width="860" alt="The Beddie launcher with its four modes"></p>
-
 ## Get started
 
 1. **[Download the latest release](https://github.com/faernn/beddie-port/releases/latest)** and take `Beddie-win64.zip`.

@@ -17,8 +17,6 @@
   <a href="https://x.com/beddieport"><img src="../.github/assets/buttons/x.svg" height="52" alt="X'te @beddieport, resmî hesap"></a>
 </p>
 
-<p align="center"><img src="../.github/assets/beddie-2-launcher.png" width="860" alt="Beddie launcher ve dört modu"></p>
-
 ## Kurulum
 
 1. **[Son sürümü indir](https://github.com/faernn/beddie-port/releases/latest)**, dosyanın adı `Beddie-win64.zip`.

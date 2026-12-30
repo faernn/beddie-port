@@ -17,8 +17,6 @@
   <a href="https://x.com/beddieport"><img src="../.github/assets/buttons/x.svg" height="52" alt="@beddieport no X, a conta oficial"></a>
 </p>
 
-<p align="center"><img src="../.github/assets/beddie-2-launcher-en.png" width="860" alt="O launcher do Beddie com os quatro modos"></p>
-
 ## Instalação
 
 1. **[Baixe a versão mais recente](https://github.com/faernn/beddie-port/releases/latest)**, o arquivo `Beddie-win64.zip`.
