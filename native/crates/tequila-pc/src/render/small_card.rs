@@ -6,9 +6,11 @@
 //! * the margin fits the card ([`margin`], [`reserve`]; `LARP_SMALL_MARGIN`);
 //! * the heaps buffers lie in are smaller, so one granule in use keeps less ([`heap`]; `LARP_SMALL_HEAPS`);
 //! * the engine's streaming follows what is left (`crate::system::follow`; `LARP_STREAM_FOLLOW`).
+//! * a file's texture the card has no room for at this moment is asked for again ([`again`]; `LARP_SMALL_AGAIN`).
 //!
-//! Each of the three can be switched by its own variable, whatever the first one says.
+//! Each of the four can be switched by its own variable, whatever the first one says.
 use std::sync::OnceLock;
+use std::time::Duration;
 
 const MIB: u64 = 1 << 20;
 const GIB: u64 = 1 << 30;
@@ -90,6 +92,32 @@ pub(super) fn heap(usual: u64) -> u64 {
     if here(&KEPT, "LARP_SMALL_HEAPS").is_some() { MIB } else { usual }
 }
 
+/// Whether what the card refuses is asked for again.
+pub(super) fn patient() -> bool {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_AGAIN").is_some()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Ask {
+    /// It was asked for a moment ago.
+    Later,
+    Again,
+    /// Again, and then no more.
+    Last,
+}
+
+/// What is to be done about something refused so long ago for the first time and for the last.
+pub(super) fn again(first: Duration, last: Duration) -> Ask {
+    const BETWEEN: Duration = Duration::from_millis(50);
+    const MOST: Duration = Duration::from_secs(1);
+    match () {
+        () if last < BETWEEN => Ask::Later,
+        () if first < MOST => Ask::Again,
+        () => Ask::Last,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -105,6 +133,12 @@ mod tests {
     fn a_parts_own_word_comes_before_the_one_for_all() {
         assert!(!wanted(None, None) && wanted(None, Some("1")) && wanted(Some("on"), Some("0")) && !wanted(Some("0"), Some("1")));
         assert!(wanted(Some("what"), Some("1")), "a word nobody knows says nothing");
+    }
+
+    #[test]
+    fn what_was_refused_is_asked_for_twenty_times_and_no_more() {
+        let of = |first, last| again(Duration::from_millis(first), Duration::from_millis(last));
+        assert_eq!([of(0, 0), of(49, 49), of(50, 50), of(999, 60), of(1000, 60), of(1000, 10)], [Ask::Later, Ask::Later, Ask::Again, Ask::Again, Ask::Last, Ask::Later]);
     }
 
     #[test]
