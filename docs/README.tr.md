@@ -56,13 +56,13 @@ Launcher ekran kartını tanır ve sana uygun modu işaretler. İstediğin zaman
 
 **Deneysel native motor.** **Oyna**'nın yanındaki menüden **Native (deneysel)** seçersen oyun PC için yazılmış bir çiziciyle çalışır. İlk açılışta shader'lar yaklaşık 10 dakika, hazırlık da 30 dakikaya kadar sürer. Başlayamazsa klasik motor devralır.
 
-## Sırada: 2.4
+## 2.4 ile gelenler
 
-<p align="center"><img src="../.github/assets/launcher-2.4-preview.jpg" width="860" alt="Beddie 2.4 ile gelecek yeni launcher tasarımı"></p>
+<p align="center"><img src="../.github/assets/launcher-2.4-preview.jpg" width="860" alt="Beddie 2.4 launcher tasarımı"></p>
 
-**2.4 test aşamasında, henüz yayımlanmadı.** Yeni launcher tasarımı ve işinin çoğunu sen oynamadan önce bitiren bir native motor geliyor. 6 GB'lık bir dizüstü kartındaki ilk sonuçlar:
+**Yeni launcher tasarımı ve işinin çoğunu sen oynamadan önce bitiren bir native motor.** 6 GB'lık bir dizüstü kartında native motorla ilk sonuçlar:
 
-|  | 2.3 | 2.4 test | 2.4 test, kare üretimi kapalı |
+|  | 2.3 | 2.4 | 2.4, kare üretimi kapalı |
 | --- | :---: | :---: | :---: |
 | Gerçek FPS | 21,3 | **26,1** (+%23) | **30,6** |
 | Dakikada donma | 25 | **10** | **7** |

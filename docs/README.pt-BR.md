@@ -56,13 +56,13 @@ O launcher reconhece sua placa e marca o modo indicado. Você pode trocar quando
 
 **Motor nativo experimental.** Abra o menu ao lado de **Jogar** e escolha **Native (experimental)** para usar um renderizador escrito para o PC. A primeira abertura leva cerca de 10 minutos para os shaders e até mais 30 de preparação. Se não iniciar, o motor clássico assume.
 
-## A seguir: 2.4
+## Novidades da 2.4
 
-<p align="center"><img src="../.github/assets/launcher-2.4-preview.jpg" width="860" alt="O novo visual do launcher que chega no Beddie 2.4"></p>
+<p align="center"><img src="../.github/assets/launcher-2.4-preview.jpg" width="860" alt="O visual do launcher do Beddie 2.4"></p>
 
-**A 2.4 está em testes e ainda não foi lançada.** Ela traz um novo visual para o launcher e um motor nativo que faz mais do trabalho antes de você jogar. Primeiros resultados numa placa de notebook de 6 GB:
+**Um novo visual para o launcher e um motor nativo que faz mais do trabalho antes de você jogar.** Primeiros resultados com o motor nativo numa placa de notebook de 6 GB:
 
-|  | 2.3 | 2.4 teste | 2.4 teste, sem geração de quadros |
+|  | 2.3 | 2.4 | 2.4, sem geração de quadros |
 | --- | :---: | :---: | :---: |
 | FPS real | 21,3 | **26,1** (+23%) | **30,6** |
 | Travamentos por minuto | 25 | **10** | **7** |

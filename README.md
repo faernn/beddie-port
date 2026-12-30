@@ -56,13 +56,13 @@ The launcher reads your graphics card and marks the mode that suits it. You can 
 
 **Experimental native engine.** Open the menu next to **Play** and choose **Native (experimental)** to use a renderer written for the PC. Its first start needs about 10 minutes for shaders and up to 30 more to prepare. If it cannot start, the classic engine takes over.
 
-## Next: 2.4
+## New in 2.4
 
-<p align="center"><img src=".github/assets/launcher-2.4-preview.jpg" width="860" alt="The new launcher design coming in Beddie 2.4"></p>
+<p align="center"><img src=".github/assets/launcher-2.4-preview.jpg" width="860" alt="The launcher design of Beddie 2.4"></p>
 
-**2.4 is in testing and not released yet.** It brings a new launcher design and a native engine that does more of its work before you play. First results on a 6 GB laptop card:
+**A new launcher design, and a native engine that does more of its work before you play.** First results with the native engine on a 6 GB laptop card:
 
-|  | 2.3 | 2.4 test | 2.4 test, no frame generation |
+|  | 2.3 | 2.4 | 2.4, no frame generation |
 | --- | :---: | :---: | :---: |
 | Real FPS | 21.3 | **26.1** (+23%) | **30.6** |
 | Freezes per minute | 25 | **10** | **7** |

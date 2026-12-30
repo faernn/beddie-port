@@ -1,61 +1,47 @@
-**Beddie 2.3.0 — bellek dengesi, inceleme düzeltmeleri ve siyah yüzeyler**
+**Beddie 2.4.0: a new launcher design, and a native engine made for 6 and 8 GB cards**
 
-2.2'nin koruma hattı sürüyor: donma ve çıkma yerine erteleme ve rütbe. Bu sürümün kazançları topluluk incelemesinin bulgularından ve Clancy/vcrr'nin fikirlerinden geldi; 40 FPS'in ve 2.1'in kazanılları aynen korunur.
+**Download `Beddie-win64.zip` below**, extract it into an empty folder and open `beddie-launcher.exe`. Already using Beddie? The launcher offers the update by itself.
 
-## 🛡️ Bellek dengesi
+![Beddie 2.4 launcher](https://raw.githubusercontent.com/faernn/beddie-port/@TAG@/.github/assets/launcher-2.4-preview.jpg)
 
-- **Yedek heap kuralı:** 1 GB'tan büyük ayırtmalarda artık iki yedek tutulur — tek yedeğin kur/yık döngüsünün harcadığı bant genişliği biter (kaynak: Clancy 3.1.1)
-- **Kategori hedefi (deneysel):** akışın bellek hedefi kartın gerçek boş belleğini izler; 384 MB rezervle kademeli iner, boşalınca geri açar. Kapalı gelir: `LARP_STREAM_STANDING=1` (kaynak: vcrr)
-- **Yükleme ekranı sunumu:** present çağrıları ~125 ile sınırlı — yükleme ekranları işlemciyi boşa yormaz
-- **Derleyici çekirdekleri (deneysel):** sürücünün shader derleyici iş parçacıkları E-çekirdeklere sabitlenebilir: `LARP_PIN_NV_COMPILER=1`
-- **Test modu:** büyük kartlı sınayıcılar 6/8 GB davranışını dener: `LARP_CARD_TEST_MB=6144` (kaynak: xiaohu-launcher'ın kart katmanları, kod baştan)
+## What is new
 
-## 🔧 İnceleme düzeltmeleri
+- **New launcher design** on all five pages: Play, Settings, Saves, Mods and System. While the game is made ready, the Play button fills up and shows the time left
+- **Native engine (experimental):** it now uses the mods, fixes and other choices you made in the launcher, has Beddie's own F9 and F10 panels, and prepares more shaders before you play
+- **6/8 GB graphics card mode (experimental, off by default):** steps the farthest textures down before the card is full, and asks again for a texture the card refused. Settings > Quality and game world
 
-- Bellek korumasının ertelediği shader derlemesi artık kuyruğa geri girer — bir daha hiç derlenmeyerek eksik program bırakılmaz
-- Kapalıyken doku önbelleği tamamen uyur (hat ayarı yapmaz)
+## Measured on a 6 GB card
 
-## 🖤 Yüzeyler
+|  | 2.3 | 2.4 | 2.4, no frame generation |
+| --- | :---: | :---: | :---: |
+| Real FPS | 21.3 | **26.1** (+23%) | **30.6** |
+| Freezes per minute | 25 | **10** | **7** |
+| Average frame time | 46.9 ms | **38.3 ms** | **32.7 ms** |
 
-- **F9/F10 siyah tasarım:** saf siyah saydam olmayan paneller, beyaz "Beddie" yazısı ve 2 piksel gradyan çizgi; değerler beyaz. Eski görünüm: `LARP_OVERLAY_THEME=mor`
-- Başlıktaki gradyan çizginin genişlik hatası düzeltildi (2.1'deki şerit tesadüfen çalışıyordu)
-- **Yeni kare ikon:** gradyan zemin üzerinde timsah, 16-256 px
-- **Fluxer düğmesi:** launcher'ın Play sekmesinde topluluk düğmesi
-- Oturum log'unda 10 saniyelik işlemci/bellek satırı her hazırlıkta
+<sub>RTX 4050 Laptop 6 GB, i5-13420H, 16 GB RAM, one session each. 2.3 ran on the classic engine and 2.4 on native. The first two columns used 2× frame generation; generated frames are not counted. The last column also used XeSS. Routes and the way freezes were counted may differ from 2.3, so treat this as a direction, not a promise.</sub>
 
-## 📊 Gerçek oyuncu ölçümü (2.2.4 → 2.3.0, RTX 4050 6 GB, sıcak oturum)
+## Good to know
 
-| | 2.2.4 | 2.3.0 |
-|---|---|---|
-| Takılma (hitch)/dk | 65 | **25 (−%62)** |
-| FPS | 19,5 | **21,3 (+%9)** |
-| 1% low kare süresi | 42,6 ms | **36,3 ms (−%15)** |
+- To use the native engine, open the menu next to **Play** and choose **Native (experimental)**. The first preparation can take 10 to 40 minutes and needs about 3 GB of disk
+- After your first native session, close the game once and start it again. The second preparation covers what the first could not know
+- Only tested on the PC above, with the native engine. The classic engine and other cards have not been tested with this version. Please [report problems](https://github.com/faernn/beddie-port/issues)
+- The files are not signed, so Windows may show a warning
 
-## 🎮 Native motor (deneysel)
+## 🇹🇷 Türkçe
 
-- Tequila hattı çalışır durumda; eksik D3D12 bileşeni (Agility 1.620) launcher tarafından kendiliğinden iner
-- İlk açılışta bir kez shader dönüştürme + pipeline hazırlığı (~30 dk'ya dek, devam edilebilir); sonra çok kısa
-- Native başlamazsa klasik motor otomatik devralır — bir şey bozulmaz
-
-## 🇬🇧 English
-
-**Beddie 2.3.0 — memory balance, review fixes and black surfaces**
-
-- **Memory balance:** two spare heaps above 1 GB allocations (Clancy's rule), the stream category target follows the card's real free memory (opt-in `LARP_STREAM_STANDING=1`, from vcrr), loading screens present at ~125, driver compiler threads can pin to E cores (`LARP_PIN_NV_COMPILER=1`), and a card test mode: `LARP_CARD_TEST_MB=6144`
-- **Review fixes:** a compile the memory guard defers goes back in the queue; the texture cache sleeps fully when off
-- **Surfaces:** pure-black F9/F10 panels with the white "Beddie" mark and a true-width gradient line (`LARP_OVERLAY_THEME=mor` keeps the old look), a new square icon, the Fluxer button
-- **Measured on an RTX 4050 6 GB hot session:** hitches per minute 65 → **25**, FPS 19.5 → **21.3**, 1% low frame time 42.6 → **36.3 ms**
-- Native (experimental): the Tequila chain works; the missing D3D12 component downloads by itself. If native won't start, the classic engine takes over
+- **Yeni launcher tasarımı:** Oyna, Ayarlar, Kayıtlar, Modlar ve Sistem sayfaları. Oyun hazırlanırken Oyna düğmesi dolar ve kalan süreyi gösterir
+- **Native motor (deneysel):** launcher'daki modları, yamaları ve ayarları kullanır, Beddie'nin F9 ve F10 panelleriyle gelir, daha çok shader'ı oyundan önce hazırlar. **Oyna**'nın yanındaki menüden **Native (deneysel)** seç
+- **6/8 GB ekran kartı modu (deneysel, kapalı gelir):** Ayarlar > Kalite ve oyun dünyası
+- **İlk native oturumdan sonra** oyunu bir kez kapatıp yeniden aç, hazırlık bu kez tamamlanır. İlk hazırlık 10-40 dakika sürebilir ve yaklaşık 3 GB disk ister
+- **Yalnız RTX 4050 Laptop 6 GB'ta, native motorla denendi.** Klasik motor ve başka kartlar bu sürümle denenmedi
 
 ## 🇧🇷 Português
 
-**Beddie 2.3.0 — equilíbrio de memória, correções da revisão e telas pretas**
-
-- **Equilíbrio de memória:** dois heaps de reserva acima de 1 GB, alvo de categoria seguindo a memória livre real (opcional `LARP_STREAM_STANDING=1`), telas de carregamento com present ~125, threads do compilador fixáveis nos núcleos E (`LARP_PIN_NV_COMPILER=1`), modo de teste `LARP_CARD_TEST_MB=6144`
-- **Correções:** compilação adiada volta à fila; cache de textura dorme quando desligado
-- **Telas:** F9/F10 pretas opacas com marca branca e linha gradiente (`LARP_OVERLAY_THEME=mor` mantém o antigo), novo ícone quadrado
-- **Medido em RTX 4050 6 GB:** travamentos/min 65 → **25**, FPS 19,5 → **21,3**, 1% low 42,6 → **36,3 ms**
+- **Novo visual do launcher** nas cinco páginas. O botão Jogar mostra o progresso e o tempo restante
+- **Motor nativo (experimental):** usa os mods, correções e opções do launcher, tem os painéis F9 e F10 do Beddie e prepara mais shaders antes de jogar
+- **Modo para placas de 6/8 GB (experimental, desligado por padrão)**
+- **Testado apenas numa RTX 4050 Laptop 6 GB, com o motor nativo**
 
 ---
 
-Based on [VODKA](https://github.com/skuza-oss/vodka) 0.9.2 by skuza, with picked community changes, GPL-3.0. The source of this release is the tag above. It contains no game files.
+Based on [VODKA](https://github.com/skuza-oss/vodka) by skuza, with picked community changes, GPL-3.0. The source of this release is the tag `@TAG@`. It contains no game files.

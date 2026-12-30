@@ -1,3 +1,13 @@
+## 2.4.0 - yeni launcher tasarımı ve 6/8 GB için native motor
+
+**Launcher:** Oyna, Ayarlar, Kayıtlar, Modlar ve Sistem sayfaları yeni gece şehri tasarımında. Oyun hazırlanırken Oyna düğmesi ilerleme çubuğuna dönüşür; kalan süre, geçen süre ve shader sayısı görünür. Beddie Fluxer düğmesi beş sayfada da var.
+
+**Native motor (deneysel):** Launcher'daki modlar, yamalar ve diğer başlatma ayarları artık native'e de gider. Oyun içi F9, F10 ve uyarı panelleri Beddie'nin (eskileri: `LARP_NATIVE_TEQUILA_PANELS=1`). Shader'ların çoğu oyundan önce hazırlanır; listesi olmayan ilk oturumda oyunun oluşturduğu pipeline'lar beklenmeden derlenir.
+
+**6/8 GB ekran kartı modu (deneysel, kapalı gelir):** Ayarlar > Kalite ve oyun dünyası. Kart dolmadan en uzak dokular bir seviye iner, geri çevrilen doku yeniden istenir, kartta incesi olan dokunun kabası diskten okunmaz.
+
+**Ölçüm (RTX 4050 Laptop 6 GB, native, tek oturum):** 26,1 gerçek FPS; kare üretimi kapalı ve XeSS ile 30,6. Klasik motor ve başka kartlar bu sürümle ölçülmedi.
+
 ## 2.3.0 - bellek dengesi, inceleme duzeltmeleri ve siyah paneller
 
 2.3'un temasi: **denge** (RAM ve kart baskisinin ayri yargilanmasi, akis hedefinin kartin gercek bos belleigini izlemesi) ve **gorunum** (onaylanan siyah F9/F10, yeni kare uygulama ikonu).
