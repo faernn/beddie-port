@@ -136,6 +136,10 @@ pub struct LaunchOptions {
     /// tracing off and the streamed textures a band below, until a session
     /// ends without one. Set from the Play page.
     pub safe_start: bool,
+    /// What both engines do otherwise on a card of less than 10 GB, off until
+    /// it is measured in play. This machine's own: it says nothing about
+    /// another player's card.
+    pub small_card: bool,
 }
 
 /// Anything but a string reads as empty instead of failing the whole file.
@@ -163,6 +167,7 @@ impl LaunchOptions {
             gpu_crash_auto: defaults.gpu_crash_auto,
             game_display: defaults.game_display,
             game_display_name: defaults.game_display_name,
+            small_card: defaults.small_card,
             ..self.clone()
         }
     }
@@ -184,6 +189,7 @@ impl LaunchOptions {
             gpu_crash_auto: local.gpu_crash_auto,
             game_display: local.game_display.clone(),
             game_display_name: local.game_display_name.clone(),
+            small_card: local.small_card,
             ..self.clone()
         }
     }
@@ -237,6 +243,7 @@ impl Default for LaunchOptions {
             game_display: crate::displays::LAST.into(),
             game_display_name: String::new(),
             safe_start: false,
+            small_card: false,
         }
     }
 }

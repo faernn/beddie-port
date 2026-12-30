@@ -212,6 +212,7 @@ mod native_launch_tests {
         config.launch.ultrawide = true;
         config.launch.skip_intro = true;
         config.launch.weather_fix = true;
+        config.launch.small_card = true;
         let of = |config: &Config| native_launch_of(config, Some(root.clone()), prepare_command(config, &root, Kind::Play));
         let given = of(&config);
         assert_eq!(given.missed, None);
@@ -219,7 +220,11 @@ mod native_launch_tests {
         assert_eq!(value(&given, NATIVE_MODS_OVERRIDE), None);
         assert_eq!(value(&given, "LARP_ULTRAWIDE"), Some("1".as_ref()));
         assert_eq!(value(&given, "LARP_WEATHER_FIX"), Some("1".as_ref()));
+        assert_eq!(value(&given, "LARP_SMALL_CARD"), Some("1".as_ref()));
+        assert_eq!(value(&given, "LARP_BEDDIE_NATIVE"), Some("1".as_ref()));
         assert_eq!(given.arguments, ["-skipToIIS"]);
+        config.launch.small_card = false;
+        assert_eq!([value(&of(&config), "LARP_SMALL_CARD"), value(&of(&config), "LARP_BEDDIE_NATIVE")], [None; 2]);
 
         // Without the rest, the choice of mods still goes along.
         let given = native_launch_of(&config, None, Err(anyhow::anyhow!("no folder")));
@@ -322,6 +327,16 @@ struct LaunchAdapter<'a> {
 // Windows normally inherits unmanaged variables without copying them
 // onto Command. A wrapped launch uses a captured environment instead.
 // Explicit child settings take precedence on either platform.
+/// What is for cards of less than 10 GB, in the classic engine and in the native
+/// one. A variable the player set by hand comes first, each part's own as well.
+fn small_card(child: &mut Command, inherited: impl Fn(&str) -> bool) {
+    for key in ["LARP_BEDDIE_NATIVE", "LARP_SMALL_CARD"] {
+        if !inherited(key) {
+            child.env(key, "1");
+        }
+    }
+}
+
 fn audio_defaults(child: &mut Command, inherited: impl Fn(&str) -> bool) {
     for (key, value) in [("LARP_AUDIO_BUFFER_MS", "150"), ("LARP_AUDIO_MMCSS", "1")] {
         let configured = child.get_envs().any(|(name, _)| name.eq_ignore_ascii_case(key));
@@ -329,6 +344,14 @@ fn audio_defaults(child: &mut Command, inherited: impl Fn(&str) -> bool) {
             child.env(key, value);
         }
     }
+}
+
+#[test]
+fn the_small_card_mode_leaves_what_a_player_set_by_hand() {
+    use std::ffi::OsStr;
+    let mut child = Command::new("fixture");
+    small_card(&mut child, |key| key == "LARP_SMALL_CARD");
+    assert_eq!(child.get_envs().collect::<Vec<_>>(), vec![(OsStr::new("LARP_BEDDIE_NATIVE"), Some(OsStr::new("1")))]);
 }
 
 #[test]
@@ -666,6 +689,11 @@ fn build_for_adapter(
     }
     if kind == Kind::Play && launch.steadier_sound {
         audio_defaults(&mut child, |key| {
+            ctx.inherited(key).is_some() || (cfg!(windows) && std::env::var_os(key).is_some())
+        });
+    }
+    if kind == Kind::Play && launch.small_card {
+        small_card(&mut child, |key| {
             ctx.inherited(key).is_some() || (cfg!(windows) && std::env::var_os(key).is_some())
         });
     }

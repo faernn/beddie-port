@@ -61,6 +61,7 @@ export interface LaunchOptions {
   allowTearing: boolean
   vsync: boolean
   asyncCompute: boolean
+  smallCard: boolean
   weatherFix: boolean
   rainFix: boolean
   gpuCrashDiagnostics: boolean

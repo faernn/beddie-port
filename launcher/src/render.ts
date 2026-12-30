@@ -260,6 +260,11 @@ function getFieldDimState(key: string): { disabled: boolean; offHint?: string } 
     }
     if (key === 'neural_rendering_scale' && !enabled) return { disabled: true }
   }
+  if (key === 'smallCard') {
+    // On already, it can always be switched off, whatever card is there now.
+    const large = (state.hardware?.vramBytes ?? 0) >= 10 * 2 ** 30
+    return large && !state.config.launch.smallCard ? { disabled: true, offHint: t('Only for graphics cards with less than 10 GB.') } : { disabled: false }
+  }
   if (!isNvidiaGpu() && ['dlssPreset', 'dlssInt8', 'ray_reconstruction', 'reflex', 'mfgUnlocker', 'useMfgUnlocker'].includes(key)) {
     return { disabled: true, offHint: t('DLSS needs an RTX card. FSR works on most GPUs.') }
   }

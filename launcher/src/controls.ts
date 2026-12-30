@@ -224,6 +224,12 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
+    key: 'smallCard',
+    label: '6/8 GB Graphics Card Mode (Experimental)',
+    description: 'Watches video memory more closely on cards with less than 10 GB, in both engines. Textures may get coarser for a moment instead of the game stuttering. Not measured yet.',
+    control: 'toggle',
+  },
+  {
     key: 'asyncCompute',
     label: 'Async Compute Queue',
     description: 'Can improve smoothness. Turn off if your graphics driver crashes.',
