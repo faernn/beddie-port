@@ -477,6 +477,22 @@ mod gdi {
         }
     }
 
+    /// Whether every line of `says` and `look` has room, uncut and beside its neighbour.
+    #[cfg(test)]
+    pub(super) fn fits(look: &Look, says: &super::Figures) -> bool {
+        let room = SIZE.0 as f32 - 2.0 * MARGIN;
+        let figure = measure(&says.percent.unwrap_or(0).to_string(), FIGURE) + 8.0;
+        let [play, quit] = buttons(look);
+        measure(look.about, LABEL) <= room
+            && measure(look.play_about, LABEL) <= room
+            && measure(&says.doing, TITLE) <= room
+            && measure(&says.count, LABEL) <= room
+            && figure + measure(&says.left, TITLE) <= room
+            && measure(&says.step, VALUE) + 10.0 + measure(&says.time, LABEL) <= room
+            && quit.x >= MARGIN && quit.right() < play.x && play.right() <= SIZE.0 as f32 - MARGIN + 0.5
+            && play.bottom() < SIZE.1 as f32
+    }
+
     /// Everything the window shows, `scale` pixels to a unit.
     pub(super) fn picture(t: &Theme, scale: f32, look: &Look, p: &Progress, hover: u8, now: Instant) -> Picture {
         let says = figures(p, now);
@@ -879,6 +895,24 @@ mod tests {
         assert!(f.time.ends_with("in this step") && f.left.is_empty());
         let f = figures(&after(&[STEPS_DONE]), now);
         assert_eq!((f.percent, &*f.step, &*f.count, &*f.time), (Some(100), "Done", "", ""));
+    }
+
+    #[test]
+    fn the_longest_words_have_room() {
+        let now = Instant::now();
+        let ago = |s: u64| now.checked_sub(Duration::from_secs(s));
+        for look in [&super::super::MAKING_FIRST, &super::super::PREPARING, &super::super::MAKING, &super::super::UPDATING] {
+            for (_, label) in LABELS {
+                for (pipelines, changed) in [(None, None), (Some((888_888, 888_888)), ago(0)), (Some((888_888, 888_888)), ago(9000))] {
+                    // Hours in one step, and hours left.
+                    let pace = [ago(100).map(|when| (when, 87_000)), None];
+                    let p = Progress { step: 1, steps: 2, among: (0, 1), label, done: 88_000, total: 888_888, pipelines, changed, pace, since: ago(9000), ..Progress::NEW };
+                    let says = figures(&p, now);
+                    assert!(!says.left.is_empty() && !says.time.is_empty());
+                    assert!(gdi::fits(look, &says), "{} | {} | {} | {} | {}", says.step, says.time, says.left, says.count, says.doing);
+                }
+            }
+        }
     }
 
     /// Draws every state, in every look the launcher can hand over; with `TEQUILA_TEST_PICTURE` as bitmaps, to look at.
