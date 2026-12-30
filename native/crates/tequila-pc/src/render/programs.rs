@@ -255,7 +255,7 @@ impl Programs {
         let _ = self.pipelines.get(&p.of, quad);
         let began = Instant::now();
         self.counts.standing.fetch_add(1, Relaxed);
-        let there = !self.wait.is_zero() && made.wait(self.wait).is_some();
+        let there = !self.wait.is_zero() && made.wait_once(self.wait).is_some();
         self.counts.standing.fetch_sub(1, Relaxed);
         self.counts.waited_us.fetch_add(began.elapsed().as_micros() as u64, Relaxed);
         slow::spent(On::Programs, began.elapsed());

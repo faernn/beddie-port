@@ -108,6 +108,8 @@ pub struct Made {
     name: Name,
     /// The last turn ([`Pipelines::turn`]) in which a draw wanted it. 0: none did.
     last: AtomicU32,
+    /// A draw waited for it as long as draws wait, for nothing ([`Self::wait_once`]).
+    stuck: AtomicBool,
 }
 
 /// A pipeline state, and whether some list had it set before ([`Made::set`]).
@@ -259,6 +261,19 @@ impl Made {
         self.state()
     }
 
+    /// [`Self::wait`] for a draw. Once one waited `most` for nothing, no other waits: what is drawn with it stays out until the state is there. Else each
+    /// frame would stand still as long as the first one did.
+    pub(super) fn wait_once(&self, most: Duration) -> Option<&ID3D12PipelineState> {
+        if self.stuck.load(Ordering::Relaxed) {
+            return self.state();
+        }
+        let state = self.wait(most);
+        if state.is_none() && self.failed().is_none() && !self.stuck.swap(true, Ordering::Relaxed) {
+            tracing::warn!("PC renderer: {}: a draw waited {} s for it in vain; it is left out until it is made", self.past(), most.as_secs());
+        }
+        state
+    }
+
     /// For whoever began to make it.
     fn finish(&self, result: Result<ID3D12PipelineState, String>) {
         let mut done = lock(&self.done);
@@ -269,6 +284,7 @@ impl Made {
             }
             Err(why) => drop(self.failed.set(why)),
         }
+        self.stuck.store(false, Ordering::Relaxed);
         *done = true;
         self.told.notify_all();
     }
@@ -328,6 +344,7 @@ impl Made {
             recipe,
             name,
             last: AtomicU32::new(0),
+            stuck: AtomicBool::new(false),
         }
     }
 }
@@ -2034,6 +2051,10 @@ pub(crate) mod tests {
         let never = idle.get(&described(V_TRIANGLE, None, depth_alone()), false);
         assert!(never.wait(Duration::from_millis(5)).is_none() && never.failed().is_none());
         assert!(!never.set(&Card::new(device).list));
+        // The first draw waits as long as draws do, the next ones not at all.
+        assert!(never.wait_once(Duration::from_millis(5)).is_none());
+        let began = Instant::now();
+        assert!(never.wait_once(Duration::from_secs(20)).is_none() && began.elapsed() < Duration::from_secs(5));
         drop(idle);
         assert_eq!(never.failed(), Some("given up: the renderer ends"));
         assert!(never.wait(Duration::from_secs(20)).is_none());

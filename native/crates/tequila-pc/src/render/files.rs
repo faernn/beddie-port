@@ -48,7 +48,7 @@ const KEPT_CAP_LARGE: u64 = 1536 << 20;
 const UNTOLD: u64 = 1 << 30;
 
 fn kept_reserve(budget: u64) -> u64 {
-    (budget / 7).clamp(RESERVE, KEPT_RESERVE_MAX)
+    super::small_card::reserve((budget / 7).clamp(RESERVE, KEPT_RESERVE_MAX))
 }
 
 fn kept_ceiling(budget: Option<u64>, manual_mb: Option<&str>) -> u64 {
@@ -1227,7 +1227,9 @@ impl Files {
         let kept = books.store.kept_bytes;
         // (What nobody shows is no reason to stream less.)
         if let Some((budget, used)) = budget {
-            crate::system::pool_size::card(used.saturating_sub(spare + kept), budget.saturating_sub(RESERVE));
+            let needs = used.saturating_sub(spare + kept);
+            crate::system::pool_size::card(needs, budget.saturating_sub(RESERVE));
+            crate::system::follow::card(needs, budget);
         }
         let most = kept_most(budget, spare, kept, beside, kept_asked());
         let gone = books.store.trim(most);

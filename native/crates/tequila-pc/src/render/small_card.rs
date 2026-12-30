@@ -1,0 +1,115 @@
+//! What is done otherwise on a card of less than 10 GB (`LARP_SMALL_CARD=1`; off by itself until it is measured in play).
+//!
+//! Of a card of 6 GB Windows gives the game about 5 GiB, and the game wants all of that. Margins made for larger cards then say "short" in every frame,
+//! and what is kept for the next frame goes back at once, only to be made again. So here:
+//!
+//! * the margin fits the card ([`margin`], [`reserve`]; `LARP_SMALL_MARGIN`);
+//! * the heaps buffers lie in are smaller, so one granule in use keeps less ([`heap`]; `LARP_SMALL_HEAPS`);
+//! * the engine's streaming follows what is left (`crate::system::follow`; `LARP_STREAM_FOLLOW`).
+//!
+//! Each of the three can be switched by its own variable, whatever the first one says.
+use std::sync::OnceLock;
+
+const MIB: u64 = 1 << 20;
+const GIB: u64 = 1 << 30;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Class {
+    /// Cards of up to 6 GB.
+    Six,
+    /// Those of 8 GB, and what lies between.
+    Eight,
+}
+
+pub(crate) fn class_of(bytes: u64) -> Option<Class> {
+    match bytes {
+        0 => None,
+        _ if bytes < 7 * GIB => Some(Class::Six),
+        _ if bytes < 10 * GIB => Some(Class::Eight),
+        _ => None,
+    }
+}
+
+fn says(value: Option<&str>) -> Option<bool> {
+    match value?.trim().to_ascii_lowercase().as_str() {
+        "1" | "on" | "true" | "yes" => Some(true),
+        "0" | "off" | "false" | "no" => Some(false),
+        _ => None,
+    }
+}
+
+/// Whether a part is wanted: its own variable comes before the one for all.
+fn wanted(own: Option<&str>, all: Option<&str>) -> bool {
+    says(own).or_else(|| says(all)).unwrap_or(false)
+}
+
+pub(crate) fn asks(own: &str) -> bool {
+    let of = |name: &str| std::env::var(name).ok();
+    wanted(of(own).as_deref(), of("LARP_SMALL_CARD").as_deref())
+}
+
+/// The class of the card we draw with, if this part is wanted. (Nothing before there is a card, and then it is not remembered.)
+fn here(kept: &OnceLock<Option<Class>>, own: &str) -> Option<Class> {
+    if let Some(known) = kept.get() {
+        return *known;
+    }
+    let bytes = super::card::get()?.memory;
+    *kept.get_or_init(|| {
+        let class = class_of(bytes).filter(|_| asks(own));
+        tracing::info!("PC renderer: {own}: {}", class.map_or("as on every card".into(), |class| format!("as for a small card ({class:?})")));
+        class
+    })
+}
+
+fn margins() -> Option<Class> {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_MARGIN")
+}
+
+fn margin_of(class: Option<Class>, usual: u64) -> u64 {
+    match class {
+        Some(Class::Six) => 320 * MIB,
+        Some(Class::Eight) => 512 * MIB,
+        None => usual,
+    }
+}
+
+/// With less than this left the card's memory is short.
+pub(super) fn margin(usual: u64) -> u64 {
+    margin_of(margins(), usual)
+}
+
+/// So much textures nobody shows leave to everybody else: they go before the card's memory is short.
+pub(super) fn reserve(usual: u64) -> u64 {
+    margins().map_or(usual, |class| margin_of(Some(class), usual) + 192 * MIB)
+}
+
+/// The size of the heaps buffers lie in.
+pub(super) fn heap(usual: u64) -> u64 {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    if here(&KEPT, "LARP_SMALL_HEAPS").is_some() { MIB } else { usual }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_small_cards_have_a_class() {
+        // (An RTX 4050 for laptops says 5,920 MiB, one of 8 GB some 8,000.)
+        assert_eq!([0, 5920 * MIB, 6 * GIB, 7 * GIB, 8000 * MIB].map(class_of), [None, Some(Class::Six), Some(Class::Six), Some(Class::Eight), Some(Class::Eight)]);
+        assert_eq!([10 * GIB, 12 * GIB].map(class_of), [None; 2]);
+    }
+
+    #[test]
+    fn a_parts_own_word_comes_before_the_one_for_all() {
+        assert!(!wanted(None, None) && wanted(None, Some("1")) && wanted(Some("on"), Some("0")) && !wanted(Some("0"), Some("1")));
+        assert!(wanted(Some("what"), Some("1")), "a word nobody knows says nothing");
+    }
+
+    #[test]
+    fn without_a_class_everything_is_as_usual() {
+        assert_eq!(margin_of(None, 768 * MIB), 768 * MIB);
+        assert!(margin_of(Some(Class::Six), 768 * MIB) < margin_of(Some(Class::Eight), 768 * MIB));
+    }
+}

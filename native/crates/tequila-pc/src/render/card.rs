@@ -111,7 +111,7 @@ static REFUSED: Mutex<Option<Instant>> = Mutex::new(None);
 pub(super) fn look() {
     let refused = REFUSED.lock().unwrap_or_else(PoisonError::into_inner).is_some_and(|until| Instant::now() < until);
     let memory = memory_used();
-    let short = refused || memory.is_some_and(|[used, room]| used + SHORT > room);
+    let short = refused || memory.is_some_and(|[used, room]| used + super::small_card::margin(SHORT) > room);
     IS_SHORT.store(short, Relaxed);
     super::rr::has_room(memory.map_or(0, |[_, room]| room), short);
 }

@@ -49,7 +49,7 @@ fn pipeline_threads() -> usize {
 /// Threads that lay out textures which came whole with their resource.
 const LOAD_THREADS: usize = 2;
 /// How long a draw waits for its pipeline before it is left out. (Some take the driver five seconds on a processor of their own, and longer beside others.)
-const WAIT: Duration = Duration::from_secs(60);
+const WAIT: Duration = Duration::from_secs(30);
 /// A turn of the pipelines ([`Pipelines::turn`]).
 const TURN: Duration = Duration::from_secs(1);
 

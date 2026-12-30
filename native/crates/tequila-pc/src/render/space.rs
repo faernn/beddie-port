@@ -75,8 +75,18 @@ const SPARE: usize = 12;
 /// The first buffers use about 892 MiB here, over 400 MiB in one frame. Count heaps already taken towards that, too.
 const FIRST_HEAPS: u64 = (832 << 20) / HEAP;
 
+/// [`HEAP`], or less on a small card ([`super::small_card`]): the same for as long as the program runs.
+fn heap_bytes() -> u64 {
+    super::small_card::heap(HEAP)
+}
+
+/// [`SPARE`] in heaps of that size.
+fn spare() -> usize {
+    SPARE * (HEAP / heap_bytes()) as usize
+}
+
 fn first_heaps(made: u64, frame: u64, world: bool, short: bool) -> bool {
-    made < FIRST_HEAPS && frame < 150 && !world && !short
+    made < FIRST_HEAPS * HEAP / heap_bytes() && frame < 150 && !world && !short
 }
 /// The most blocks of the title's memory that the card is shown.
 const SHOWS: usize = 4096;
@@ -129,7 +139,7 @@ impl Tiles {
         Tiles { heap: Some(heap), used: 0, shows: Vec::new() }
     }
     fn dealt(heap: Heap) -> Tiles {
-        Tiles { heap: Some(heap), used: 0, shows: vec![Vec::new(); (HEAP / GRANULE) as usize] }
+        Tiles { heap: Some(heap), used: 0, shows: vec![Vec::new(); (heap_bytes() / GRANULE) as usize] }
     }
     fn there(&self) -> &Heap {
         self.heap.as_ref().expect("a heap something lies in is there")
@@ -1119,10 +1129,10 @@ impl Space {
         let c = &self.counts;
         while first_heaps(c.ahead.load(Relaxed) + c.at_once.load(Relaxed), self.frames(), super::frames::world_drawn(), card::short()) {
             // Check the player's limit as well as the current budget every 64 MiB. Leave small or busy cards to the ordinary worker.
-            if ahead % 16 == 0 && !card::memory_used().is_some_and(|[used, room]| room.saturating_sub(used) >= 6 << 30) {
+            if ahead % ((64 << 20) / heap_bytes()) == 0 && !card::memory_used().is_some_and(|[used, room]| room.saturating_sub(used) >= 6 << 30) {
                 break;
             }
-            let Ok(heap) = self.heap_of(HEAP, UPLOAD, D3D12_HEAP_FLAG_CREATE_NOT_ZEROED) else { break };
+            let Ok(heap) = self.heap_of(heap_bytes(), UPLOAD, D3D12_HEAP_FLAG_CREATE_NOT_ZEROED) else { break };
             let mut b = self.lock();
             let n = Self::deal(&mut b, heap);
             // A heap the engine never touches must still go back by the ordinary rules.
@@ -1150,7 +1160,7 @@ impl Space {
         };
         self.let_heaps_go(gone);
         if more {
-            let heap = self.heap_of(HEAP, UPLOAD, D3D12_HEAP_FLAG_CREATE_NOT_ZEROED)?;
+            let heap = self.heap_of(heap_bytes(), UPLOAD, D3D12_HEAP_FLAG_CREATE_NOT_ZEROED)?;
             self.counts.ahead.fetch_add(1, Relaxed);
             Self::deal(&mut self.lock(), heap);
         }
@@ -1168,7 +1178,7 @@ impl Space {
     }
 
     fn let_heaps_go(&self, gone: Vec<Heap>) {
-        self.counts.heaps.fetch_sub(HEAP * gone.len() as u64, Relaxed);
+        self.counts.heaps.fetch_sub(heap_bytes() * gone.len() as u64, Relaxed);
         self.counts.heaps_gone.fetch_add(gone.len() as u64, Relaxed);
     }
 
@@ -1179,7 +1189,7 @@ impl Space {
             Some(t) => *t = Tiles::dealt(heap),
             None => b.heaps.push(Tiles::dealt(heap)),
         }
-        b.free.extend((0..(HEAP / GRANULE) as u32).map(|t| (n, t)));
+        b.free.extend((0..(heap_bytes() / GRANULE) as u32).map(|t| (n, t)));
         n
     }
 
@@ -1195,7 +1205,7 @@ impl Space {
             if !idle(&b.heaps[n as usize]) || b.empty.iter().any(|e| e.1 == n) {
                 continue;
             }
-            if b.heaps.iter().filter(|t| idle(t)).count() <= SPARE {
+            if b.heaps.iter().filter(|t| idle(t)).count() <= spare() {
                 spared.push((now, n, Instant::now()));
                 continue;
             }
@@ -1250,7 +1260,7 @@ impl Space {
                 if !b.places.contains_key(&g) {
                     if b.free.is_empty() {
                         let hurry = std::time::Instant::now();
-                        Self::deal(b, self.heap_of(HEAP, UPLOAD, D3D12_HEAP_FLAG_CREATE_NOT_ZEROED)?);
+                        Self::deal(b, self.heap_of(heap_bytes(), UPLOAD, D3D12_HEAP_FLAG_CREATE_NOT_ZEROED)?);
                         self.counts.at_once.fetch_add(1, Relaxed);
                         slow::spent(On::Heaps, hurry.elapsed());
                     }
@@ -1618,7 +1628,7 @@ impl Space {
             let of = b.heaps.iter().filter(|t| t.heap.is_some() && !t.shows.is_empty());
             let heaps = of.fold((0, 0, 0), |(n, empty, half), t| {
                 let used = u64::from(t.used) * GRANULE;
-                (n + (HEAP >> 20), empty + u64::from(used == 0), half + u64::from(used != 0 && used < HEAP / 2))
+                (n + (heap_bytes() >> 20), empty + u64::from(used == 0), half + u64::from(used != 0 && used < heap_bytes() / 2))
             });
             (b.meant.values().filter(|m| m.named.is_some()).count(), heaps)
         };

@@ -96,6 +96,13 @@ pub(crate) struct Run<'a> {
     pub(crate) arguments: &'a [String],
 }
 
+impl<'a> Run<'a> {
+    /// A start from the launcher's window: the console and the memory budgets the player chose there, as the classic engine gets them.
+    pub(crate) fn from_launcher(game: &'a Path, launch: &crate::config::LaunchOptions) -> Self {
+        Run { game, series_s: launch.console == "series-s", stream_budget: launch.stream_budget, card_budget: launch.card_budget, arguments: &[] }
+    }
+}
+
 /// What became of the start.
 pub(crate) enum Start {
     /// There is nothing left to do: the game ran, or the player did not want it to. With this process' exit code.
@@ -747,6 +754,16 @@ mod tests {
             assert_eq!((of("LARP_DLSS_PATH"), of("LARP_FSR_PATH")), (Some(at.0.join("dlss")), None));
             assert_eq!((of("LARP_CONSOLE"), of("LARP_STREAM_BUDGET_MB"), of("LARP_CARD_BUDGET_MB")), (Some("series-s".into()), Some("3000".into()), None));
         }
+    }
+
+    #[test]
+    fn a_start_from_the_window_keeps_the_players_console_and_budgets() {
+        let game = Path::new("game");
+        let mut launch = crate::config::LaunchOptions::default();
+        let of = |run: Run| (run.series_s, run.stream_budget, run.card_budget);
+        assert_eq!(of(Run::from_launcher(game, &launch)), (true, None, None), "Series S is the launcher's own default");
+        (launch.console, launch.stream_budget, launch.card_budget) = ("series-x".into(), Some(3000), Some(5120));
+        assert_eq!(of(Run::from_launcher(game, &launch)), (false, Some(3000), Some(5120)));
     }
 
     #[test]

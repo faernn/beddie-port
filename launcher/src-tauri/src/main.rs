@@ -569,7 +569,7 @@ async fn native_play(state: State<'_, Launcher>, config: Config) -> Reply<String
         // classic engine).
         // SAFETY: only this thread runs yet that reads or writes the variable.
         unsafe { std::env::set_var(native::ENGINE, "native") };
-        let run = native::Run { game: &game, series_s: false, stream_budget: None, card_budget: None, arguments: &[] };
+        let run = native::Run::from_launcher(&game, &config.launch);
         match native::start(&run, &data_dir, &cache_dir) {
             native::Start::Over(code) if code == 0 => Ok("over".into()),
             native::Start::Over(code) => Err(format!("the native game ended with {code}")),
