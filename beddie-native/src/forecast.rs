@@ -13,7 +13,7 @@ const OVER_MS: u64 = 1000;
 /// Said once, it holds this long, so that it does not go on and off.
 pub const HOLD_MS: u64 = 2000;
 /// Growth slower than this, in bytes a second, says nothing.
-const LEAST_RATE: i64 = 32 << 20;
+const LEAST_RATE: i128 = 32 << 20;
 /// With more room than an eighth of the target nothing is said, however fast
 /// the growth: a load fills an empty card quickly and stops by itself.
 const NEAR: u64 = 8;
@@ -69,13 +69,13 @@ impl Trend {
         }
         self.rate(now).is_some_and(|rate| {
             rate >= LEAST_RATE
-                && i128::from(used) + i128::from(rate) * i128::from(AHEAD_MS) / 1000 > i128::from(target)
+                && i128::from(used) + rate * i128::from(AHEAD_MS) / 1000 > i128::from(target)
         })
     }
 
     /// Bytes a second: between the middle of the older and of the newer half
     /// of the looks, so that one odd look does not decide.
-    fn rate(&self, now: u64) -> Option<i64> {
+    fn rate(&self, now: u64) -> Option<i128> {
         let looks = &self.looks[..self.len];
         let from = looks.iter().position(|&(at, _)| now - at <= OVER_MS)?;
         let looks = &looks[from..];
@@ -85,11 +85,11 @@ impl Trend {
         let middle = |part: &[(u64, u64)]| {
             let n = part.len() as u128;
             let sum = part.iter().fold((0u128, 0u128), |s, l| (s.0 + u128::from(l.0), s.1 + u128::from(l.1)));
-            ((sum.0 / n) as i64, (sum.1 / n) as i64)
+            ((sum.0 / n) as i64, (sum.1 / n) as i128)
         };
         let (old, new) = looks.split_at(looks.len() / 2);
         let ((t0, b0), (t1, b1)) = (middle(old), middle(new));
-        (t1 > t0).then(|| (b1 - b0) * 1000 / (t1 - t0))
+        (t1 > t0).then(|| (b1 - b0) * 1000 / i128::from(t1 - t0))
     }
 }
 
@@ -142,6 +142,21 @@ mod tests {
         let still: Vec<bool> = (50..3000).step_by(50).map(|at| t.look(at, 4000 * M, TARGET)).collect();
         assert!(still[..38].iter().all(|&s| s));
         assert!(still[40..].iter().all(|&s| !s));
+    }
+
+    /// A made-up walk, the same each time: no sum may overflow, whatever a driver says.
+    #[test]
+    fn figures_that_make_no_sense_break_nothing() {
+        let (mut t, mut x, mut at) = (Trend::NEW, 1u64, 0u64);
+        for _ in 0..20_000 {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            at += x % 90;
+            let used = [x, x % (6000 * M), u64::MAX, 0, 4900 * M][(x >> 20) as usize % 5];
+            t.look(at, used, [TARGET, u64::MAX, 1, 0][(x >> 30) as usize % 4]);
+            assert!(t.len <= LOOKS);
+        }
     }
 
     #[test]

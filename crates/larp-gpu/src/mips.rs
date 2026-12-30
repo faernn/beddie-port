@@ -1100,7 +1100,7 @@ fn level_delta(r: &Record, first: u32) -> (u32, u32) {
 fn read_levels(r: &Record, c: &Change, shape: &Shape, offset: u64, len: usize) -> (u32, u32) {
     let layout = shape.layout();
     if offset == 0 && len as u64 >= layout.size && r.range.kind == Kind::InPlace
-        && !r.range.shifted && !c.found && c.new.0 < c.new.1 && c.new.1 < layout.desc.mips
+        && !r.range.shifted && !c.answered() && c.new.0 < c.new.1 && c.new.1 < layout.desc.mips
         && layout.desc.dimension == larp_formats::texture::Dimension::Tex2d
         && (!r.shown_whole
             || r.shown.as_ref().is_none_or(|(base, ..)| *base > c.new.1)
