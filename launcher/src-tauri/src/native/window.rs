@@ -11,9 +11,9 @@
 //!
 //! A first start has two such windows, one after the other, and counts their steps through ([`show`]'s `among`): the player sees one preparation.
 //!
-//! Everything else it prints goes there as it is, and so into the launcher's log. Drawn by hand with GDI, so it needs no manifest and no common
-//! controls, in the colours of the launcher's theme (`LARP_OVERLAY_THEME`), as the menus over the game are. From Darner's `preload_ui.rs`
-//! (GPL-3.0-or-later).
+//! Everything else it prints goes there as it is, and so into the launcher's log. Drawn with `larp-overlay`, the pieces the F9 panel over the game is
+//! made of: its typeface, its theme (`LARP_OVERLAY_THEME`), its large figure and its band. So it needs no manifest and no common controls. The window
+//! itself is from Darner's `preload_ui.rs` (GPL-3.0-or-later).
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Command, ExitStatus, Stdio};
@@ -253,6 +253,37 @@ fn lines(p: &Progress, now: Instant) -> (String, String, String) {
     (step, count, doing)
 }
 
+/// What the window shows of the same, part by part.
+struct Figures {
+    /// None before there is anything to count: `step` says so then.
+    percent: Option<u64>,
+    step: String,
+    /// The time in the step, and the time left.
+    time: String,
+    left: String,
+    count: String,
+    doing: String,
+}
+
+fn figures(p: &Progress, now: Instant) -> Figures {
+    let (step, count, doing) = lines(p, now);
+    let known = p.finished || (p.step > 0 && p.total > 0);
+    let running = !p.finished && p.step > 0;
+    Figures {
+        percent: known.then(|| p.percent()),
+        step: if running && known { format!("Step {} of {}: {}", p.step, p.steps, p.label) } else if running { count.clone() } else { step },
+        time: p.since.filter(|_| running).map_or(String::new(), |began| format!("{} in this step", clock(now.duration_since(began).as_secs()))),
+        left: if running { time_left(p, now).unwrap_or_default() } else { String::new() },
+        count: match p.pipelines {
+            Some((made, of)) if running && known => format!("{} of {} pipelines", grouped(made), grouped(of)),
+            _ if running && !known => p.label.to_owned(),
+            _ if known => String::new(),
+            _ => count,
+        },
+        doing,
+    }
+}
+
 fn read_lines(from: impl Read, mut each: impl FnMut(&str)) {
     let (mut from, mut bytes) = (BufReader::new(from), Vec::new());
     while from.read_until(b'\n', &mut bytes).is_ok_and(|n| n > 0) {
@@ -354,133 +385,40 @@ enum Resolved {
     Quit,
 }
 
-/// A colour (sRGB, 0 to 255 each).
-type Rgb = [u8; 3];
-
-/// The launcher's theme, as far as this window needs it: the values of `larp-gpu`'s `overlay/theme.rs`, which is private to it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Theme {
-    bg: Rgb,
-    surface_hover: Rgb,
-    border: Rgb,
-    fg: Rgb,
-    fg_muted: Rgb,
-    accent: Rgb,
-    ok: Rgb,
-    warn: Rgb,
-}
-
-const fn rgb(hex: u32) -> Rgb {
-    [(hex >> 16) as u8, (hex >> 8) as u8, hex as u8]
-}
-
-const fn theme_of(all: [u32; 8]) -> Theme {
-    let [bg, surface_hover, border, fg, fg_muted, accent, ok, warn] = all;
-    Theme {
-        bg: rgb(bg),
-        surface_hover: rgb(surface_hover),
-        border: rgb(border),
-        fg: rgb(fg),
-        fg_muted: rgb(fg_muted),
-        accent: rgb(accent),
-        ok: rgb(ok),
-        warn: rgb(warn),
-    }
-}
-
-const SUNSET: Theme = theme_of([0x07142b, 0x17376e, 0x1e3e78, 0xf3f7ff, 0xa9c2e8, 0xff74be, 0x5eead4, 0xfbbf24]);
-const PRESETS: [(&str, Theme); 8] = [
-    ("sunset", SUNSET),
-    ("tequila", SUNSET),
-    ("ember", theme_of([0x0c0b0a, 0x26221f, 0x2a2522, 0xf5f2ee, 0xa89f96, 0xf97316, 0x4ade80, 0xfbbf24])),
-    ("obsidian", theme_of([0x0c0c0c, 0x222222, 0x262626, 0xf2f2f2, 0xa3a3a3, 0xf5f5f5, 0x7fa68a, 0xbfa06c])),
-    ("paper", theme_of([0xf7f6f3, 0xe5e2db, 0xdedbd4, 0x141413, 0x52504c, 0x141413, 0x3f6b4b, 0x8f6c2e])),
-    ("zinc", theme_of([0x18181b, 0x313138, 0x32323a, 0xf4f4f6, 0xa1a1aa, 0xf4f4f6, 0x7ea68d, 0xc2a46e])),
-    ("chalk", theme_of([0xe6e6e4, 0xd0d0cc, 0xc4c4c0, 0x171717, 0x4a4a48, 0x1a1a1a, 0x386144, 0x876428])),
-    ("ink", theme_of([0x000000, 0x1d1d1d, 0x2c2c2c, 0xffffff, 0xc2c2c2, 0xffffff, 0xffffff, 0xb8b8b8])),
-];
-
-impl Theme {
-    /// `sunset;bg=#07142b;accent=#ff74be`: a preset's name, and colours of its own.
-    fn parse(spec: &str) -> Theme {
-        let mut theme = SUNSET;
-        for part in spec.split(';').map(str::trim) {
-            let Some((key, value)) = part.split_once('=') else {
-                if let Some((_, preset)) = PRESETS.iter().find(|(name, _)| part.eq_ignore_ascii_case(name)) {
-                    theme = *preset;
-                }
-                continue;
-            };
-            let value = value.trim().trim_start_matches('#');
-            let Some(colour) = u32::from_str_radix(value, 16).ok().filter(|_| value.len() == 6).map(rgb) else { continue };
-            match key.trim().to_ascii_lowercase().as_str() {
-                "bg" => theme.bg = colour,
-                "surface-hover" => theme.surface_hover = colour,
-                "border" => theme.border = colour,
-                "fg" => theme.fg = colour,
-                "fg-muted" => theme.fg_muted = colour,
-                "accent" => theme.accent = colour,
-                "ok" => theme.ok = colour,
-                "warn" => theme.warn = colour,
-                _ => {}
-            }
-        }
-        theme
-    }
-
-    /// The gradient of the bar and of the line on top: the overlay's blue, pink and orange for Sunset, the accent's own else.
-    fn stops(&self) -> [Rgb; 3] {
-        if self.accent == SUNSET.accent {
-            return [rgb(0x3b82f6), rgb(0xff74be), rgb(0xffb347)];
-        }
-        let end = mix(self.accent, self.warn, 0.35);
-        [self.accent, mix(self.accent, end, 0.5), end]
-    }
-
-    /// Text on the accent.
-    fn on_accent(&self) -> Rgb {
-        if luma(self.accent) > 128.0 { [0x07, 0x0b, 0x14] } else { [0xff; 3] }
-    }
-}
-
-fn luma([r, g, b]: Rgb) -> f32 {
-    0.2126 * f32::from(r) + 0.7152 * f32::from(g) + 0.0722 * f32::from(b)
-}
-
-/// `a` towards `b` by `t` (0 to 1).
-fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
-    std::array::from_fn(|i| (f32::from(a[i]) + (f32::from(b[i]) - f32::from(a[i])) * t).round() as u8)
-}
-
 mod gdi {
-    use super::{CHOICE, ENDED, HOVER, Look, Progress, Rgb, Theme, lines, lock, mix};
+    use super::{CHOICE, ENDED, HOVER, Look, Progress, figures, lock};
+    use larp_overlay::text::{Face, TextStyle, baseline, fit, measure};
+    use larp_overlay::widgets::{self, ButtonLook};
+    use larp_overlay::{Canvas, Picture, Point, Rect, SUNSET_ORANGE, SUNSET_PINK, SUNSET_PURPLE, Size, Theme};
     use std::sync::OnceLock;
     use std::sync::atomic::Ordering;
     use std::time::Instant;
-    use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, SIZE as SIZE_T, WPARAM};
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows_sys::Win32::Graphics::Gdi::*;
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::HiDpi::GetDpiForSystem;
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-    /// The client area at 96 dots an inch.
-    pub(super) const SIZE: (i32, i32) = (600, 276);
-    const MARGIN: i32 = 26;
-    /// The row of the buttons, right-aligned: top and bottom, the room left and right of a label, the gap between them, and the labels' size.
-    const ROW: [i32; 2] = [222, 256];
-    const PAD: i32 = 20;
-    const GAP: i32 = 12;
-    const BIG: i32 = 14;
-    const FACE: &str = "Segoe UI";
+    /// The client area at 96 dots an inch, which are the overlay's design units here.
+    pub(super) const SIZE: (i32, i32) = (600, 320);
+    const MARGIN: f32 = 24.0;
+    /// The row of the buttons, right-aligned: its top and height, the room left and right of a label, and the gap between them.
+    const ROW: (f32, f32) = (270.0, 34.0);
+    const PAD: f32 = 20.0;
+    const GAP: f32 = 10.0;
+    const SUNSET: [larp_overlay::Rgb; 3] = [SUNSET_PURPLE, SUNSET_PINK, SUNSET_ORANGE];
+    // The F9 panel's own styles.
+    const LABEL: TextStyle = TextStyle::new(Face::Regular, 13.5);
+    const VALUE: TextStyle = TextStyle::new(Face::SemiBold, 13.5);
+    const TITLE: TextStyle = TextStyle::new(Face::Bold, 15.0);
+    const BRAND: TextStyle = TextStyle::new(Face::ItalicBlack, 17.0);
+    const UNITS: TextStyle = TextStyle::new(Face::ItalicBold, 16.0);
+    const FIGURE: TextStyle = TextStyle::new(Face::ItalicBlack, 50.0);
+    const BUTTON: TextStyle = TextStyle::new(Face::ItalicBold, 15.0);
 
-    fn theme() -> &'static Theme {
+    pub(super) fn theme() -> &'static Theme {
         static THEME: OnceLock<Theme> = OnceLock::new();
-        THEME.get_or_init(|| Theme::parse(&std::env::var("LARP_OVERLAY_THEME").unwrap_or_default()))
-    }
-
-    /// GDI's COLORREF.
-    fn col([r, g, b]: Rgb) -> u32 {
-        u32::from(r) | u32::from(g) << 8 | u32::from(b) << 16
+        THEME.get_or_init(|| Theme::parse(&std::env::var("LARP_OVERLAY_THEME").unwrap_or_else(|_| "siyah".into())))
     }
 
     fn wide(text: &str) -> Vec<u16> {
@@ -496,137 +434,125 @@ mod gdi {
         v * dpi() / 96
     }
 
-    fn rect(at: [i32; 4]) -> RECT {
-        RECT { left: scaled(at[0]), top: scaled(at[1]), right: scaled(at[2]), bottom: scaled(at[3]) }
-    }
-
-    /// # Safety
-    /// A plain creation; whoever calls deletes it.
-    unsafe fn font(size: i32, bold: bool) -> HFONT {
-        // SAFETY: the name has its end and lives through the call.
-        unsafe { CreateFontW(-scaled(size), 0, 0, 0, if bold { 600 } else { 400 }, 0, 0, 0, 1, 0, 0, 5, 0, wide(FACE).as_ptr()) }
-    }
-
-    /// The width of `what` as [`text`] draws it on a button, at 96 dots an inch.
-    fn label_width(what: &str) -> i32 {
-        // SAFETY: a screen DC taken and given back here; the font is selected out and deleted.
-        unsafe {
-            let dc = GetDC(std::ptr::null_mut());
-            let font = font(BIG, true);
-            let old = SelectObject(dc, font);
-            let w = wide(what);
-            let mut extent = SIZE_T { cx: 0, cy: 0 };
-            GetTextExtentPoint32W(dc, w.as_ptr(), w.len() as i32 - 1, &mut extent);
-            SelectObject(dc, old);
-            DeleteObject(font);
-            ReleaseDC(std::ptr::null_mut(), dc);
-            extent.cx * 96 / dpi()
-        }
-    }
-
-    /// The places of the two buttons (96 dpi; left, top, right, bottom): on without, and quit.
-    fn buttons(look: &Look) -> [[i32; 4]; 2] {
-        let right = SIZE.0 - MARGIN;
-        let play = [right - label_width(look.play) - 2 * PAD, ROW[0], right, ROW[1]];
-        let quit = [play[0] - GAP - label_width("Quit") - 2 * PAD, ROW[0], play[0] - GAP, ROW[1]];
+    /// The places of the two buttons: on without, and quit.
+    fn buttons(look: &Look) -> [Rect; 2] {
+        let right = SIZE.0 as f32 - MARGIN;
+        let width = |label| (measure(label, BUTTON) + 2.0 * PAD).ceil();
+        let play = Rect::new(right - width(look.play), ROW.0, width(look.play), ROW.1);
+        let quit = Rect::new(play.x - GAP - width("Quit"), ROW.0, width("Quit"), ROW.1);
         [play, quit]
     }
 
     /// The button at a point of the client area (pixels): 1 on without, 2 quit, 0 none.
     fn button_at(x: i32, y: i32) -> u8 {
         let Some(look) = *lock(&super::LOOK) else { return 0 };
-        let inside = |r: RECT| x >= r.left && x < r.right && y >= r.top && y < r.bottom;
-        buttons(look).into_iter().position(|at| inside(rect(at))).map_or(0, |i| i as u8 + 1)
+        let scale = dpi() as f32 / 96.0;
+        let at = Point::new(x as f32 / scale, y as f32 / scale);
+        buttons(look).into_iter().position(|r| r.contains(at)).map_or(0, |i| i as u8 + 1)
     }
 
-    /// # Safety
-    /// `dc` is a device context to draw into.
-    unsafe fn fill(dc: HDC, r: &RECT, colour: Rgb) {
-        // SAFETY: the brush is made here, used while alive, and deleted.
-        unsafe {
-            let brush = CreateSolidBrush(col(colour));
-            FillRect(dc, r, brush);
-            DeleteObject(brush);
+    fn left(c: &mut Canvas, x: f32, middle: f32, text: &str, style: TextStyle, colour: larp_overlay::Rgb) -> f32 {
+        x + c.text(Point::new(x, baseline(middle, style)), text, style, colour)
+    }
+
+    fn right(c: &mut Canvas, x: f32, middle: f32, text: &str, style: TextStyle, colour: larp_overlay::Rgb) -> f32 {
+        let start = x - measure(text, style);
+        left(c, start, middle, text, style, colour);
+        start
+    }
+
+    /// A bar with round ends, filled to `part` in the logo's gradient, which goes over all of it.
+    fn bar(c: &mut Canvas, t: &Theme, r: Rect, part: f32) {
+        c.rounded(r, r.height / 2.0, t.line_strong);
+        let full = Rect { width: r.width * part.clamp(0.0, 1.0), ..r };
+        let strips = (r.width / 4.0).ceil() as usize;
+        for i in 0..strips {
+            let strip = Rect::new(r.x + i as f32 * 4.0, r.y, 4.0, r.height);
+            if strip.x >= full.right() {
+                break;
+            }
+            let along = i as f32 / (strips - 1).max(1) as f32 * 2.0;
+            let colour = if along < 1.0 { SUNSET[0].mix(SUNSET[1], along) } else { SUNSET[1].mix(SUNSET[2], along - 1.0) };
+            c.clipped(strip, |c| c.rounded(full, r.height / 2.0, colour));
         }
     }
 
-    /// The columns of `r` up to `to`, in the gradient that goes over all of `r`.
-    ///
-    /// # Safety
-    /// `dc` is a device context to draw into.
-    unsafe fn gradient(dc: HDC, r: &RECT, to: i32, stops: [Rgb; 3]) {
-        for x in r.left..to {
-            let t = (x - r.left) as f32 / (r.right - r.left - 1).max(1) as f32 * 2.0;
-            let colour = if t < 1.0 { mix(stops[0], stops[1], t) } else { mix(stops[1], stops[2], t - 1.0) };
-            // SAFETY: as the function's.
-            unsafe { fill(dc, &RECT { left: x, right: x + 1, ..*r }, colour) };
+    /// Everything the window shows, `scale` pixels to a unit.
+    pub(super) fn picture(t: &Theme, scale: f32, look: &Look, p: &Progress, hover: u8, now: Instant) -> Picture {
+        let says = figures(p, now);
+        let (width, end) = (SIZE.0 as f32, SIZE.0 as f32 - MARGIN);
+        let mut canvas = Canvas::new(Size::new(width, SIZE.1 as f32), scale, t.bg);
+        let c = &mut canvas;
+
+        // The header: the name over the logo's gradient, and a hair under it.
+        let name = left(c, MARGIN, 20.0, "Beddie", BRAND, t.fg) - MARGIN;
+        c.gradient_stops(Rect::new(MARGIN, 32.0, name, 2.0), &SUNSET);
+        right(c, end, 21.0, look.title, LABEL, t.muted);
+        c.fill(Rect::new(0.0, 42.0, width, 1.0), t.line);
+
+        // How far it is, as large as the frame rate; words where there is no figure yet.
+        if let Some(percent) = says.percent {
+            let x = left(c, MARGIN, 78.0, &percent.to_string(), FIGURE, t.fg) + 8.0;
+            left(c, x, if says.left.is_empty() { 86.0 } else { 67.0 }, "%", UNITS, t.muted);
+            left(c, x, 88.0, &says.left, TITLE, t.fg);
+        } else {
+            left(c, MARGIN, 78.0, &says.step, TextStyle { size: 30.0, ..FIGURE }, t.fg);
         }
+        if says.percent.is_some() {
+            let start = right(c, end, 118.0, &says.time, LABEL, t.muted);
+            left(c, MARGIN, 118.0, &fit(&says.step, VALUE, start - MARGIN - 10.0), VALUE, if p.finished { t.ok } else { t.fg });
+        }
+        let part = if p.finished { 1.0 } else if p.total == 0 { 0.0 } else { p.done.min(p.total) as f32 / p.total as f32 };
+        bar(c, t, Rect::new(MARGIN, 134.0, end - MARGIN, 8.0), part);
+        left(c, MARGIN, 158.0, &says.count, LABEL, t.muted);
+
+        // The band the F9 panel says its limit in.
+        let band = Rect::new(0.0, 176.0, width, 80.0);
+        c.surface(band, 0.0, t.surface);
+        let mut words = vec![(look.about, LABEL, t.muted), (look.play_about, LABEL, t.muted)];
+        if !says.doing.is_empty() {
+            words.insert(0, (&says.doing, TITLE, SUNSET_PINK));
+        }
+        let mut middle = band.center().y - (words.len() - 1) as f32 * 10.0;
+        for (text, style, colour) in words {
+            left(c, MARGIN, middle, &fit(text, style, end - MARGIN), style, colour);
+            middle += 20.0;
+        }
+
+        // The settings' chosen tab for the one that goes on, a plain button for the other.
+        let [play, quit] = buttons(look);
+        c.gradient_stops(play, &SUNSET);
+        c.fill(play.inset(1.5), if hover == 1 { t.hover } else { t.surface });
+        left(c, play.x + PAD, play.center().y, look.play, BUTTON, t.fg);
+        widgets::button(c, t, quit, "Quit", ButtonLook::Plain, hover == 2, false);
+        canvas.finish(0.0)
     }
 
-    /// `draw` with its drawing cut to `r` with round corners.
-    ///
-    /// # Safety
-    /// `dc` is a device context to draw into.
-    unsafe fn rounded(dc: HDC, r: &RECT, radius: i32, draw: impl FnOnce()) {
-        // SAFETY: the region is made, selected and deleted here.
-        unsafe {
-            let region = CreateRoundRectRgn(r.left, r.top, r.right + 1, r.bottom + 1, radius * 2, radius * 2);
-            SelectClipRgn(dc, region);
-            draw();
-            SelectClipRgn(dc, std::ptr::null_mut());
-            DeleteObject(region);
-        }
-    }
-
-    /// # Safety
-    /// `dc` is a device context to draw into.
-    unsafe fn text(dc: HDC, what: &str, at: [i32; 4], (size, bold): (i32, bool), colour: Rgb, format: u32) {
-        // SAFETY: the texts have their ends and live through the calls; the font is selected out before it is deleted.
-        unsafe {
-            let font = font(size, bold);
-            let old = SelectObject(dc, font);
-            SetTextColor(dc, col(colour));
-            let mut r = rect(at);
-            DrawTextW(dc, wide(what).as_ptr(), -1, &mut r, format | DT_SINGLELINE | DT_NOPREFIX | DT_VCENTER | DT_END_ELLIPSIS);
-            SelectObject(dc, old);
-            DeleteObject(font);
-        }
-    }
-
-    /// Everything the window shows.
-    ///
     /// # Safety
     /// `dc` is a device context the size of the client area.
-    pub(super) unsafe fn paint(dc: HDC, client: &RECT, look: &Look, p: &Progress, hover: u8, now: Instant) {
-        let (step, count, doing) = lines(p, now);
-        let (theme, right) = (theme(), SIZE.0 - MARGIN);
-        // SAFETY: only the helpers above, on the caller's `dc`; brushes are deleted here.
+    pub(super) unsafe fn paint(dc: HDC, look: &Look, p: &Progress, hover: u8, now: Instant) {
+        let picture = picture(theme(), dpi() as f32 / 96.0, look, p, hover, now);
+        let pixels: Vec<u32> = picture.pixels.iter().map(|&[r, g, b]| u32::from_be_bytes([0, r, g, b])).collect();
+        let (w, h) = (picture.width as i32, picture.height as i32);
+        // SAFETY: the header describes `pixels`, rows top to bottom, and both live through the call.
         unsafe {
-            fill(dc, client, theme.bg);
-            gradient(dc, &RECT { bottom: scaled(3), ..*client }, client.right, theme.stops());
-            SetBkMode(dc, TRANSPARENT as i32);
-            text(dc, look.title, [MARGIN, 18, right, 48], (22, true), theme.fg, DT_LEFT);
-            text(dc, "Beddie", [MARGIN, 18, right, 48], (13, true), theme.accent, DT_RIGHT);
-            text(dc, &step, [MARGIN, 56, right, 78], (15, false), if p.finished { theme.ok } else { theme.fg }, DT_LEFT);
-            let bar = rect([MARGIN, 88, right, 98]);
-            let radius = (bar.bottom - bar.top) / 2;
-            let width = i64::from(bar.right - bar.left);
-            let full = if p.finished { width } else { (width as u128 * u128::from(p.done.min(p.total))).checked_div(p.total.into()).unwrap_or(0) as i64 };
-            rounded(dc, &bar, radius, || {
-                fill(dc, &bar, theme.surface_hover);
-                gradient(dc, &bar, bar.left + full as i32, theme.stops());
-            });
-            text(dc, &count, [MARGIN, 106, right, 128], (15, false), theme.fg, DT_LEFT);
-            text(dc, &doing, [MARGIN, 128, right, 148], (13, false), theme.warn, DT_LEFT);
-            text(dc, look.about, [MARGIN, 160, right, 180], (13, false), theme.fg_muted, DT_LEFT);
-            text(dc, look.play_about, [MARGIN, 180, right, 200], (13, false), theme.fg_muted, DT_LEFT);
-            let [play, quit] = buttons(look);
-            let corner = scaled(8);
-            let ground = if hover == 1 { mix(theme.accent, theme.fg, 0.25) } else { theme.accent };
-            rounded(dc, &rect(play), corner, || fill(dc, &rect(play), ground));
-            text(dc, look.play, play, (BIG, true), theme.on_accent(), DT_CENTER);
-            rounded(dc, &rect(quit), corner, || fill(dc, &rect(quit), if hover == 2 { theme.border } else { theme.surface_hover }));
-            text(dc, "Quit", quit, (BIG, true), theme.fg, DT_CENTER);
+            let mut info: BITMAPINFO = std::mem::zeroed();
+            info.bmiHeader = BITMAPINFOHEADER { biSize: 40, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..std::mem::zeroed() };
+            SetDIBitsToDevice(dc, 0, 0, w as u32, h as u32, 0, 0, 0, h as u32, pixels.as_ptr().cast(), &info, DIB_RGB_COLORS);
+        }
+    }
+
+    /// The title bar in the panel's own ground, where Windows can (11; 10 makes it dark).
+    fn dress(hwnd: HWND, t: &Theme) {
+        use windows::Win32::Graphics::Dwm::{DWMWA_CAPTION_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
+        let [r, g, b] = t.bg.0;
+        let dark = i32::from(u32::from(r) + u32::from(g) + u32::from(b) < 384);
+        let ground = u32::from_le_bytes([r, g, b, 0]);
+        let window = windows::Win32::Foundation::HWND(hwnd.cast());
+        // SAFETY: our own window, and values of the sizes given. One an older Windows does not know it refuses, and the bar stays as it is.
+        unsafe {
+            let _ = DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, (&raw const dark).cast(), 4);
+            let _ = DwmSetWindowAttribute(window, DWMWA_CAPTION_COLOR, (&raw const ground).cast(), 4);
         }
     }
 
@@ -648,7 +574,7 @@ mod gdi {
                     let old = SelectObject(mem, bitmap);
                     let (look, progress) = (*lock(&super::LOOK), lock(&super::PROGRESS).clone());
                     if let Some(look) = look {
-                        paint(mem, &client, look, &progress, HOVER.load(Ordering::Relaxed), Instant::now());
+                        paint(mem, look, &progress, HOVER.load(Ordering::Relaxed), Instant::now());
                     }
                     BitBlt(dc, 0, 0, client.right, client.bottom, mem, 0, 0, SRCCOPY);
                     SelectObject(mem, old);
@@ -725,6 +651,7 @@ mod gdi {
             if hwnd.is_null() {
                 println!("native         the window could not be made ({}): it goes on without", std::io::Error::last_os_error());
             } else {
+                dress(hwnd, theme());
                 SetTimer(hwnd, 1, 250, None);
                 ShowWindow(hwnd, SW_SHOW);
                 SetForegroundWindow(hwnd);
@@ -926,27 +853,6 @@ mod tests {
     }
 
     #[test]
-    fn the_launchers_theme_is_taken() {
-        assert_eq!(Theme::parse(""), SUNSET);
-        assert_eq!(Theme::parse("sunset;bg=#07142b;accent=#ff74be"), SUNSET);
-        let own = Theme::parse("ink;accent=#ff5500;fg=#zz0000;what=#112233");
-        assert_eq!((own.bg, own.accent, own.fg), ([0; 3], [0xff, 0x55, 0], [0xff; 3]));
-    }
-
-    /// WCAG's contrast of two colours.
-    fn contrast(a: Rgb, b: Rgb) -> f64 {
-        let lum = |c: Rgb| {
-            let [r, g, b] = c.map(|c| {
-                let c = f64::from(c) / 255.0;
-                if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
-            });
-            0.2126 * r + 0.7152 * g + 0.0722 * b
-        };
-        let (x, y) = (lum(a), lum(b));
-        (x.max(y) + 0.05) / (x.min(y) + 0.05)
-    }
-
-    #[test]
     fn embed_writes_state_and_handles_actions() {
         let dir = std::env::temp_dir().join(format!("tequila-win-embed-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -962,43 +868,57 @@ mod tests {
     }
 
     #[test]
-    fn every_theme_can_be_read() {
-        for (name, t) in PRESETS {
-            for (what, ink, ground) in [("fg", t.fg, t.bg), ("muted", t.fg_muted, t.bg), ("quit", t.fg, t.surface_hover), ("play", t.on_accent(), t.accent)] {
-                assert!(contrast(ink, ground) >= 4.5, "{name} {what}: {:.2}", contrast(ink, ground));
-            }
-        }
+    fn the_figures_are_the_lines_part_by_part() {
+        let now = Instant::now();
+        let f = figures(&Progress::NEW, now);
+        assert_eq!((f.percent, &*f.step, &*f.count), (None, "Getting started", "Reading what is already made"));
+        let f = figures(&after(&[&step_line(1, 2, PIPELINES, (0, 0), None)]), now);
+        assert_eq!((f.percent, &*f.step, &*f.count), (None, "Counting", "Building pipelines"));
+        let f = figures(&after(&[&step_line(1, 1, PIPELINES, (500, 1000), Some((41000, 83559)))]), now);
+        assert_eq!((f.percent, &*f.step, &*f.count), (Some(50), "Step 1 of 1: Building pipelines", "41,000 of 83,559 pipelines"));
+        assert!(f.time.ends_with("in this step") && f.left.is_empty());
+        let f = figures(&after(&[STEPS_DONE]), now);
+        assert_eq!((f.percent, &*f.step, &*f.count, &*f.time), (Some(100), "Done", "", ""));
     }
 
-    /// Draws every state without a window; with `TEQUILA_TEST_PICTURE` as a bitmap, to look at.
+    /// Draws every state, in every look the launcher can hand over; with `TEQUILA_TEST_PICTURE` as bitmaps, to look at.
     #[test]
     fn every_state_is_drawn() {
-        use windows_sys::Win32::Foundation::RECT;
-        use windows_sys::Win32::Graphics::Gdi::*;
         let now = Instant::now();
-        let (w, h) = (gdi::scaled(gdi::SIZE.0), gdi::scaled(gdi::SIZE.1));
         let half = after(&[&step_line(1, 1, PIPELINES, (500, 1000), Some((41000, 83559)))]);
         let pace = [now.checked_sub(Duration::from_secs(100)).map(|when| (when, 0)), None];
         let first = Progress { among: (0, 1), step: 1, steps: 2, label: LABELS[0].1, done: 300, total: 1000, pace, ..Progress::NEW };
         for (n, p) in [Progress::NEW, half, after(&[STEPS_DONE]), first].into_iter().enumerate() {
             let look = [&super::super::MAKING_FIRST, &super::super::PREPARING, &super::super::MAKING, &super::super::UPDATING][n];
+            for theme in ["siyah", "ember", "paper", "ocean"] {
+                for scale in [1.0, 1.25, 1.5, 2.0] {
+                    let picture = gdi::picture(&larp_overlay::Theme::parse(theme), scale, look, &p, 1, now);
+                    let size = [gdi::SIZE.0, gdi::SIZE.1].map(|v| (v as f32 * scale) as u32);
+                    assert_eq!([picture.width, picture.height], size);
+                    let colours: std::collections::HashSet<_> = picture.pixels.iter().collect();
+                    assert!(colours.len() > 50, "{n} {theme}: {}", colours.len());
+                }
+            }
+            let (w, h) = (gdi::scaled(gdi::SIZE.0), gdi::scaled(gdi::SIZE.1));
             let mut pixels = vec![0u32; (w * h) as usize];
             // SAFETY: a memory DC with a bitmap of that size, read into as many pixels, all given back here.
             unsafe {
+                use windows_sys::Win32::Graphics::Gdi::*;
                 let mut info: BITMAPINFO = std::mem::zeroed();
                 info.bmiHeader = BITMAPINFOHEADER { biSize: 40, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..std::mem::zeroed() };
                 let screen = GetDC(std::ptr::null_mut());
                 let (dc, bitmap) = (CreateCompatibleDC(screen), CreateCompatibleBitmap(screen, w, h));
                 let old = SelectObject(dc, bitmap);
-                gdi::paint(dc, &RECT { left: 0, top: 0, right: w, bottom: h }, look, &p, 1, now);
+                gdi::paint(dc, look, &p, 1, now);
                 SelectObject(dc, old);
                 assert_eq!(GetDIBits(dc, bitmap, 0, h as u32, pixels.as_mut_ptr().cast(), &mut info, DIB_RGB_COLORS), h);
                 DeleteObject(bitmap);
                 DeleteDC(dc);
                 ReleaseDC(std::ptr::null_mut(), screen);
             }
-            let colours: std::collections::HashSet<u32> = pixels.iter().map(|p| p & 0xff_ffff).collect();
-            assert!(colours.len() > 50, "{n}: {}", colours.len());
+            // What reaches the window is the picture, colours and rows in their places.
+            let picture = gdi::picture(gdi::theme(), w as f32 / gdi::SIZE.0 as f32, look, &p, 1, now);
+            assert!(pixels.iter().zip(&picture.pixels).all(|(p, c)| p.to_be_bytes()[1..] == c[..]), "{n}");
             if let Some(to) = std::env::var_os("TEQUILA_TEST_PICTURE") {
                 let mut file = b"BM".to_vec();
                 [54 + 4 * pixels.len() as u32, 0, 54, 40, w as u32, (-h) as u32, 1 | 32 << 16, 0, 0, 0, 0, 0, 0].iter().for_each(|n| file.extend(n.to_le_bytes()));
