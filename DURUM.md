@@ -59,5 +59,13 @@ Nedeni: paketin içinde pipeline listesi yok, ilk oturumda yalnız compute shade
 - [x] Launcher ile native motorun ortak sayfası aynı düzene getirildi (`launcher/src-tauri/src/native/prepare.rs`).
 - [ ] İkisi de oyunda denenmedi.
 
+## Tam hazırlıktan sonraki deneme (30 Aralık, native, 3 dakika)
+Önden hazırlık 11 dakika sürdü ve bitti. Oyunda ilk görüşte derlenen shader beklemesi görülmedi, hazır olanlar diskten geldi.
+Günlükten: 26,5 gerçek FPS, 11,6 uzun kare/dk (50 ms ve olağanın 1,5 katı üstü), en uzun kare 363 ms (dünyaya girişte).
+2.2.4 ve 2.3.0 ile karşılaştırma kesin değil: onlar klasik motorla ölçüldü, yöntemleri yazılı değil.
+- [ ] Kart belleği kullanımı ayrılan sınırın üstünde (5,2-5,8 / 5,15 GiB): kalan uzun karelere etkisi ölçülmeli.
+- [ ] Launcher'daki Günlükler düğmesi native günlüğünü göstermiyor (`data/7952987A/storage/logs`).
+- [ ] Listesiz ilk oturumda `Programs::keep` on binlerce pipeline'ı oyun sırasında derliyor.
+
 ## Sıradaki adım
-Kullanıcı yeni paketi aynı klasöre açar, native'i yeniden başlatır ve hazırlığın bitmesini bekler. Sonucuna göre devam.
+Yukarıdaki üç madde.
