@@ -13,18 +13,21 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 - [x] `LARP_STREAM_STANDING` açıkken bütçelerin giderek küçülmesi düzeltildi
 - [x] Shader sırası ve kare düzeni incelendi, motorda zaten var (`TUR-5.md`)
 - [x] 5 inceleme turu: `TUR-1.md` ... `TUR-5.md`
+- [x] Xiaohu 4.1.2 incelendi, önerilen fikirler yazıldı (`FIKIRLER-XIAOHU.md`): `LARP_BEDDIE_STEADY`, `_KEEP`, `_AGAIN`, `_CORES`, native'de `LARP_SMALL_AGAIN`
+- [x] 3 inceleme turu daha: `TUR-6.md`, `TUR-7.md`, `TUR-8.md`
 
-`LARP_BEDDIE_NATIVE=1` klasik motordaki iki yeni parçayı birden açar. Hepsi varsayılan kapalı.
+`LARP_BEDDIE_NATIVE=1` klasik motordaki altı parçayı birden açar. Bir parçayı ayrı kapatmak için onun adını `0` yap (örnek: `LARP_BEDDIE_CORES=0`). Hepsi varsayılan kapalı.
 
 ## Test sonuçları (Linux'ta Wine ile)
 | Parça | Geçen | Hata | Değişiklikten önce |
 |---|---|---|---|
-| `beddie-native` | 12 | 0 | yok |
-| `larp-gpu` | 2819 | 85 + 1 çökme | aynı testler |
-| `tequila-pc` | 1276 | 14 | aynı testler |
-| launcher | 676 | 15 | aynı testler |
+| `beddie-native` | 23 | 0 | yok |
+| `larp-gpu` | 2834 | 85 + 1 çökme | aynı testler |
+| `larp-hle` | 917 | 8 | aynı testler |
+| `tequila-pc` | 1279 | 14 | aynı testler |
+| launcher (Tur 5'ten beri değişmedi, yeniden çalıştırılmadı) | 676 | 15 | aynı testler |
 
-Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Windows'ta görülecek. MSVC tür denetimi geçti.
+Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Windows'ta görülecek. MSVC tür denetimi geçti. Bütün Beddie anahtarları açıkken `larp-gpu`'da 6 eski test daha düşer, nedeni `TUR-7.md`'de.
 
 **Yapılmadı:** gerçek Windows derlemesi, gerçek ekran kartı, oyun. FPS veya takılma kazancı ölçülmedi.
 
@@ -33,7 +36,7 @@ Kalan hatalar değişmemiş kodda da aynı. Wine kaynaklı oldukları tahmin, Wi
 2. [ ] Kartta sahte dokularla kısa kopya testi (`LARP_BEDDIE_FINER`), görüntü bozulmadan aynı baytlar gelmeli
 3. [ ] Ayrı klasöre deneme paketi, native parçaları içinde
 4. [ ] Hazırlık penceresini gerçek Windows'ta aç, resmine bak
-5. [ ] Kullanıcı oynar: aynı yol, bir kez anahtar kapalı, bir kez açık. Günlükte "card memory summary" satırındaki `finer_copies`, `times_over_target`, `foreseen`, `over_target_ms`, `most_over_mb` karşılaştırılır
+5. [ ] Kullanıcı oynar: aynı yol, bir kez anahtar kapalı, bir kez açık. Günlükte "card memory summary" satırındaki `finer_copies`, `times_over_target`, `foreseen`, `over_target_ms`, `most_over_mb`, `asked_again`, `came_after_all` karşılaştırılır
 6. [ ] Son rapor
 
 ## Sıradaki adım

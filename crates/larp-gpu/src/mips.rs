@@ -2604,6 +2604,45 @@ pub(crate) fn asked_again() -> [u64; 2] {
     ASKED_AGAIN.each_ref().map(|n| n.load(Relaxed))
 }
 
+/// Whose turn it is to wait for room, and what waits for that turn's end.
+/// Only one thread that makes textures waits; the other one puts what is
+/// refused meanwhile aside instead of asking for it over and over.
+struct Turns<T> {
+    // Taken before `rest`, wherever both are.
+    aside: Mutex<Vec<T>>,
+    rest: Mutex<crate::beddie::again::Rest>,
+}
+
+static PARKED: Turns<Allocation> =
+    Turns { aside: Mutex::new(Vec::new()), rest: Mutex::new(crate::beddie::again::Rest::NEW) };
+
+impl<T: Clone> Turns<T> {
+    fn rest(&self) -> Option<std::sync::MutexGuard<'_, crate::beddie::again::Rest>> {
+        match self.rest.try_lock() {
+            Ok(rest) => Some(rest),
+            Err(std::sync::TryLockError::Poisoned(e)) => Some(e.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+        }
+    }
+
+    /// The turn, or `job` is put aside: whoever has the turn takes it out.
+    fn enter(&self, job: &T) -> Option<std::sync::MutexGuard<'_, crate::beddie::again::Rest>> {
+        let mut aside = self.aside.lock().unwrap_or_else(|e| e.into_inner());
+        let rest = self.rest();
+        if rest.is_none() {
+            aside.push(job.clone());
+        }
+        rest
+    }
+
+    /// What was put aside, once nobody has the turn. Whoever had it asks this
+    /// after it: nothing is put aside later than that without a new turn.
+    fn over(&self) -> Vec<T> {
+        let mut aside = self.aside.lock().unwrap_or_else(|e| e.into_inner());
+        if self.rest().is_none() { Vec::new() } else { std::mem::take(&mut aside) }
+    }
+}
+
 /// Who confirms: only the threads that make textures may wait for room.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Confirms {
@@ -2618,7 +2657,6 @@ enum Confirms {
 /// that thread's queue, and its change waits as for any making.
 fn asked_later(job: &Allocation, who: Confirms) -> bool {
     use crate::texevents::MadeEarly;
-    static REST: Mutex<crate::beddie::again::Rest> = Mutex::new(crate::beddie::again::Rest::NEW);
     let hosted = &*job.hosted;
     if hosted.make_early() != MadeEarly::NotMade {
         return false;
@@ -2634,14 +2672,7 @@ fn asked_later(job: &Allocation, who: Confirms) -> bool {
         crate::host::now_ms()
     };
     // One at a time. The other one goes on with what else is in the queue.
-    let mut rest = match REST.try_lock() {
-        Ok(rest) => rest,
-        Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
-        Err(std::sync::TryLockError::WouldBlock) => {
-            nap(5);
-            return queued();
-        }
-    };
+    let Some(mut rest) = PARKED.enter(job) else { return true };
     let made = rest.ask(crate::host::now_ms(), || hosted.made().is_none() && !hosted.unmade(), nap, || {
         hosted.make_early() != MadeEarly::NotMade
     });
@@ -2664,6 +2695,14 @@ fn confirm_allocations(mut pending: Option<Allocation>, who: Confirms) {
             let _ = job.hosted.texture(crate::texevents::Maker::Thread);
             true
         }));
+        if who == Confirms::Maker && again_on() {
+            for job in PARKED.over() {
+                let given = texture_maker().map(|m| m.give(TextureJob::Confirm(job.clone())));
+                if given != Some(Given::Queued) {
+                    confirm_allocations(Some(job), who);
+                }
+            }
+        }
         if matches!(made, Ok(false)) {
             return;
         }
@@ -5224,6 +5263,33 @@ mod loaded_tests {
         });
         field_names(handle, false);
         assert!(OPS.lock().unwrap().loaded.is_empty());
+    }
+
+    #[test]
+    fn what_is_put_aside_during_a_turn_comes_back_after_it_and_none_is_lost() {
+        static TURNS: Turns<u32> = Turns { aside: Mutex::new(Vec::new()), rest: Mutex::new(crate::beddie::again::Rest::NEW) };
+        let turn = TURNS.enter(&1).expect("nobody has the turn");
+        std::thread::spawn(|| {
+            assert!(TURNS.enter(&2).is_none() && TURNS.enter(&3).is_none());
+            assert!(TURNS.over().is_empty(), "the turn is not over");
+        }).join().unwrap();
+        drop(turn);
+        assert_eq!(TURNS.over(), [2, 3]);
+        // Two threads and many jobs: each is done by a turn or comes back.
+        let done = AtomicU64::new(0);
+        std::thread::scope(|s| {
+            for _ in 0..2 {
+                s.spawn(|| for n in 0..2000 {
+                    if let Some(turn) = TURNS.enter(&n) {
+                        done.fetch_add(1, Relaxed);
+                        std::thread::yield_now();
+                        drop(turn);
+                        done.fetch_add(TURNS.over().len() as u64, Relaxed);
+                    }
+                });
+            }
+        });
+        assert_eq!(done.load(Relaxed), 4000);
     }
 
     /// Beddie: the bytes of a texture the card just refused wait, those of
