@@ -85,5 +85,10 @@ Günlükten: 26,5 gerçek FPS, 11,6 uzun kare/dk (50 ms ve olağanın 1,5 katı 
 - [x] Native, hızlı sürüşte dokular (`engine/speed_textures.rs`, `LARP_SPEED_TEXTURES`): küçük kart modunda açık. Oyunda denenmedi; günlükte `textures at speed` sayıları.
 - [x] Native, küçük kart modunda üç ekleme: gölgelendirici bekleme sınırı (`programs.rs`), taşma takibi ve 6 GB bütçesi (`overflow.rs`). Oyunda denenmedi; günlükte `moved off the card` ve `so as not to hold a frame up`.
 
+- [x] Native, küçük kart modunda şişen kart belleği (`render/written_depth.rs`, `small_card.rs`, `system/follow.rs`): geç açılan derinlik kopyaları, daha az boş yığın, oyuncunun doku hedefinin geçici inmesi. Birim testleri ve yazılım kartında (Mesa, vkd3d-proton) derinlik kopyası testi geçti; 16 bit derinlik testleri yazılım kartında eski kodla da düşüyor. Oyunda denenmedi.
+
 ## Sıradaki adım
+Kullanıcı yeni paketle, doku hedefi 2600 iken en az 30 dakika oynar. Günlükte `depth ones with another for shaders to write (… there now, … given back)` ve `the engine aims for … as the player said` satırlarına, 25. dakikadan sonraki kart belleğine bakılır.
+
+Önceki:
 Yukarıdaki üç madde.

@@ -404,6 +404,9 @@ pub(crate) struct Views {
     shows: Box<[Mutex<HashMap<u32, Shown>>]>,
     /// Views of textures of ours nothing was done with so far, by the object: their slots show nothing.
     unborn: Mutex<Map<usize, Vec<Unborn>>>,
+    /// By the numbers of depth textures: the slots that show what shaders write in their place, and their objects ([`Self::paired`]).
+    of_pairs: Mutex<Map<u32, Vec<(usize, Unborn)>>>,
+    pairing: Mutex<()>,
     /// Counts each slot's writes: what a thread brings for an older one is let go.
     turns: Box<[AtomicU32]>,
     /// The handle each slot shows, or showed last, a texture of the files of.
@@ -467,6 +470,8 @@ impl Views {
             sampled: Mutex::new((samplers::goes_by(), HashMap::new())),
             shows: (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect(),
             unborn: Mutex::default(),
+            of_pairs: Mutex::default(),
+            pairing: Mutex::default(),
             turns: (0..TITLE).map(|_| AtomicU32::new(0)).collect(),
             whose: (0..TITLE).map(|_| AtomicU64::new(0)).collect(),
             waits: (0..TITLE).map(|_| AtomicU8::new(0)).collect(),
@@ -1202,6 +1207,39 @@ impl Views {
         }
     }
 
+    /// What shaders write in place of depth texture `id` came or went: the slots that show it are written anew, before this comes back. (One at a time:
+    /// whoever comes second finds the slots the first one was at.)
+    pub(crate) fn paired(&self, id: u32) {
+        let _one = self.pairing.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(all) = self.of_pairs.lock().unwrap_or_else(|e| e.into_inner()).remove(&id) else { return };
+        for (object, v) in all {
+            {
+                let _making = self.places.making(v.slot);
+                if self.turns[v.slot as usize].load(Relaxed) != v.turn {
+                    continue;
+                }
+                self.own(v.slot, object, &v.shape, v.words.as_ref(), v.unordered);
+            }
+            self.tell_borrowers(v.slot);
+        }
+    }
+
+    /// The slot shows what shaders write in place of depth texture `id`, or will.
+    fn shows_pair(&self, id: u32, object: usize, v: Unborn) {
+        const MANY: usize = 512;
+        let stands = |v: &(usize, Unborn)| self.turns[v.1.slot as usize].load(Relaxed) == v.1.turn;
+        let mut all = self.of_pairs.lock().unwrap_or_else(|e| e.into_inner());
+        if all.len() >= MANY {
+            // (Textures that are gone have no slot any more.)
+            all.retain(|_, its| its.iter().any(stands));
+        }
+        let its = all.entry(id).or_default();
+        if its.len() > 64 {
+            its.retain(stands);
+        }
+        its.push((object, v));
+    }
+
     fn unborn(&self) -> MutexGuard<'_, Map<usize, Vec<Unborn>>> {
         self.unborn.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -1431,11 +1469,24 @@ impl Views {
                 return nothing();
             }
         }
+        let asked = words;
         match tex.as_ref().and_then(|t| t.view(words, unordered)) {
             Some((words, part)) => {
                 let tex = tex.expect("it has a view");
-                self.turn(slot, Some(Keep::Ours(tex.clone())));
-                self.texture(slot, tex.viewed(unordered, part.plane), Some(&words), unordered);
+                let turn = self.turn(slot, Some(Keep::Ours(tex.clone())));
+                if unordered && tex.place.is_some() {
+                    if Self::of_ring(slot) {
+                        // (The draw this view is for writes it.)
+                        self.textures.to_write(&tex);
+                    } else {
+                        // (Into the books first: whoever makes it now looks here after that.)
+                        self.shows_pair(tex.id, object, Unborn { slot, turn, shape: *shape, words: asked.copied(), unordered });
+                    }
+                }
+                match tex.viewed(unordered, part.plane) {
+                    Some(shown) => self.texture(slot, &shown, Some(&words), unordered),
+                    None => self.null(slot, words[1].clamp(2, 10)),
+                }
             }
             None => {
                 self.turn(slot, None);
@@ -1950,6 +2001,100 @@ mod tests {
         assert_eq!(gpu.complaints(), Vec::<String>::new());
         // SAFETY: a plain question.
         unsafe { gpu.device.GetDeviceRemovedReason() }.expect("the card is there");
+    }
+
+    /// A depth texture's view for shaders to write shows nothing until they are to write it, then what they write in its place, nothing again when that
+    /// went, and then the new one: what is written through it comes to the depth texture each time.
+    #[test]
+    fn a_view_to_write_depth_follows_what_is_there() {
+        use crate::render::layouts::{Range, Tracker};
+        use crate::render::written_depth::IDLE;
+        const ROW: u64 = 256;
+        let Some(gpu) = Gpu::get() else { return };
+        let space = Arc::new(Space::new(&gpu.device).expect("space"));
+        let textures = Arc::new(Textures::new(&gpu.device).expect("textures"));
+        textures.pairs_late.store(true, Relaxed);
+        let tables = Arc::new(Mapped::new(&gpu.device, WORDS + 65536).expect("tables"));
+        let v = Views::new(&gpu.device, space, textures.clone(), tables, Files::new(&gpu.device).expect("the books")).expect("views");
+        let (of, born) = (Arc::downgrade(&v), Arc::downgrade(&v));
+        textures.on_birth(Box::new(move |object| born.upgrade().expect("the views").born(object)));
+        let told = Arc::new(AtomicU64::new(0));
+        let n = told.clone();
+        textures.on_pair(Box::new(move |id| {
+            n.fetch_add(1, Relaxed);
+            of.upgrade().expect("the views").paired(id);
+        }));
+        let (object, shape) = (0x7000, [3, 0, 0, 0, 64, 0, 64, 1 | 1 << 16, 40, 1, 0, 0, 6, 0]);
+        let words = [41, 4, 0, 0, 0, 0, 0, 0, 0, 0];
+        // One view from before the texture, one from after it, and one whose slot shows something else by now.
+        v.own(101, object, &shape, Some(&words), true);
+        let tex = textures.of(object, &shape).expect("a texture");
+        v.own(102, object, &shape, Some(&words), true);
+        v.own(103, object, &shape, Some(&words), true);
+        v.null(103, 4);
+        v.turn(103, None);
+        let waits = || v.of_pairs.lock().unwrap().get(&tex.id).map_or(0, Vec::len);
+        assert!(tex.pair().is_none() && waits() == 3 && tex.holds() == tex.bytes);
+        // Clears it through the slot's view, and reads the depth texture itself.
+        let bytes = crate::render::testgpu::committed(&gpu.device, D3D12_HEAP_TYPE_DEFAULT, 64 * ROW, D3D12_RESOURCE_FLAG_NONE);
+        let write = |slot: u32, value: f32| {
+            let mut t = Tracker::default();
+            t.enter(false);
+            gpu.run(|l| {
+                textures.to_write(&tex);
+                t.state(&tex, Range::whole(&tex), true, true);
+                t.emit(l);
+                let shown = tex.viewed(true, 0).expect("one to write");
+                // SAFETY: the views' own slots; everything lives until the work is done.
+                unsafe {
+                    l.SetDescriptorHeaps(&[Some(v.seen.heap.clone())]);
+                    l.ClearUnorderedAccessViewFloat(v.seen.card(slot), v.plain.at(slot), &shown, &[value; 4], &[]);
+                }
+                t.leave();
+                t.emit(l);
+                let lent = |r: &ID3D12Resource| std::mem::ManuallyDrop::new(Some(r.clone()));
+                let from = D3D12_TEXTURE_COPY_LOCATION { pResource: lent(&tex.resource), Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: 0 } };
+                let footprint = D3D12_SUBRESOURCE_FOOTPRINT { Format: DXGI_FORMAT(39), Width: 64, Height: 64, Depth: 1, RowPitch: ROW as u32 };
+                let to = D3D12_TEXTURE_COPY_LOCATION {
+                    pResource: lent(&bytes),
+                    Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+                    Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { PlacedFootprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT { Offset: 0, Footprint: footprint } },
+                };
+                // SAFETY: a whole texture at home, into a buffer as large.
+                unsafe { l.CopyTextureRegion(&to, 0, 0, 0, &from, None) };
+            });
+            let all = gpu.read_buffer(&bytes, 0, 64 * ROW);
+            assert!(all.chunks_exact(4).all(|c| c == value.to_le_bytes()), "slot {slot}: {:?} and not {value}", &all[..4]);
+        };
+        write(101, 0.25);
+        let first = Arc::downgrade(&tex.pair().expect("there now"));
+        assert_eq!((told.load(Relaxed), waits()), (1, 2), "the slot that shows something else is forgotten");
+        assert!(tex.holds() > tex.bytes);
+        write(102, 0.5);
+        assert_eq!(told.load(Relaxed), 1);
+        // While the card has room it stays; when it has none it goes once nothing wrote it for long, and lists in flight are waited for.
+        let frames = |n: u64| (0..n).for_each(|_| textures.frame());
+        frames(2 * IDLE);
+        assert!(tex.pair().is_some());
+        crate::render::card::shortage(true);
+        frames(60);
+        crate::render::card::shortage(false);
+        assert!(tex.pair().is_none() && first.strong_count() == 0 && told.load(Relaxed) == 2 && waits() == 2);
+        // And it comes back, for good.
+        write(102, 0.75);
+        write(101, 0.125);
+        assert_eq!(told.load(Relaxed), 3);
+        crate::render::card::shortage(true);
+        frames(2 * IDLE);
+        crate::render::card::shortage(false);
+        assert!(tex.pair().is_some());
+        // What it holds goes with the texture.
+        let holds = tex.holds();
+        textures.let_go(object, 0);
+        assert_eq!(textures.given_up(), holds);
+        frames(10);
+        assert_eq!((textures.given_up(), textures.waiting.load(Relaxed)), (0, 0));
+        assert_eq!(gpu.complaints(), Vec::<String>::new());
     }
 
     /// The engine gives up all its pictures and makes others in one frame: the old ones go first, though places still show them and frames would

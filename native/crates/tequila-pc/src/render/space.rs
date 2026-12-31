@@ -1205,7 +1205,7 @@ impl Space {
             if !idle(&b.heaps[n as usize]) || b.empty.iter().any(|e| e.1 == n) {
                 continue;
             }
-            if b.heaps.iter().filter(|t| idle(t)).count() <= spare() {
+            if b.heaps.iter().filter(|t| idle(t)).count() <= super::small_card::spare_heaps(spare(), card::short(), b.free.len() as u64 * GRANULE) {
                 spared.push((now, n, Instant::now()));
                 continue;
             }

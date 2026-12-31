@@ -14,6 +14,11 @@
 //!   `LARP_SMALL_ROOM`).
 //! * more threads read and unpack while many reads wait, and what was unpacked is kept in the PC's memory while much of that is free
 //!   (`crate::system::reads`, `LARP_SMALL_READS`; `crate::system::warm`, `LARP_SMALL_RAM`).
+//! * what shaders write in place of a depth texture is made when they do, and goes when they no longer do ([`super::written_depth`];
+//!   `LARP_SMALL_DEPTH`);
+//! * fewer heaps with nothing in them stay while the card is short of memory ([`spare_heaps`]; `LARP_SMALL_SPARE`);
+//! * what the player wants the engine to aim for is the most, and less while the card holds more than it has (`crate::system::follow`;
+//!   `LARP_SMALL_GIVE_WAY`).
 //!
 //! Each of them can be switched by its own variable, whatever the first one says.
 use std::sync::OnceLock;
@@ -147,6 +152,23 @@ pub(crate) fn uses_free_memory() -> bool {
     here(&KEPT, "LARP_SMALL_RAM").is_some()
 }
 
+/// Whether what shaders write in place of a depth texture is made only when they write it ([`super::written_depth`]).
+pub(super) fn writes_depth_late() -> bool {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_DEPTH").is_some()
+}
+
+/// Of `usual` heaps with nothing in them, those that stay when the card is `short` and `free` bytes are left in all of them together. (They are kept so
+/// that nobody waits for one: where much is free in others nobody does.)
+pub(super) fn spare_heaps(usual: usize, short: bool, free: u64) -> usize {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    if short && here(&KEPT, "LARP_SMALL_SPARE").is_some() { spare_of(usual, free) } else { usual }
+}
+
+fn spare_of(usual: usize, free: u64) -> usize {
+    if free >= 96 * MIB { usual / 4 } else { usual }
+}
+
 /// Of so many bytes nobody shows, those that stay when the card has just refused a texture somebody waits for. (Not all go at once: to let go of
 /// hundreds of textures in one turn takes time of its own.)
 pub(super) fn may_stay(kept: u64) -> u64 {
@@ -193,6 +215,12 @@ mod tests {
     #[test]
     fn a_refusal_takes_some_of_what_nobody_shows() {
         assert_eq!([may_stay(200 * MIB), may_stay(64 * MIB), may_stay(MIB)], [136 * MIB, 0, 0]);
+    }
+
+    #[test]
+    fn few_empty_heaps_stay_where_much_is_free_in_others() {
+        assert_eq!([spare_of(48, 95 * MIB), spare_of(48, 96 * MIB)], [48, 12]);
+        assert_eq!(spare_heaps(48, false, GIB), 48);
     }
 
     #[test]

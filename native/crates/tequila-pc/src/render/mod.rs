@@ -122,6 +122,7 @@ mod sizes;
 pub(crate) mod slow;
 pub(crate) mod overflow;
 pub(crate) mod small_card;
+mod written_depth;
 pub(crate) mod space;
 mod sides;
 mod start;
@@ -242,6 +243,11 @@ pub(crate) fn card_names() -> Vec<String> {
 /// What the game has of the card's memory, and what it may have.
 pub(crate) fn card_memory_used() -> Option<[u64; 2]> {
     card::memory_used()
+}
+
+/// The bytes other programs hold of the card, if Windows says so.
+pub(crate) fn overflow_others() -> Option<u64> {
+    overflow::others()
 }
 
 /// Whether the card's memory is short, or some of it was refused lately.

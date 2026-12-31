@@ -147,6 +147,12 @@ pub(super) fn short() -> bool {
     IS_SHORT.load(Relaxed)
 }
 
+/// As if [`look`] had found that (another test may look anew at any time).
+#[cfg(test)]
+pub(super) fn shortage(is: bool) {
+    IS_SHORT.store(is, Relaxed);
+}
+
 /// What is kept for so long with nothing in it is not wanted any more.
 const KEPT: Duration = Duration::from_secs(5);
 

@@ -40,6 +40,8 @@ static AWAY: AtomicU64 = AtomicU64::new(0);
 static ROOM: AtomicU64 = AtomicU64::new(0);
 static TIMES: AtomicU32 = AtomicU32::new(0);
 static MOST_AWAY: AtomicU64 = AtomicU64::new(0);
+/// What other programs hold of the card and one more; nought: Windows did not say.
+static OTHERS: AtomicU64 = AtomicU64::new(0);
 static ANSWERS: AtomicU32 = AtomicU32::new(0);
 
 /// One answer of the kernel's.
@@ -107,6 +109,11 @@ fn pressed(away: u64, used: u64, room: u64) -> bool {
     away >= SOME && used + ENOUGH > room
 }
 
+/// The bytes other programs hold of the card, if Windows said so within the last second.
+pub(crate) fn others() -> Option<u64> {
+    OTHERS.load(Relaxed).checked_sub(1)
+}
+
 /// Whether what was moved away needs room that is not there.
 pub(super) fn presses(used: u64, room: u64) -> bool {
     pressed(AWAY.load(Relaxed), used, room)
@@ -164,6 +171,7 @@ fn watch(luid: LUID, card: u64, minds: bool, more: bool) {
         let away = look.map_or(0, |look| look.away);
         AWAY.store(if minds { away } else { 0 }, Relaxed);
         MOST_AWAY.fetch_max(away, Relaxed);
+        OTHERS.store(look.map_or(0, |look| look.others + 1), Relaxed);
         let room = if more { room } else { 0 };
         let before = ROOM.swap(room, Relaxed);
         if (before == 0) != (room == 0) {

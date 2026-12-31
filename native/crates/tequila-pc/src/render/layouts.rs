@@ -21,6 +21,7 @@ use super::decode::Part;
 use super::fast::Map;
 use super::textures::Tex;
 use super::waits::{Wait, Waits};
+use super::written_depth::Pair;
 
 /// A layout a texture of ours can have.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -144,6 +145,8 @@ impl Range {
 
 struct State {
     tex: Arc<Tex>,
+    /// What shaders write in place of a depth texture, as long as the segment lasts.
+    pair: Option<Arc<Pair>>,
     /// Of each subresource: the layout it has, and the one the engine said.
     now: Box<[Layout]>,
     want: Box<[Layout]>,
@@ -176,7 +179,7 @@ impl Bound {
     }
 }
 
-/// One texture barrier to come. Of a depth texture whose twins shaders write ([`Tex::twins`]), [`Layout::Written`] is the twins': the texture
+/// One texture barrier to come. Of a depth texture whose twins shaders write ([`Tex::pair`]), [`Layout::Written`] is the twins': the texture
 /// itself is at home meanwhile, and the texels go to the other side when that one is next.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Change {
@@ -239,6 +242,10 @@ impl Pending {
             if self.changes[i].range == c.range {
                 debug_assert_eq!(self.changes[i].to, c.from);
                 self.changes[i].to = c.to;
+                if c.twins[0] != 0 {
+                    // (They may have been made since the change before.)
+                    self.changes[i].twins = c.twins;
+                }
                 if self.changes[i].from == c.to {
                     self.changes.swap_remove(i);
                     return true;
@@ -413,7 +420,7 @@ impl Tracker {
     fn turn(pending: &mut Pending, waits: &mut Waits, state: &mut State, range: Range, to: impl Fn(usize) -> Layout) {
         let [mips, slices, _] = shape(&state.tex);
         let resource = windows::core::Interface::as_raw(&state.tex.resource) as usize;
-        let twins = state.tex.twins.each_ref().map(|t| t.as_ref().map_or(0, |t| windows::core::Interface::as_raw(t) as usize));
+        let twins = state.pair.as_ref().map_or([0; 2], |pair| pair.raw());
         let of = [mips, slices];
         let mut each = range.each(mips, slices);
         let Some(first) = each.next() else { return };
@@ -445,19 +452,24 @@ impl Tracker {
     fn entry(&mut self, tex: &Arc<Tex>) -> &mut State {
         self.states.entry(tex.id).or_insert_with(|| {
             let n = shape(tex).iter().product::<u32>() as usize;
-            State { tex: tex.clone(), now: vec![Layout::Home; n].into(), want: vec![Layout::Home; n].into(), wrote: false, drawn: false, tested: false }
+            State { tex: tex.clone(), pair: tex.pair(), now: vec![Layout::Home; n].into(), want: vec![Layout::Home; n].into(), wrote: false, drawn: false, tested: false }
         })
     }
 
     /// The engine says how a part of a texture is used from here on: shaders write it, or not. `now`: the change is due (a list of ours is
     /// being recorded, and it is no target the part becomes, which binding it sees to).
     pub(crate) fn state(&mut self, tex: &Arc<Tex>, range: Range, written: bool, now: bool) {
-        let to = if written && tex.written() { Layout::Written } else { Layout::Home };
+        // (Where the one they write in its place could not be made, the texture stays as it is.)
+        let there = || tex.place.is_none() || tex.pair().is_some();
+        let to = if written && tex.written() && there() { Layout::Written } else { Layout::Home };
         if to == Layout::Home && !self.states.contains_key(&tex.id) {
             return;
         }
         let [mips, slices, _] = shape(tex);
         let state = self.entry(tex);
+        if to == Layout::Written && state.pair.is_none() {
+            state.pair = tex.pair();
+        }
         range.each(mips, slices).for_each(|i| state.want[i] = to);
         if now {
             Self::turn(&mut self.pending, &mut self.waits, self.states.get_mut(&tex.id).expect("just there"), range, |_| to);
@@ -471,7 +483,7 @@ impl Tracker {
     /// twin first, and a plane it leaves alone stays where it is, until something else comes ([`Self::others`]).
     pub(crate) fn does(&mut self, tex: &Tex, does: [Writes; 2]) {
         let Some(state) = self.states.get_mut(&tex.id) else { return };
-        if shape(tex)[..2] != [1, 1] || tex.twins[0].is_none() {
+        if shape(tex)[..2] != [1, 1] || tex.place.is_none() {
             return;
         }
         let resource = windows::core::Interface::as_raw(&tex.resource) as usize;
@@ -899,13 +911,21 @@ mod tests {
     /// The card has no depth texture that shaders write: the texels go to another one, and come back when something else is next.
     #[test]
     fn what_shaders_write_of_a_depth_texture_goes_there_and_comes_back() {
+        // (Made with the texture, and when it is wanted.)
+        [false, true].into_iter().for_each(there_and_back);
+    }
+
+    fn there_and_back(late: bool) {
         const ROW: u64 = 256;
         const SLICE: u64 = 64 * ROW;
         let Some(gpu) = Gpu::get() else { return };
         let device = &gpu.device;
         let textures = Textures::new(device).expect("textures");
+        textures.pairs_late.store(late, std::sync::atomic::Ordering::Relaxed);
         let tex = texture(&textures, 1, 3, 53, DEPTH | UNORDERED);
-        let twin = tex.twins[0].clone().expect("one for shaders to write");
+        assert_eq!(tex.pair().is_some(), !late);
+        textures.to_write(&tex);
+        let twin = tex.viewed(true, 0).expect("one for shaders to write");
         let bytes = crate::render::testgpu::committed(device, D3D12_HEAP_TYPE_DEFAULT, 6 * SLICE, D3D12_RESOURCE_FLAG_NONE);
         let texels: Vec<u8> = (0..3 * SLICE / 2).flat_map(|i| ((i * 37 + 11) as u16).to_le_bytes()).collect();
         gpu.write_buffer(&bytes, 0, &texels);
@@ -941,7 +961,7 @@ mod tests {
                 let w = crate::render::textures::as_desc::<D3D12_UNORDERED_ACCESS_VIEW_DESC, 10>(&w);
                 for h in [&seen, &plain] {
                     let at = D3D12_CPU_DESCRIPTOR_HANDLE { ptr: h.GetCPUDescriptorHandleForHeapStart().ptr + (s * step) as usize };
-                    device.CreateUnorderedAccessView(tex.viewed(true, 0), None, Some(&w), at);
+                    device.CreateUnorderedAccessView(&tex.viewed(true, 0).unwrap(), None, Some(&w), at);
                 }
             }
             (seen, plain, step)
@@ -1032,13 +1052,21 @@ mod tests {
     /// Depth with a stencil: compute programs write each half on its own, and the other one keeps what it has.
     #[test]
     fn both_halves_of_depth_with_a_stencil_go_there_and_come_back() {
+        // (Made with the texture, and when it is wanted.)
+        [false, true].into_iter().for_each(both_halves);
+    }
+
+    fn both_halves(late: bool) {
         const ROW: u64 = 256;
         const PART: u64 = 64 * ROW;
         let Some(gpu) = Gpu::get() else { return };
         let device = &gpu.device;
         let textures = Textures::new(device).expect("textures");
+        textures.pairs_late.store(late, std::sync::atomic::Ordering::Relaxed);
         // Two slices; the parts in the buffer as the texture numbers them: depth, depth, stencil, stencil.
         let tex = texture(&textures, 1, 2, 118, DEPTH | UNORDERED);
+        assert_eq!(tex.pair().is_some(), !late);
+        textures.to_write(&tex);
         let bytes = crate::render::testgpu::committed(device, D3D12_HEAP_TYPE_DEFAULT, 8 * PART, D3D12_RESOURCE_FLAG_NONE);
         let mut first = vec![0u8; 4 * PART as usize];
         for i in 0..2 * PART as usize / 4 {
@@ -1086,7 +1114,7 @@ mod tests {
                 let w = crate::render::textures::as_desc::<D3D12_UNORDERED_ACCESS_VIEW_DESC, 10>(&w);
                 for h in [&seen, &plain] {
                     let at = D3D12_CPU_DESCRIPTOR_HANDLE { ptr: h.GetCPUDescriptorHandleForHeapStart().ptr + (part * step) as usize };
-                    device.CreateUnorderedAccessView(tex.viewed(true, plane), None, Some(&w), at);
+                    device.CreateUnorderedAccessView(&tex.viewed(true, plane).unwrap(), None, Some(&w), at);
                 }
             }
             (seen, plain, step)
@@ -1100,9 +1128,9 @@ mod tests {
                 let card = D3D12_GPU_DESCRIPTOR_HANDLE { ptr: seen.GetGPUDescriptorHandleForHeapStart().ptr + u64::from(part * step) };
                 let here = D3D12_CPU_DESCRIPTOR_HANDLE { ptr: plain.GetCPUDescriptorHandleForHeapStart().ptr + (part * step) as usize };
                 if part < 2 {
-                    l.ClearUnorderedAccessViewFloat(card, here, tex.viewed(true, 0), &[kind(value); 4], &[]);
+                    l.ClearUnorderedAccessViewFloat(card, here, &tex.viewed(true, 0).unwrap(), &[kind(value); 4], &[]);
                 } else {
-                    l.ClearUnorderedAccessViewUint(card, here, tex.viewed(true, 1), &[value; 4], &[]);
+                    l.ClearUnorderedAccessViewUint(card, here, &tex.viewed(true, 1).unwrap(), &[value; 4], &[]);
                 }
             }
         };
@@ -1166,11 +1194,19 @@ mod tests {
     /// Of a program that is known to write all of a depth texture nothing is brought to where it writes, and what one leaves alone stays behind.
     #[test]
     fn what_a_dispatch_is_known_to_do_saves_copies_and_changes_nothing() {
+        // (Made with the texture, and when it is wanted.)
+        [false, true].into_iter().for_each(known_dispatches);
+    }
+
+    fn known_dispatches(late: bool) {
         const PART: u64 = 64 * 256;
         let Some(gpu) = Gpu::get() else { return };
         let device = &gpu.device;
         let textures = Textures::new(device).expect("textures");
+        textures.pairs_late.store(late, std::sync::atomic::Ordering::Relaxed);
         let tex = texture(&textures, 1, 1, 118, DEPTH | UNORDERED);
+        assert_eq!(tex.pair().is_some(), !late);
+        textures.to_write(&tex);
         let bytes = crate::render::testgpu::committed(device, D3D12_HEAP_TYPE_DEFAULT, 2 * PART, D3D12_RESOURCE_FLAG_NONE);
         // SAFETY: heaps of our own, views of live textures.
         let (seen, plain, step) = unsafe {
@@ -1186,7 +1222,7 @@ mod tests {
                 let w = crate::render::textures::as_desc::<D3D12_UNORDERED_ACCESS_VIEW_DESC, 10>(&w);
                 for h in [&seen, &plain] {
                     let at = D3D12_CPU_DESCRIPTOR_HANDLE { ptr: h.GetCPUDescriptorHandleForHeapStart().ptr + (plane * step) as usize };
-                    device.CreateUnorderedAccessView(tex.viewed(true, plane), None, Some(&w), at);
+                    device.CreateUnorderedAccessView(&tex.viewed(true, plane).unwrap(), None, Some(&w), at);
                 }
             }
             (seen, plain, step)
@@ -1198,7 +1234,7 @@ mod tests {
                 let card = D3D12_GPU_DESCRIPTOR_HANDLE { ptr: seen.GetGPUDescriptorHandleForHeapStart().ptr + u64::from(plane * step) };
                 let here = D3D12_CPU_DESCRIPTOR_HANDLE { ptr: plain.GetCPUDescriptorHandleForHeapStart().ptr + (plane * step) as usize };
                 let bits = if plane == 0 { (value as f32 / 256.0).to_bits() } else { value };
-                l.ClearUnorderedAccessViewUint(card, here, tex.viewed(true, plane), &[bits; 4], &[]);
+                l.ClearUnorderedAccessViewUint(card, here, &tex.viewed(true, plane).unwrap(), &[bits; 4], &[]);
             }
         };
         let has = || {

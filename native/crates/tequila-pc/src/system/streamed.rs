@@ -604,10 +604,14 @@ extern "system" fn begin(bytes: usize, _memory: usize) -> bool {
             let stand = || std::array::from_fn::<_, { follow::KINDS }, _>(|i| figure(place::SHARES + 8 * i).load(Relaxed));
             let own = stand();
             shares(target, budget);
-            // (A budget the player names is the player's.)
-            if let Some(asked) = asked.filter(|asked| asked.asked.is_none() && follow::wanted()) {
-                *FOLLOW.lock().unwrap_or_else(PoisonError::into_inner) = Some(Follow::new(asked.card, budget, target, own, stand()).looking_ahead(follow::ahead()));
-                tracing::info!("streamed memory: what the engine aims for follows the card's free memory");
+            // (A budget the player names is the player's: it gives way only when the card really holds no more.)
+            let named = asked.is_some_and(|asked| asked.asked.is_some());
+            if let Some(asked) = asked.filter(|_| if named { follow::gives_way() } else { follow::wanted() }) {
+                *FOLLOW.lock().unwrap_or_else(PoisonError::into_inner) = Some({
+                    let follow = Follow::new(asked.card, budget, target, own, stand()).looking_ahead(follow::ahead());
+                    if named { follow.named() } else { follow }
+                });
+                tracing::info!("streamed memory: what the engine aims for {}", if named { "gives way when the card holds no more" } else { "follows the card's free memory" });
             }
             tracing::info!("streamed memory: the engine aims for {} MiB, in a pool of {} MiB", target >> 20, budget >> 20);
         }

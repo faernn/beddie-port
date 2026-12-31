@@ -16,6 +16,12 @@
 - Açılmış dokular için RAM'deki 192-768 MiB, boş RAM 4 GiB'ın üstündeyse en çok 1 GiB daha büyüyor. Başka programlar RAM isteyince küçülüyor. `LARP_SMALL_RAM=0` kapatır.
 - Günlüğe ortalama okuma beklemesi ve yardımcıların yaptığı okuma sayısı eklendi.
 
+**Native, 6/8 GB ekran kartı modu, uzun oturumda şişen kart belleği.** Oyunda denenmedi. 31 dakikalık bir günlükte kullanım 5,4 GiB'tan 25. dakikadan sonra 6,1-6,4 GiB'a çıktı (kart 5,8 GiB).
+- Derinlik dokularının gölgelendirici için tutulan ikinci kopyası artık dokuyla birlikte değil, ilk yazılacağı zaman açılıyor. Kart darken 600 kare yazılmayan kopya geri veriliyor; yeniden gerekirse açılıp kalıyor. `LARP_SMALL_DEPTH=0` kapatır.
+- Kart darken ve bellek yığınlarında en az 96 MiB boş yer varken yedekte tutulan boş yığınlar dörtte bire iniyor. `LARP_SMALL_SPARE=0` kapatır.
+- Oyuncunun yazdığı doku hedefi üst sınır oluyor. Oyunun kullandığı bellek kartın gerçekten verebileceğini aşınca en çok dörtte bir iniyor (2600 ise 1950), yer açılınca geri çıkıyor. `LARP_SMALL_GIVE_WAY=0` kapatır.
+- Günlükteki doku satırı, duran ve geri verilen kopyaların sayısını ve boyutunu yazıyor.
+
 **Portwatch daveti (launcher).** En az 10 dakika süren ve hatasız biten bir oyundan sonra Oyna sayfasında test kaydı almayı öneren bir satır çıkar. Klasik ve native için çalışır. "Şimdi değil" 1 hafta susturur, "Bir daha gösterme" kapatır; bu sürümle kayıt alan yeni sürüme kadar görmez. Kendiliğinden hiçbir şey gönderilmez. Gerçek oyundan sonra denenmedi.
 
 **Beddie Portwatch kutusu (launcher).** Oyna sayfasında Hız, Görüntü ve VRAM'in yanında. Test yoksa "Beddie'ye destek ol: sonucunu paylaş", varsa son testin FPS'i yazar; yeni sürümde yeniden denemeyi önerir. Tıklayınca Portwatch penceresi açılır.

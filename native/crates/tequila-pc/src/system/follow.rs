@@ -10,7 +10,12 @@
 //! `LARP_STREAM_AHEAD=0` leaves both out.
 //!
 //! Each budget is always worked out from the engine's own first figure, never from one of ours: else each step would shrink the one before. The pool
-//! itself is not touched ([`super::streamed`] says why). A player who names a budget keeps it.
+//! itself is not touched ([`super::streamed`] says why).
+//!
+//! A player who names a budget keeps it, for that one is a matter of taste and more than the card's figures would allow. On a small card
+//! (`LARP_SMALL_GIVE_WAY`) it is the most and gives way by up to a quarter, but only when the game has to hold more than there really is of the card
+//! ([`really`], and not what Windows gives, which it is above all the time): from there on Windows moves things into the PC's memory, in the middle of
+//! frames. When there is room again it goes back to what was asked for.
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
@@ -65,6 +70,21 @@ pub(super) fn ahead() -> bool {
 fn bounds(card: u64, budget: u64, first: u64, pool: u64) -> [u64; 2] {
     let most = if small_card::class_of(card) == Some(Class::Six) { budget / 2 } else { budget / 3 * 2 };
     [(first / 3 * 2).max(GIB).min(first), most.min(pool).max(first)]
+}
+
+/// The same two lines for a budget the player named, below what there really is of the card.
+const NAMED_LINES: [u64; 2] = [64 * MIB, 320 * MIB];
+
+/// What there really is for the game on a card of `card` bytes of which Windows gives it `given`: Windows keeps an eighth back whether anybody wants it or
+/// not. `others`: what other programs hold, if that is known.
+fn really(card: u64, given: u64, others: Option<u64>) -> u64 {
+    let there = card.min(given + card / 8);
+    others.map_or(there, |others| there.min(card.saturating_sub(others + 64 * MIB))).max(given)
+}
+
+/// Whether a budget the player named may give way.
+pub(super) fn gives_way() -> bool {
+    small_card::asks("LARP_SMALL_GIVE_WAY")
 }
 
 /// How what the card has to hold grows from look to look.
@@ -133,6 +153,8 @@ pub(super) struct Follow {
     changed: Instant,
     /// Whether it looks ahead, what for, and what earlier steps are still to bring (half as much with every look).
     ahead: bool,
+    /// The first guess is the player's word.
+    named: bool,
     trend: Trend,
     owed: u64,
     /// How often it gave way before too little was left.
@@ -146,12 +168,17 @@ impl Follow {
     /// `own`: the engine's budgets for a pool of `pool` bytes; `stands`: those there now, for `first`.
     pub(super) fn new(card: u64, pool: u64, first: u64, own: [u64; KINDS], stands: [u64; KINDS]) -> Self {
         let at = Instant::now();
-        Follow { card, pool, first, now: first, own, stands, looked: at, changed: at, ahead: false, trend: Trend::default(), owed: 0, foreseen: 0, seen: [first; 2], over: false }
+        Follow { card, pool, first, now: first, own, stands, looked: at, changed: at, ahead: false, named: false, trend: Trend::default(), owed: 0, foreseen: 0, seen: [first; 2], over: false }
     }
 
     /// The same, looking ahead if `ahead`.
     pub(super) fn looking_ahead(self, ahead: bool) -> Self {
         Follow { ahead, ..self }
+    }
+
+    /// The same for a budget the player named.
+    pub(super) fn named(self) -> Self {
+        Follow { named: true, ..self }
     }
 
     fn kind(&self, i: usize, target: u64) -> u64 {
@@ -170,10 +197,14 @@ impl Follow {
         let whole = at.saturating_duration_since(self.looked) < 2 * EVERY;
         self.looked = at;
         let [needs, budget] = card;
+        let (budget, bounds, lines) = if self.named {
+            (really(self.card, budget, crate::render::overflow_others()), [self.first / 4 * 3, self.first], NAMED_LINES)
+        } else {
+            (budget, bounds(self.card, budget, self.first, self.pool), lines(self.card))
+        };
         let grows = if self.ahead { self.trend.look(needs, whole) } else { 0 };
         let look = Look { used, needs, budget, grows, owed: self.owed, calm: at.saturating_duration_since(self.changed) >= CALM, ahead: self.ahead };
-        let lines = lines(self.card);
-        let next = next(self.now, &look, bounds(self.card, budget, self.first, self.pool), lines);
+        let next = next(self.now, &look, bounds, lines);
         self.owed = self.owed / 2 + self.now.saturating_sub(next);
         if next == self.now {
             return;
@@ -197,9 +228,10 @@ impl Follow {
     /// For the log.
     pub(super) fn line(&self) -> String {
         let [least, most] = self.seen;
+        let named = if self.named { ", as the player said" } else { "" };
         let over = if self.over { ", left alone" } else { "" };
         let ahead = if self.ahead { format!(", {} times ahead of need", self.foreseen) } else { String::new() };
-        format!("; the engine aims for {} MiB (first {}, so far {} to {}{ahead}{over})", self.now >> 20, self.first >> 20, least >> 20, most >> 20)
+        format!("; the engine aims for {} MiB (first {}{named}, so far {} to {}{ahead}{over})", self.now >> 20, self.first >> 20, least >> 20, most >> 20)
     }
 }
 
@@ -245,6 +277,42 @@ mod tests {
         assert_eq!(down(300 * MIB, 150 * MIB, DOWN), 75 * MIB, "half has been asked for already");
         assert_eq!(down(GIB, 0, 2 * DOWN), DOWN_MOST);
         assert_eq!(down(100 * MIB, GIB, 2 * DOWN), 2 * DOWN);
+    }
+
+    #[test]
+    fn what_there_really_is_of_the_card() {
+        let laptop = 5920 * MIB;
+        assert_eq!(really(laptop, 5152 * MIB, None), 5892 * MIB);
+        assert_eq!(really(laptop, 5152 * MIB, Some(300 * MIB)), 5556 * MIB);
+        assert_eq!(really(laptop, 5152 * MIB, Some(2000 * MIB)), 5152 * MIB, "never less than Windows gives");
+        assert_eq!(really(laptop, 3000 * MIB, None), 3740 * MIB, "somebody else wants the card");
+        assert_eq!(really(8000 * MIB, 7200 * MIB, None), 8000 * MIB);
+    }
+
+    #[test]
+    fn what_the_player_named_gives_way_only_above_the_card_and_comes_back() {
+        let own: [u64; KINDS] = [200 * MIB; KINDS];
+        let first = 2600 * MIB;
+        let stands = own.map(|o| super::super::streamed::part_of(o, first, POOL));
+        let words = stands.map(AtomicU64::new);
+        let budgets: [&AtomicU64; KINDS] = std::array::from_fn(|i| &words[i]);
+        let mut f = Follow::new(5920 * MIB, POOL, first, own, stands).looking_ahead(true).named();
+        let mut at = f.looked;
+        let mut run = |f: &mut Follow, seconds: u64, needs: u64| {
+            for _ in 0..seconds {
+                at += EVERY;
+                f.step(at, f.now, [needs * MIB, 5152 * MIB], &budgets);
+            }
+        };
+        run(&mut f, 300, 5750);
+        assert_eq!(f.now, first, "more than Windows gives is no reason yet");
+        run(&mut f, 60, 6300);
+        assert_eq!(f.now, first / 4 * 3);
+        run(&mut f, 600, 5700);
+        assert_eq!(f.now, first / 4 * 3, "between the lines nothing changes");
+        run(&mut f, 600, 5400);
+        assert_eq!(f.now, first);
+        assert!((0..KINDS).all(|i| words[i].load(Relaxed) == stands[i]));
     }
 
     #[test]
