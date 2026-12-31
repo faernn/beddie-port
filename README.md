@@ -70,6 +70,8 @@ The launcher reads your graphics card and marks the mode that suits it. You can 
 
 <sub>RTX 4050 Laptop 6 GB, i5-13420H, 16 GB RAM, one session each. 2.3 ran on the classic engine and 2.4 on native. The first two columns used 2× frame generation; generated frames are not counted. The last column also used XeSS. Routes and the way freezes were counted may differ from 2.3, so treat this as a direction, not a promise.</sub>
 
+**2.4.1** adds Beddie Portwatch (experimental), which records a [PortWatch](https://portwatch-vi.xyz/lab/) test from the launcher, stops the native engine from turning away capable cards such as an RTX 3080, and has a fix for a crash with FSR frame generation.
+
 ## Requirements
 
 |  |  |

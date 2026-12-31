@@ -1,4 +1,4 @@
-## Yayımlanmadı
+## 2.4.1 - Portwatch kaydı, native ve FSR düzeltmeleri
 
 **Beddie Portwatch düğmesi:** Beddie Fluxer düğmesinin üstünde. PortWatch'ın istediği test kaydını resmî VIrage 1.1.1 ile alır (ilk kullanımda GitHub'dan iner, özeti denetlenir), ZIP yapar ve sayfayı Beddie seçili olarak açar. Series S, 1080p, ışın izleme açık, kare üretimi kapalı; oyuncunun ayarları, kayıtları ve modları kullanılmaz. Kayıttan önce klasik mi Native mi diye sorar. Kayıt sürerken oyundaki F9 paneli kaçıncı bölümde olduğunu ve yaklaşık kalan süreyi yazar. ZIP'i sayfada oyuncu seçer, Beddie hiçbir şey göndermez. Oyunda denenmedi.
 

@@ -1,47 +1,33 @@
-**Beddie 2.4.0: a new launcher design, and a native engine made for 6 and 8 GB cards**
+**Beddie 2.4.1: PortWatch tests from the launcher, and fixes for the native engine and FSR**
 
 **Download `Beddie-win64.zip` below**, extract it into an empty folder and open `beddie-launcher.exe`. Already using Beddie? The launcher offers the update by itself.
 
 ![Beddie 2.4 launcher](https://raw.githubusercontent.com/faernn/beddie-port/@TAG@/.github/assets/launcher-2.4-preview.jpg)
 
-## What is new
+## 🇬🇧 English
 
-- **New launcher design** on all five pages: Play, Settings, Saves, Mods and System. While the game is made ready, the Play button fills up and shows the time left
-- **Native engine (experimental):** it now uses the mods, fixes and other choices you made in the launcher, has Beddie's own F9 and F10 panels, and prepares more shaders before you play
-- **6/8 GB graphics card mode (experimental, off by default):** steps the farthest textures down before the card is full, and asks again for a texture the card refused. Settings > Quality and game world
-
-## Measured on a 6 GB card
-
-|  | 2.3 | 2.4 | 2.4, no frame generation |
-| --- | :---: | :---: | :---: |
-| Real FPS | 21.3 | **26.1** (+23%) | **30.6** |
-| Freezes per minute | 25 | **10** | **7** |
-| Average frame time | 46.9 ms | **38.3 ms** | **32.7 ms** |
-
-<sub>RTX 4050 Laptop 6 GB, i5-13420H, 16 GB RAM, one session each. 2.3 ran on the classic engine and 2.4 on native. The first two columns used 2× frame generation; generated frames are not counted. The last column also used XeSS. Routes and the way freezes were counted may differ from 2.3, so treat this as a direction, not a promise.</sub>
-
-## Good to know
-
-- To use the native engine, open the menu next to **Play** and choose **Native (experimental)**. The first preparation can take 10 to 40 minutes and needs about 3 GB of disk
-- After your first native session, close the game once and start it again. The second preparation covers what the first could not know
-- Only tested on the PC above, with the native engine. The classic engine and other cards have not been tested with this version. Please [report problems](https://github.com/faernn/beddie-port/issues)
-- The files are not signed, so Windows may show a warning
+- **Beddie Portwatch (experimental):** a new button records the test that PortWatch asks for. Choose Classic or Native, and the camera flies the route by itself. The panel in the game shows about how long it still takes. Beddie makes a ZIP and sends nothing: you choose the file on the page yourself, and files sent there are public
+- **Native engine:** it no longer turns away capable cards, such as an RTX 3080, with "lacks shader model 6.6, enhanced barriers". This was most likely on Windows 10. If only Resizable BAR is still named, check that it is on in the BIOS
+- **Classic engine:** a fix for the crash with FSR frame generation when the game world loads (`DXGI_ERROR_ACCESS_DENIED`)
+- **Logs:** the native engine now writes `beddie-native.log` into the launcher's log folder
+- The files are not signed, so Windows may show a warning. [Report a problem](https://github.com/faernn/beddie-port/issues)
 
 ## 🇹🇷 Türkçe
 
-- **Yeni launcher tasarımı:** Oyna, Ayarlar, Kayıtlar, Modlar ve Sistem sayfaları. Oyun hazırlanırken Oyna düğmesi dolar ve kalan süreyi gösterir
-- **Native motor (deneysel):** launcher'daki modları, yamaları ve ayarları kullanır, Beddie'nin F9 ve F10 panelleriyle gelir, daha çok shader'ı oyundan önce hazırlar. **Oyna**'nın yanındaki menüden **Native (deneysel)** seç
-- **6/8 GB ekran kartı modu (deneysel, kapalı gelir):** Ayarlar > Kalite ve oyun dünyası
-- **İlk native oturumdan sonra** oyunu bir kez kapatıp yeniden aç, hazırlık bu kez tamamlanır. İlk hazırlık 10-40 dakika sürebilir ve yaklaşık 3 GB disk ister
-- **Yalnız RTX 4050 Laptop 6 GB'ta, native motorla denendi.** Klasik motor ve başka kartlar bu sürümle denenmedi
+- **Beddie Portwatch (deneysel):** yeni düğme, PortWatch'ın istediği test kaydını alır. Klasik veya Native seçersin, kamera rotayı kendi gezer. Oyundaki panel yaklaşık kalan süreyi gösterir. Beddie bir ZIP hazırlar ve hiçbir şey göndermez: dosyayı sayfada sen seçersin, oraya gönderilen dosyalar herkese açıktır
+- **Native motor:** RTX 3080 gibi yeterli kartları "lacks shader model 6.6, enhanced barriers" diye geri çevirmiyor. Bu daha çok Windows 10'da görülüyordu. Yalnız Resizable BAR yazıyorsa BIOS'ta açık olduğunu kontrol et
+- **Klasik motor:** FSR kare üretimi açıkken oyun dünyası yüklenince olan çökme (`DXGI_ERROR_ACCESS_DENIED`) için düzeltme
+- **Günlükler:** native motor artık `beddie-native.log` dosyasını launcher'ın günlük klasörüne yazıyor
+- Dosyalar imzalı değil, Windows uyarı gösterebilir. [Sorun bildir](https://github.com/faernn/beddie-port/issues)
 
 ## 🇧🇷 Português
 
-- **Novo visual do launcher** nas cinco páginas. O botão Jogar mostra o progresso e o tempo restante
-- **Motor nativo (experimental):** usa os mods, correções e opções do launcher, tem os painéis F9 e F10 do Beddie e prepara mais shaders antes de jogar
-- **Modo para placas de 6/8 GB (experimental, desligado por padrão)**
-- **Testado apenas numa RTX 4050 Laptop 6 GB, com o motor nativo**
+- **Beddie Portwatch (experimental):** um novo botão grava o teste que o PortWatch pede. Escolha Clássico ou Native, e a câmera percorre a rota sozinha. O painel no jogo mostra aproximadamente quanto tempo falta. O Beddie cria um ZIP e não envia nada: você mesmo escolhe o arquivo na página, e os arquivos enviados são públicos
+- **Motor nativo:** não recusa mais placas compatíveis, como a RTX 3080, com "lacks shader model 6.6, enhanced barriers". Isso acontecia principalmente no Windows 10. Se aparecer apenas Resizable BAR, verifique se está ativado na BIOS
+- **Motor clássico:** correção para o fechamento do jogo com a geração de quadros FSR ao carregar o mundo (`DXGI_ERROR_ACCESS_DENIED`)
+- **Registros:** o motor nativo agora grava `beddie-native.log` na pasta de registros do launcher
+- Os arquivos não são assinados, então o Windows pode mostrar um aviso. [Relatar um problema](https://github.com/faernn/beddie-port/issues)
 
 ---
 
-Based on [VODKA](https://github.com/skuza-oss/vodka) by skuza, with picked community changes, GPL-3.0. The source of this release is the tag `@TAG@`. It contains no game files.
+GPL-3.0. The source of this release is the tag `@TAG@`. It contains no game files.
