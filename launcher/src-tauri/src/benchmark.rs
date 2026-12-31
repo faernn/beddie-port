@@ -545,8 +545,10 @@ fn port_args(play: &Command) -> Vec<String> {
         .collect()
 }
 
+/// Runs `command` with all it starts until it ends, `cancel` is called or
+/// `done` says there is enough, asked about seven times a second.
 #[cfg(windows)]
-fn supervise(mut command: Command, cancel: &CancellationToken) -> Result<()> {
+pub(crate) fn supervise(mut command: Command, cancel: &CancellationToken, mut done: impl FnMut() -> bool) -> Result<()> {
     use std::{
         mem::size_of_val,
         os::windows::{
@@ -612,7 +614,7 @@ fn supervise(mut command: Command, cancel: &CancellationToken) -> Result<()> {
         std::io::Error::last_os_error()
     );
     loop {
-        if cancel.is_cancelled() {
+        if cancel.is_cancelled() || done() {
             drop(job);
             child.wait()?;
             return Ok(());
@@ -633,7 +635,7 @@ fn execute_run(
     meta: &mut Metadata,
 ) -> Result<()> {
     write_metadata(dir, meta)?;
-    let result = supervise(runner, cancel);
+    let result = supervise(runner, cancel, || false);
     // Preflight failures can have a reason without complete track or pass data.
     let saved = report::<Outcome>(dir);
     meta.duration = Some(now().saturating_sub(meta.started));
@@ -878,11 +880,28 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
+    fn a_program_with_enough_done_is_closed() {
+        let control = Control::default();
+        let mut command = Command::new("cmd.exe");
+        command.stdin(Stdio::null()).stdout(Stdio::null()).args(["/C", "ping", "-n", "60", "127.0.0.1"]);
+        let begun = std::time::Instant::now();
+        let mut asked = 0;
+        supervise(command, &control.reset(), || {
+            asked += 1;
+            asked == 3
+        })
+        .unwrap();
+        assert_eq!(asked, 3);
+        assert!(begun.elapsed() < Duration::from_secs(20));
+    }
+
+    #[cfg(windows)]
+    #[test]
     fn runner_exit_one_is_reported() {
         let control = Control::default();
         let mut command = Command::new("cmd.exe");
         command.args(["/C", "exit", "1"]);
-        let error = supervise(command, &control.reset())
+        let error = supervise(command, &control.reset(), || false)
             .unwrap_err()
             .to_string();
         assert!(error.contains("1"), "{error}");

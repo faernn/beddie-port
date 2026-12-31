@@ -68,7 +68,9 @@ Günlükten: 26,5 gerçek FPS, 11,6 uzun kare/dk (50 ms ve olağanın 1,5 katı 
 - [ ] Listesiz ilk oturumda `Programs::keep` on binlerce pipeline'ı oyun sırasında derliyor.
 - [x] Klasik motorda FSR kare üretimi çökmesi (`DXGI_ERROR_ACCESS_DENIED`) düzeltildi; gerçek kartta denenmedi, 2.4.0'da yok.
 - [x] Beddie Portwatch düğmesi eklendi (Fluxer'ın üstünde); tarayıcıda sahte verilerle görüldü, Windows'ta tıklanmadı.
-- [ ] İçteki ölçüm aracı VIrage 0.7.3; PortWatch resmî 1.1.1 istiyor.
+- [x] Portwatch düğmesi artık kaydı kendisi alıyor (`launcher/src-tauri/src/portwatch.rs`, `launcher/src/portwatch.ts`), resmî VIrage 1.1.1 ile.
+- [ ] Bu kayıt gerçek oyunda denenmedi: VIrage yükleniyor mu, ayarları kabul ediyor mu (`run_01.json` içinde `settings.seal`), oyun 3. bölümde kapanıyor mu, PortWatch ZIP'i alıyor mu.
+- Eski `benchmark.rs` (VIrage 0.7.3) ekranı olmadığı için olduğu gibi duruyor.
 
 ## Sıradaki adım
 Yukarıdaki üç madde.

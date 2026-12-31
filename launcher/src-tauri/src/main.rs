@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod benchmark;
+mod portwatch;
 mod bindings;
 mod budget;
 mod config;
@@ -53,6 +54,7 @@ struct Launcher {
     session: Arc<Mutex<quick_play::Session>>,
     runner: process::Runner,
     benchmark: Arc<benchmark::Control>,
+    portwatch: Arc<portwatch::Control>,
 }
 
 impl Launcher {
@@ -67,6 +69,7 @@ impl Launcher {
             session: Arc::default(),
             runner: process::Runner::default(),
             benchmark: Arc::default(),
+            portwatch: Arc::default(),
         }
     }
 }
@@ -813,6 +816,8 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("website", "https://vodka.build/"),
     ("fluxer", "https://fluxer.gg/yPhZRkvX"),
     ("portwatch", "https://portwatch-vi.xyz/lab/#report/beddie-port"),
+    // The same form with Series S picked, which Beddie's recording is of.
+    ("portwatch-series-s", "https://portwatch-vi.xyz/lab/#report/beddie-port/ss"),
     ("kofi", "https://ko-fi.com/skuza"),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
@@ -1126,6 +1131,7 @@ fn main() {
             }
             if matches!(event, WindowEvent::Destroyed) {
                 window.state::<Launcher>().benchmark.stop();
+                window.state::<Launcher>().portwatch.stop();
             }
             window_state::event(window, event);
         })
@@ -1163,6 +1169,10 @@ fn main() {
             start_benchmark,
             stop_benchmark,
             save_benchmark_report,
+            portwatch_status,
+            portwatch_record,
+            portwatch_stop,
+            portwatch_open,
             diagnostics::build_diagnostics,
             runtime_status,
             runtimes::open_runtime_folder,
@@ -1315,6 +1325,40 @@ async fn start_benchmark(
 #[tauri::command]
 fn stop_benchmark(state: State<'_, Launcher>) {
     state.benchmark.stop();
+}
+
+#[tauri::command]
+fn portwatch_status(state: State<'_, Launcher>) -> portwatch::Status {
+    state.portwatch.status(&state.base)
+}
+
+#[tauri::command]
+async fn portwatch_record(state: State<'_, Launcher>, config: Config) -> Reply<Option<portwatch::Recording>> {
+    let state = state.inner().clone();
+    async_runtime::spawn_blocking(move || {
+        let (_operation, settings) =
+            begin_operation(&state, "Another installation or update is already in progress")?;
+        drop(settings);
+        if state.runner.busy() {
+            return Err("Close the game before starting VIrage.".into());
+        }
+        let (_active, cancel) = state.portwatch.begin();
+        reply(portwatch::record(&state.base, &config, &state.portwatch, &cancel))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+fn portwatch_stop(state: State<'_, Launcher>) {
+    state.portwatch.stop();
+}
+
+/// The folder of the last recording: of the last finished one, for the ZIP
+/// the page asks for, or of the last at all, for its logs.
+#[tauri::command]
+fn portwatch_open(state: State<'_, Launcher>, finished: bool) -> Reply<()> {
+    reply(portwatch::last(&state.base, finished).context("There is no recording yet").and_then(|dir| open_directory(&dir)))
 }
 
 #[tauri::command]

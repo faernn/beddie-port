@@ -1,6 +1,6 @@
 ## Yayımlanmadı
 
-**Beddie Portwatch düğmesi:** Beddie Fluxer düğmesinin üstünde. PortWatch'ın test bildirme sayfasını Beddie seçili olarak tarayıcıda açar. Günlük eklemez: sayfa VIrage kaydı istiyor ve dışarıdan dosya almıyor.
+**Beddie Portwatch düğmesi:** Beddie Fluxer düğmesinin üstünde. PortWatch'ın istediği test kaydını resmî VIrage 1.1.1 ile alır (ilk kullanımda GitHub'dan iner, özeti denetlenir), ZIP yapar ve sayfayı Beddie seçili olarak açar. Series S, 1080p, ışın izleme açık, kare üretimi kapalı; oyuncunun ayarları, kayıtları ve modları kullanılmaz. ZIP'i sayfada oyuncu seçer, Beddie hiçbir şey göndermez. Oyunda denenmedi.
 
 **FSR kare üretiminde çökme:** Klasik motorda FSR kare üretimi açıkken oyun dünya yüklenince `DXGI_ERROR_ACCESS_DENIED (0x887A002B)` ile kapanıyordu (RX 6600 günlüğü). Pencereye başka bir kuyruktan yazılıyordu. Ayrı sunum kuyruğu artık kapalı gelir (`LARP_PRESENT_QUEUE=fsr` açar).
 
