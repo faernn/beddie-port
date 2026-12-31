@@ -40,6 +40,7 @@ mod record_room;
 mod repairguard;
 pub mod shapes;
 mod small;
+pub(crate) mod speed_textures;
 mod spins;
 mod split;
 mod tables;
@@ -127,6 +128,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         joinwake::install(crate::title::BUILD, base);
         jobs::install(base)?;
         draw_distance::install(base, hooks)?;
+        speed_textures::install(base, hooks);
         view_watch::install(base);
         // (The lighting in parts comes with an order of its own.)
         if !split::active() {

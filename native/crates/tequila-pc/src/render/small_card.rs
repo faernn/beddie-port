@@ -8,8 +8,9 @@
 //! * the engine's streaming follows what is left (`crate::system::follow`; `LARP_STREAM_FOLLOW`, `LARP_STREAM_AHEAD`);
 //! * a file's texture the card has no room for at this moment is asked for again ([`again`]; `LARP_SMALL_AGAIN`);
 //! * what lies scattered in the textures' heaps moves together sooner, and not only once the card is short ([`tight`]; `LARP_SMALL_TIDY`).
+//! * while one drives fast, textures become finer as long as there is room, and none is let go (`crate::engine::speed_textures`; `LARP_SPEED_TEXTURES`).
 //!
-//! Each of the five can be switched by its own variable, whatever the first one says.
+//! Each of the six can be switched by its own variable, whatever the first one says.
 use std::sync::OnceLock;
 use std::time::Duration;
 

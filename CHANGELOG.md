@@ -4,6 +4,8 @@
 
 **Native, Windows 10 ve 11 24H2 öncesinde:** Bu Windows'lar kart belleğini işlemciye yalnız program ister ve Geliştirici Modu açıksa verir (`D3D12GPUUploadHeapsOnUnsupportedOS`). Native artık ister. Kapalıysa mesaj Geliştirici Modu'nu söyler. NVIDIA sürücüsü `nvapi_cvv`'ye hayır derse (RTX 3080, Windows 10: `-104`) hata penceresi yerine klasik motor açılır. Windows 10'da denenmedi.
 
+**Native, hızlı sürüşte dokular:** Oyun belli bir hızın üstünde küçük nesnelerin dokusunu iyileştirmiyor, yüklü olanı bile en kabasına düşürüyor. "6/8 GB ekran kartı modu" açıkken artık yüklü doku düşmüyor; kartta yer varsa hızlıyken de iyileşiyor. `LARP_SPEED_TEXTURES=0` eski davranış, `full` hepsi. Oyunda denenmedi.
+
 ## 2.4.1 - Portwatch kaydı, native ve FSR düzeltmeleri
 
 **Beddie Portwatch düğmesi:** Beddie Fluxer düğmesinin üstünde. PortWatch'ın istediği test kaydını resmî VIrage 1.1.1 ile alır (ilk kullanımda GitHub'dan iner, özeti denetlenir), ZIP yapar ve sayfayı Beddie seçili olarak açar. Series S, 1080p, ışın izleme açık, kare üretimi kapalı; oyuncunun ayarları, kayıtları ve modları kullanılmaz. Kayıttan önce klasik mi Native mi diye sorar. Kayıt sürerken oyundaki F9 paneli kaçıncı bölümde olduğunu ve yaklaşık kalan süreyi yazar. ZIP'i sayfada oyuncu seçer, Beddie hiçbir şey göndermez. Oyunda denenmedi.
