@@ -4,6 +4,8 @@
 
 **FSR kare üretiminde çökme:** Klasik motorda FSR kare üretimi açıkken oyun dünya yüklenince `DXGI_ERROR_ACCESS_DENIED (0x887A002B)` ile kapanıyordu (RX 6600 günlüğü). Pencereye başka bir kuyruktan yazılıyordu. Ayrı sunum kuyruğu artık kapalı gelir (`LARP_PRESENT_QUEUE=fsr` açar).
 
+**Native ekran kartını yanlış reddediyordu:** Kart, oyunun getirdiği Direct3D yerine Windows'un kendisininkiyle soruluyordu. Eski Windows'larda RTX 3080 bile "lacks shader model 6.6, enhanced barriers" diye klasik motora düşüyordu. Artık oyunun Direct3D'siyle sorulur. Windows 10'da denenmedi; orada Resizable BAR için NVIDIA kartlarda `nvapi_cvv = on` gerekebilir.
+
 **Native günlüğü launcher'ın klasöründe:** Günlük klasörünü aç düğmesinin açtığı yerde `beddie-native.log`. Önceki oturumunki `beddie-native-previous.log` olarak kalır, yeniden başlatınca silinmez. `launcher.log` da native'in başladığını, nasıl bittiğini veya neden klasik motora geçildiğini yazar.
 
 ## 2.4.0 - yeni launcher tasarımı ve 6/8 GB için native motor

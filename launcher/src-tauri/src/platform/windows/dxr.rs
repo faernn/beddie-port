@@ -498,7 +498,7 @@ fn sdk_path(dir: &Path) -> Option<CString> {
 /// system's runtime of Windows 10 reports no Shader Model 6.6, no enhanced
 /// barriers and no `ID3D12Device10`, all of which the game gets from the
 /// Agility SDK, so a check on it alone finds no usable card (#4774).
-fn host_device(
+pub(crate) fn host_device(
     adapter: &windows::Win32::Graphics::Dxgi::IDXGIAdapter1, agility: Option<&Path>,
 ) -> windows::core::Result<windows::Win32::Graphics::Direct3D12::ID3D12Device> {
     use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_12_0;

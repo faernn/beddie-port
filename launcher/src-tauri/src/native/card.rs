@@ -3,11 +3,11 @@
 //! driver that fails here ends nobody else. From Darner's `native/card.rs` (GPL-3.0-or-later).
 
 use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
-use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_12_0;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::*;
 use windows::core::Interface;
@@ -151,9 +151,31 @@ fn advice(lacks: &[&str], vendor: u32) -> &'static str {
     if lacks == [IN_PLACE] && vendor == NVIDIA { "; if it is on, NVAPI CPU-Visible VRAM (`nvapi_cvv = on` in settings.ini) gets it from NVIDIA's driver" } else { "" }
 }
 
+/// Beddie: the folder of the Direct3D the game's program brings (`native\D3D12`, else the classic engine's `D3D12`), for a device of the same kind
+/// as the program will make. Windows 10's own knows no shader model 6.6, no enhanced barriers and no upload heaps on the card, whatever the card can
+/// do: asked through it, an RTX 3080 lacked all three.
+fn runtime_beside(own: &Path) -> Option<PathBuf> {
+    let has = |dir: &PathBuf| dir.join("D3D12Core.dll").is_file();
+    [own.join("native").join("D3D12"), own.join("D3D12")].into_iter().find(has).map(|dir| plain(&dir))
+}
+
+/// The path in letters the Direct3D factory reads (it takes no others): Windows' short one, if it needs that and there is one.
+fn plain(dir: &Path) -> PathBuf {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    if dir.to_str().is_some_and(str::is_ascii) {
+        return dir.to_owned();
+    }
+    let long: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
+    let mut short = [0u16; 1024];
+    // SAFETY: a nul-terminated path, and a buffer whose length the call knows.
+    let n = unsafe { windows::Win32::Storage::FileSystem::GetShortPathNameW(windows::core::PCWSTR(long.as_ptr()), Some(&mut short)) } as usize;
+    if n == 0 || n >= short.len() { dir.to_owned() } else { std::ffi::OsString::from_wide(&short[..n]).into() }
+}
+
 /// The first card that can do all of it, in the order the native program looks at them.
 fn find() -> Result<String, String> {
     let mut refused = Vec::new();
+    let runtime = std::env::current_exe().ok().and_then(|own| runtime_beside(own.parent()?));
     // SAFETY: plain creations and queries.
     unsafe {
         let factory: IDXGIFactory6 = CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0)).map_err(|e| format!("Windows lists no graphics cards: {e}"))?;
@@ -164,9 +186,7 @@ fn find() -> Result<String, String> {
                 continue;
             }
             let name = String::from_utf16_lossy(&said.Description).trim_end_matches('\0').trim().to_owned();
-            let mut device: Option<ID3D12Device> = None;
-            let made = D3D12CreateDevice(&card, D3D_FEATURE_LEVEL_12_0, &mut device);
-            let Some(device) = made.ok().and(device) else {
+            let Ok(device) = crate::platform::host_device(&card, runtime.as_deref()) else {
                 refused.push(format!("{name} makes no Direct3D 12 device"));
                 continue;
             };
@@ -194,6 +214,24 @@ mod tests {
         assert!(enough.lacks().is_empty());
         assert_eq!(Can { rays: 10, ..enough }.lacks(), ["ray tracing 1.1"]);
         assert_eq!(Can { model: 0x65, in_place: false, ..enough }.lacks().len(), 2);
+    }
+
+    #[test]
+    fn the_card_is_asked_through_the_games_own_direct3d() {
+        let at = tempfile::tempdir().unwrap();
+        let put = |dir: &str| {
+            std::fs::create_dir_all(at.path().join(dir)).unwrap();
+            std::fs::write(at.path().join(dir).join("D3D12Core.dll"), b"").unwrap();
+        };
+        assert_eq!(runtime_beside(at.path()), None);
+        put("D3D12");
+        assert_eq!(runtime_beside(at.path()), Some(at.path().join("D3D12")));
+        put("native/D3D12");
+        assert_eq!(runtime_beside(at.path()), Some(at.path().join("native").join("D3D12")));
+        // A folder with other letters: still the same one, however it is written.
+        put("Oyunlarım/native/D3D12");
+        let found = runtime_beside(&at.path().join("Oyunlarım")).unwrap();
+        assert!(found.join("D3D12Core.dll").is_file(), "{}", found.display());
     }
 
     #[test]

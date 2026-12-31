@@ -293,6 +293,10 @@ impl Native<'_> {
         if build.as_str() != BUILD {
             bail!("this is another version of the game than the native program is for (its BLAKE3 is {build})");
         }
+        // (Beddie: the card is asked through the Direct3D the program brings, which has to be there first. Without it Windows' own answers.)
+        if let Err(why) = parts::runtime(folder, self.beside) {
+            println!("native         the card is asked through Windows' own Direct3D: {why:#}");
+        }
         let card = card::ask(self.cvv)?;
         println!("native         {card}");
         // (Its programs are made for one kind of card, and again when another is put in.)
