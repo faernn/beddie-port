@@ -2,6 +2,7 @@ import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
 import { applyGraphicsPreset } from './graphics-presets'
 import { openPortwatch } from './portwatch'
+import { answerPortwatchInvite, inviteAfterPlay } from './portwatch-invite'
 import { setPlayWhenDone } from './preparation'
 import { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, showPreviousVersions, showUpdate, updateLocksClose, updateMenu } from './updates'
 import { icons, pathsReady } from './controls'
@@ -418,7 +419,10 @@ async function nativePlay(): Promise<void> {
   updateChrome()
   try {
     setNotice()
+    const began = Date.now()
+    // (It answers when the game is over.)
     const came = await invoke<string>('native_play', { config: state.config })
+    if (came === 'over') inviteAfterPlay(Date.now() - began)
     if (came.startsWith('classic')) {
       const why = came.slice('classic'.length).replace(/^\|/, '').trim()
       if (why) setNotice(`Native: ${why} — starting the classic engine`)
@@ -496,6 +500,16 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       await nativePlay()
       break
     case 'open-portwatch':
+      await openPortwatch()
+      break
+    case 'portwatch-invite-never':
+      answerPortwatchInvite('never')
+      break
+    case 'portwatch-invite-later':
+      answerPortwatchInvite('later')
+      break
+    case 'portwatch-invite-open':
+      answerPortwatchInvite('open')
       await openPortwatch()
       break
     case 'join-fluxer':

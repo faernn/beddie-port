@@ -9,6 +9,7 @@ import { state } from './state'
 import type { DiagnosticStatus } from './api/diagnostics'
 import { esc } from './ui'
 import { views } from './views'
+import { updatePortwatchInvite } from './portwatch-invite'
 import { keepVram } from './vram-measured'
 
 // Measures while the game runs and, once it closes, changes at most one thing.
@@ -118,6 +119,7 @@ function updatePlayAdvice(): void {
       <button type="button" class="btn sm" data-action="advice-dismiss">${tx(advice.undo ? 'Undo' : 'Not now')}</button>
       <button type="button" class="btn sm primary" data-action="advice-apply">${tx(advice.undo ? 'OK' : 'Apply')}</button>
     </div>`)
+  updatePortwatchInvite()
 }
 
 function answerPlayAdvice(apply: boolean): void {

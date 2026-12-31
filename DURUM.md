@@ -24,6 +24,7 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 - [x] Native 6/8 GB için bir tur daha (`TUR-9.md`): önceden sezme, eksik kadar geri çekilme, daha sıkı doku blokları
 - [x] Launcher'da "6/8 GB ekran kartı modu (deneysel)" ayarı (Ayarlar > Kalite ve oyun dünyası), varsayılan kapalı
 - [x] Native'in kart denetimi oyunun Direct3D'siyle (RTX 3080 bildirimi; Windows 10'da denenmedi)
+- [x] Oyundan sonra Portwatch daveti (`launcher/src/portwatch-invite.ts`); sahte launcher'da görüldü, gerçek oyundan sonra denenmedi
 - [x] Portwatch kaydında F9 panelinin başlığında bölüm ve yaklaşık kalan süre (oyunda denenmedi)
 - [x] Native: yük artınca okumaya yardım eden iş parçacıkları (`system/help.rs`) ve boş RAM'e göre büyüyen doku belleği (`system/warm.rs`); yardımcılar oyunda denendi, kullanıcı daha iyi buldu, korunacak. Büyüyen bellek RAM dolu olduğu için devreye girmedi, RAM boşken denenecek
 

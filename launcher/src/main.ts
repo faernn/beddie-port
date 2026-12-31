@@ -6,6 +6,7 @@ import { fovSetting, hdrSliderFields, percentageKeys, titleSwitchOff } from './c
 import { setNotice } from './feedback'
 import { setLanguage, t } from './i18n'
 import { type ModChange } from './mods'
+import { inviteAfterPlay } from './portwatch-invite'
 import { firstRunProcessChanged, runFirstRunAction } from './pages/first-run'
 import { chooseFirstLook } from './graphics-presets'
 import { finishPlaySession } from './play-coach'
@@ -446,6 +447,7 @@ async function refreshSetup(): Promise<void> {
 
 function handleProcessStatus(payload: DiagnosticStatus): void {
   const wasActive = !!state.process?.active
+  const began = state.telemetry.startedAt
   state.process = payload
   if (state.tab === 'Mods' && wasActive !== state.process.active) renderPane()
   if (state.process.active && !wasActive) {
@@ -472,6 +474,7 @@ function handleProcessStatus(payload: DiagnosticStatus): void {
       }
       if (state.tab === 'Saves') void refreshSaveSources()
       void finishPlaySession(state.process)
+      if (wasActive && began && !state.process.failed && !state.process.crash) inviteAfterPlay(Date.now() - began)
       void refreshBindings()
     }
   }

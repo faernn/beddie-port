@@ -313,6 +313,7 @@ function renderPlay(): string {
       </div>
 
       <div class="callout play-advice" id="play-advice" hidden></div>
+      <div class="callout play-advice" id="portwatch-invite" hidden></div>
       ${!setup ? `<section class="quick-card" aria-label="${tx('Quick graphics settings')}">
         <span id="settings-sync-pill" class="sync-pill" role="status" hidden></span>
         <div id="quick-graphics-body">${renderQuickGraphicsInner()}</div>
