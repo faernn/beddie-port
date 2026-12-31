@@ -15,6 +15,8 @@ use layout::Layout;
 pub struct PerfView {
     /// The version of the `vodka.exe` that runs.
     pub version: String,
+    /// Beddie: how far a PortWatch recording is ([`crate::recording::note`]), beside the panel's name; empty: none runs.
+    pub note: String,
     /// The title's own frames a second, over the last second.
     pub fps: Option<f32>,
     pub frame_ms: Option<f32>,
@@ -223,10 +225,27 @@ mod tests {
     }
 
     #[test]
+    fn a_recordings_line_stands_in_the_header_and_moves_nothing() {
+        let plain = PerfView { fps: Some(60.0), frames_ms: vec![16.0; 60], full: Some(Box::default()), ..Default::default() };
+        let said = PerfView { note: "PortWatch 1/2  ~4:40".into(), ..plain.clone() };
+        assert_eq!(plain.size(), said.size());
+        let (a, b) = (plain.draw(&Theme::EMBER, 1.0), said.draw(&Theme::EMBER, 1.0));
+        let changed: Vec<usize> = (0..a.pixels.len()).filter(|&i| a.pixels[i] != b.pixels[i]).collect();
+        assert!(!changed.is_empty());
+        // Right of the name, above the line under the header.
+        assert!(changed.iter().all(|i| i / (a.width as usize) < 34 && i % (a.width as usize) > 100), "{:?}", changed.last());
+        // It has room, so nothing of it is cut off, also in the small panel.
+        use crate::text::{fit, measure, Face, TextStyle};
+        let room = 280.0 - 2.0 * super::layout::PAD - 20.0 - measure("Beddie", TextStyle::new(Face::ItalicBlack, 15.0));
+        assert_eq!(fit(&said.note, super::layout::VALUE, room), said.note);
+    }
+
+    #[test]
     fn extremes_and_long_text_render() {
         let long = "A very long name × ".repeat(20);
         let v = PerfView {
             version: long.clone(),
+            note: long.clone(),
             fps: Some(f32::MAX),
             frame_ms: Some(f32::INFINITY),
             frame_generation: Some(FrameGeneration { backend: long.clone(), ratio: 4.0, fps: 9999.0 }),

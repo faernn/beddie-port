@@ -51,7 +51,7 @@ impl<'a> Layout<'a> {
         let full = view.full.as_deref();
         let width = if full.is_some() { 316.0 } else { 280.0 };
         let mut layout = Self { size: Size::new(width, 0.0), blocks: Vec::with_capacity(20) };
-        layout.push(12.0, ROW, Block::Header(&view.version));
+        layout.push(12.0, ROW, Block::Header(&view.note));
         let fg = view.frame_generation.as_ref();
         if let Some(displayed) = fg.map(|f| f.fps).or(view.fps) {
             layout.push(8.0, 40.0, Block::Rate { displayed, real: fg.and(view.fps) });

@@ -777,6 +777,7 @@ mod sampler {
             let rate = self.rate();
             PerfView {
                 version: overlay::version().into(),
+                note: larp_overlay::recording::note(),
                 fps: rate.map(|(fps, _)| fps as f32),
                 frame_ms: rate.map(|(_, ms)| ms),
                 frames_ms: self.times.iter().copied().collect(),

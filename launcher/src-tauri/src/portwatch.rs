@@ -46,7 +46,12 @@ const NATIVE_ARG: &str = "portwatch-native";
 #[cfg(windows)]
 const NATIVE_WHY: &str = "native-not-started.txt";
 /// What [`environment`] says of the mods goes before the player's choice.
-const OURS: [&str; 4] = ["LARP_MODS_DIR", "LARP_MODS_DIR_ONLY", "LARP_NO_MODS", "LARP_XESS_FG"];
+const OURS: [&str; 6] = ["LARP_MODS_DIR", "LARP_MODS_DIR_ONLY", "LARP_NO_MODS", "LARP_XESS_FG", "LARP_PERF_OVERLAY", NOTE];
+
+/// The file whose line the figures' panel in the game shows (`larp_overlay::recording`).
+const NOTE: &str = "LARP_RECORDING_NOTE";
+/// What one flight takes with the wait before it. Not measured: a flight is 60 s, and the wait depends on the PC.
+const FLIGHT: u64 = 75;
 
 const NOT_LOADED: &str = "VIrage did not load in the game.";
 
@@ -247,7 +252,7 @@ fn plan(config: &Config, data: &Path) -> Result<(Config, Values)> {
 }
 
 /// What VIrage and the core read from the game's environment.
-fn environment(game: &mut Command, mods: &Path, session: &Path, manifest: &Path) {
+fn environment(game: &mut Command, mods: &Path, session: &Path, manifest: &Path, note: &Path) {
     // A shell's own VIrage or upscaler variables would change the test.
     for (name, _) in std::env::vars_os() {
         let upper = name.to_string_lossy().to_ascii_uppercase();
@@ -267,7 +272,10 @@ fn environment(game: &mut Command, mods: &Path, session: &Path, manifest: &Path)
         .env("VIRAGE_WARMUP_RUNS", "1")
         .env("VIRAGE_SERIES_DIR", session)
         .env("BENCHMARK_RUN_DIR", session)
-        .env("BENCHMARK_PORT_MANIFEST", manifest);
+        .env("BENCHMARK_PORT_MANIFEST", manifest)
+        // (PortWatch wants the frame rate on its pictures, and the native engine does not know "full".)
+        .env("LARP_PERF_OVERLAY", "1")
+        .env(NOTE, note);
 }
 
 /// The folder of pass `number`, once VIrage has made it.
@@ -283,6 +291,24 @@ fn pass(session: &Path, number: u8) -> Option<PathBuf> {
 /// The second pass is whole and VIrage has gone on to the third.
 fn enough(session: &Path) -> bool {
     pass(session, 3).is_some() && pass(session, 2).is_some_and(|dir| dir.join("series_summary.json").is_file())
+}
+
+/// How many of the four flights are over: a prewarm and a measured one at each of the two places. None: the game still loads.
+fn flights(session: &Path) -> Option<u8> {
+    let warm = |dir: &Path| u8::from(dir.join("prewarm.json").is_file());
+    match (pass(session, 1), pass(session, 2)) {
+        (_, Some(second)) => Some(2 + warm(&second)),
+        (Some(first), None) => Some(warm(&first)),
+        (None, None) => None,
+    }
+}
+
+/// The line in the game: the place, and about how long it still takes. It changes every ten seconds only, so that
+/// hardly anything is drawn anew for it. `since`: seconds since the flight began.
+fn note(flight: u8, since: u64) -> String {
+    let left = u64::from(3 - flight.min(3)) * FLIGHT + FLIGHT.saturating_sub(since).max(10);
+    let left = left.div_ceil(10) * 10;
+    format!("PortWatch {}/2  ~{}:{:02}", flight / 2 + 1, left / 60, left % 60)
 }
 
 /// The numbers of the measured run, or why PortWatch would refuse it.
@@ -409,12 +435,14 @@ pub fn record(base: &Path, config: &Config, native: bool, control: &Control, can
     } else {
         crate::process::benchmark_command(config)?
     };
-    environment(&mut game, &mods, &session, &port);
+    let line = data.path().join("portwatch-note.txt");
+    environment(&mut game, &mods, &session, &port, &line);
     game.stdin(std::process::Stdio::null())
         .stdout(File::create(folder.join(if native { "start.log" } else { "game.log" }))?)
         .stderr(File::create(folder.join("game-errors.log"))?);
     let begun = std::time::Instant::now();
     let mut late = false;
+    let (mut flight, mut said) = ((None, begun), String::new());
     let ended = crate::benchmark::supervise(game, cancel, || {
         control.set(if pass(&session, 2).is_some() {
             "pass2"
@@ -423,6 +451,15 @@ pub fn record(base: &Path, config: &Config, native: bool, control: &Control, can
         } else {
             "start"
         });
+        let now = flights(&session);
+        if now != flight.0 {
+            flight = (now, std::time::Instant::now());
+        }
+        let text = now.map(|n| note(n, flight.1.elapsed().as_secs())).unwrap_or_default();
+        // (Without it the recording is as good.)
+        if text != said && settings::atomic_write(&line, text.as_bytes()).is_ok() {
+            said = text;
+        }
         late = begun.elapsed() > LIMIT;
         late || enough(&session)
     });
@@ -516,12 +553,38 @@ mod tests {
     fn the_game_gets_the_preset_and_virages_mod_alone() {
         let mut game = Command::new("vodka.exe");
         game.env("LARP_NO_MODS", "1").env("LARP_MODS_DIR", "player");
-        environment(&mut game, Path::new("mods"), Path::new("session"), Path::new("port.json"));
+        environment(&mut game, Path::new("mods"), Path::new("session"), Path::new("port.json"), Path::new("note.txt"));
         let of = |name: &str| game.get_envs().find(|(k, _)| *k == name).and_then(|(_, v)| v).and_then(|v| v.to_str());
         assert_eq!(of("VIRAGE_PRESET"), Some("portwatch-series-s"));
         assert_eq!((of("VIRAGE_AUTO"), of("VIRAGE_EXIT")), (Some("1"), Some("1")));
         assert_eq!((of("LARP_MODS_DIR"), of("LARP_MODS_DIR_ONLY")), (Some("mods"), Some("1")));
         assert_eq!((of("LARP_NO_MODS"), of("LARP_XESS_FG")), (None, Some("0")));
+        assert_eq!((of("LARP_PERF_OVERLAY"), of(NOTE)), (Some("1"), Some("note.txt")));
+    }
+
+    #[test]
+    fn the_line_in_the_game_counts_down_over_both_places() {
+        let root = tempfile::tempdir().unwrap();
+        let (first, second) = (root.path().join("pass_01_a"), root.path().join("pass_02_b"));
+        assert_eq!(flights(root.path()), None);
+        fs::create_dir(&first).unwrap();
+        assert_eq!(flights(root.path()), Some(0));
+        write(&first, "prewarm.json", "{}");
+        assert_eq!(flights(root.path()), Some(1));
+        fs::create_dir(&second).unwrap();
+        assert_eq!(flights(root.path()), Some(2));
+        write(&second, "prewarm.json", "{}");
+        assert_eq!(flights(root.path()), Some(3));
+
+        assert_eq!(note(0, 0), "PortWatch 1/2  ~5:00");
+        assert_eq!(note(1, 0), "PortWatch 1/2  ~3:50");
+        assert_eq!(note(2, 30), "PortWatch 2/2  ~2:00");
+        // A slow PC: it waits, and never says that it is over.
+        assert_eq!(note(3, 900), "PortWatch 2/2  ~0:10");
+        // What the game takes of it (`larp_overlay::recording`).
+        assert!((0..4).all(|n| (0..200).all(|s| note(n, s).len() <= 32)));
+        let lines: std::collections::BTreeSet<_> = (0..60).map(|s| note(3, s)).collect();
+        assert!(lines.len() <= 7, "{lines:?}");
     }
 
     #[test]

@@ -15,6 +15,7 @@ pub mod geometry;
 pub mod notice;
 pub mod pad;
 pub mod perf;
+pub mod recording;
 pub mod settings;
 pub mod text;
 pub mod theme;

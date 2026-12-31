@@ -23,6 +23,7 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 - [x] Hazırlık ekranı yeni tasarımda: Oyna düğmesi ilerleme çubuğuna dönüşür, üstünde kalan süre, geçen süre ve shader sayısı
 - [x] Native 6/8 GB için bir tur daha (`TUR-9.md`): önceden sezme, eksik kadar geri çekilme, daha sıkı doku blokları
 - [x] Launcher'da "6/8 GB ekran kartı modu (deneysel)" ayarı (Ayarlar > Kalite ve oyun dünyası), varsayılan kapalı
+- [x] Portwatch kaydında F9 panelinin başlığında bölüm ve yaklaşık kalan süre (oyunda denenmedi)
 
 `LARP_BEDDIE_NATIVE=1` klasik motordaki altı parçayı birden açar. Bir parçayı ayrı kapatmak için onun adını `0` yap (örnek: `LARP_BEDDIE_CORES=0`). Hepsi varsayılan kapalı.
 

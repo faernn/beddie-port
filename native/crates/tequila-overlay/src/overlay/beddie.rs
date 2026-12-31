@@ -250,6 +250,7 @@ pub(super) fn perf_view(is: &PerfSnapshot, frames_ms: Vec<f32>) -> PerfView {
     });
     PerfView {
         version: version().into(),
+        note: larp_overlay::recording::note(),
         fps: is.fps,
         frame_ms: is.frame_ms,
         frames_ms,
