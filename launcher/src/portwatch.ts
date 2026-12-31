@@ -110,7 +110,8 @@ export async function openPortwatch(): Promise<void> {
     await invoke('open_link', { name: 'portwatch' })
     return
   }
-  if (!open) {
+  // A closed one hears of it a moment later: the result needs a new one.
+  if (!open?.open) {
     const dialog = document.createElement('dialog')
     dialog.className = 'save-confirm'
     dialog.setAttribute('aria-labelledby', 'portwatch-heading')
@@ -127,10 +128,8 @@ export async function openPortwatch(): Promise<void> {
       if (open === dialog) open = undefined
     }, { once: true })
     open = dialog
-    await draw()
     document.body.append(dialog)
     dialog.showModal()
-  } else {
-    await draw()
   }
+  await draw()
 }
