@@ -18,6 +18,8 @@
 
 **Portwatch daveti (launcher).** En az 10 dakika süren ve hatasız biten bir oyundan sonra Oyna sayfasında test kaydı almayı öneren bir satır çıkar. Klasik ve native için çalışır. "Şimdi değil" 1 hafta susturur, "Bir daha gösterme" kapatır; bu sürümle kayıt alan yeni sürüme kadar görmez. Kendiliğinden hiçbir şey gönderilmez. Gerçek oyundan sonra denenmedi.
 
+**Beddie Portwatch kutusu (launcher).** Oyna sayfasında Hız, Görüntü ve VRAM'in yanında. Test yoksa "Beddie'ye destek ol: sonucunu paylaş", varsa son testin FPS'i yazar; yeni sürümde yeniden denemeyi önerir. Tıklayınca Portwatch penceresi açılır.
+
 ## 2.4.1 - Portwatch kaydı, native ve FSR düzeltmeleri
 
 **Beddie Portwatch düğmesi:** Beddie Fluxer düğmesinin üstünde. PortWatch'ın istediği test kaydını resmî VIrage 1.1.1 ile alır (ilk kullanımda GitHub'dan iner, özeti denetlenir), ZIP yapar ve sayfayı Beddie seçili olarak açar. Series S, 1080p, ışın izleme açık, kare üretimi kapalı; oyuncunun ayarları, kayıtları ve modları kullanılmaz. Kayıttan önce klasik mi Native mi diye sorar. Kayıt sürerken oyundaki F9 paneli kaçıncı bölümde olduğunu ve yaklaşık kalan süreyi yazar. ZIP'i sayfada oyuncu seçer, Beddie hiçbir şey göndermez. Oyunda denenmedi.

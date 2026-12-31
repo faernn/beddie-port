@@ -82,7 +82,7 @@ async function record(native: boolean): Promise<void> {
   void draw().catch(() => undefined)
   try {
     const made = await invoke<Recording | null>('portwatch_record', { config: state.config, native })
-    if (made) testedHere()
+    if (made) testedHere(made)
     outcome = made
       ? { text: t('The recording is ready: {0} FPS on average, 1% low {1}.', made.average.toFixed(1), made.low.toFixed(1)) }
       : { text: t('Recording stopped.') }

@@ -5,6 +5,7 @@ import { graphicsPresets, matchesPreset, presetOverrides } from '../graphics-pre
 import { getLanguage, t } from '../i18n'
 import { beginPlaySession, readPlaySession, updatePlayAdvice } from '../play-coach'
 import { playtimeText } from '../playtime'
+import { renderPortwatchBox } from '../portwatch-invite'
 import {
   compactGpuName,
   displayChoice,
@@ -239,6 +240,7 @@ function renderPresetCards(): string {
     <div class="look-meters">
       ${level ? renderLevel('Speed', level.speed) + renderLevel('Picture', level.picture) : ''}
       ${renderMeasuredVram(true)}
+      ${renderPortwatchBox()}
     </div>
   </div>`
 }

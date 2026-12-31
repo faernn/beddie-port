@@ -1155,6 +1155,40 @@ html[dir="rtl"] :is(.top-tab, .look-name, .look-card),
   font-weight: 600;
 }
 
+.look-meters > .portwatch-box {
+  gap: 9px;
+  border-inline-start: 1px solid var(--row-line);
+  border-start-end-radius: 11px;
+  border-end-end-radius: 11px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+}
+
+.portwatch-box:hover {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+.portwatch-box strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.portwatch-box svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
 .look-level {
   height: 9px;
   border-radius: 5px;
