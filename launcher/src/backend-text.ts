@@ -3,6 +3,7 @@ import { getLanguage, t } from './i18n'
 // The native launcher sends these formatted status strings over IPC. Localize
 // known messages for display only; the diagnostic log still receives the original.
 const formattedMessages: readonly [RegExp, string][] = [
+  [/^The native engine could not start: ([\s\S]+)$/, 'The native engine could not start: {0}'],
   [/^The recording can't be used: (.+)$/, "The recording can't be used: {0}"],
   [/^The game closed before the recording was done\. Details are in the recording's folder\./, "The game closed before the recording was done. Details are in the recording's folder."],
   [/^VODKA could not resolve the import (\S+) \(0xC0000409\)\. See launcher\.log for details\.$/, 'VODKA could not resolve the import {0} (0xC0000409). See launcher.log for details.'],

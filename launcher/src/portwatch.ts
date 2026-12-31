@@ -22,17 +22,24 @@ const STAGES: Record<Status['stage'], string> = {
 let open: HTMLDialogElement | undefined
 let recording = false
 let stopping = false
+/** The player is asked which engine the test is of. */
+let choosing = false
 /** What the last recording came to, until the next one. */
 let outcome: { text: string; error?: boolean } | undefined
 
 const button = (action: string, label: string, primary = false): string =>
   `<button type="button" class="btn sm${primary ? ' primary' : ''}" data-portwatch="${action}"><span>${tx(label)}</span></button>`
 
-export function portwatchBody(status: Status, running: boolean, ending: boolean, result?: { text: string; error?: boolean }): string {
+export function portwatchBody(status: Status, running: boolean, ending: boolean, result?: { text: string; error?: boolean }, choice = false): string {
   if (running) {
     return `<p role="status">${tx(ending ? 'Stopping…' : STAGES[status.stage])}</p>
       <p>${tx("The first start can take longer while shaders are made. Don't use the PC during the recording. The game closes by itself.")}</p>
       <div class="version-actions">${button('close', 'Close')}${button('stop', 'Stop recording')}</div>`
+  }
+  if (choice) {
+    return `<p><strong>${tx('Which engine should the test run on?')}</strong></p>
+      <p>${tx('Native makes its files first if you have never started it. That can take long.')}</p>
+      <div class="version-actions">${button('back', 'Back')}${button('native', 'Native (experimental)')}${button('classic', 'Classic')}</div>`
   }
   // An older ZIP is not offered under a recording that failed.
   const ready = status.last && !result?.error
@@ -55,7 +62,7 @@ async function draw(): Promise<void> {
   if (!dialog) return
   const status = await invoke<Status>('portwatch_status')
   if (open !== dialog) return
-  const html = portwatchBody(status, recording || status.active, stopping, outcome)
+  const html = portwatchBody(status, recording || status.active, stopping, outcome, choosing)
   const body = dialog.querySelector<HTMLElement>('#portwatch-body')
   // The same text again would take the focus off a button.
   if (body && dialog.dataset.drawn !== html) {
@@ -64,15 +71,16 @@ async function draw(): Promise<void> {
   }
 }
 
-async function record(): Promise<void> {
+async function record(native: boolean): Promise<void> {
   if (recording) return
+  choosing = false
   recording = true
   stopping = false
   outcome = undefined
   const timer = window.setInterval(() => void draw().catch(() => undefined), 1500)
   void draw().catch(() => undefined)
   try {
-    const made = await invoke<Recording | null>('portwatch_record', { config: state.config })
+    const made = await invoke<Recording | null>('portwatch_record', { config: state.config, native })
     outcome = made
       ? { text: t('The recording is ready: {0} FPS on average, 1% low {1}.', made.average.toFixed(1), made.low.toFixed(1)) }
       : { text: t('Recording stopped.') }
@@ -100,7 +108,13 @@ async function act(name: string): Promise<void> {
       await invoke('portwatch_stop')
       await draw()
       break
-    case 'record': await record(); break
+    case 'record':
+    case 'back':
+      choosing = name === 'record'
+      await draw()
+      break
+    case 'classic':
+    case 'native': await record(name === 'native'); break
   }
 }
 
@@ -125,7 +139,10 @@ export async function openPortwatch(): Promise<void> {
     })
     dialog.addEventListener('close', () => {
       dialog.remove()
-      if (open === dialog) open = undefined
+      if (open === dialog) {
+        open = undefined
+        choosing = false
+      }
     }, { once: true })
     open = dialog
     document.body.append(dialog)

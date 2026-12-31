@@ -39,6 +39,15 @@ const DOWNLOAD_LIMIT: u64 = 64 * 1024 * 1024;
 const LIMIT: Duration = Duration::from_secs(90 * 60);
 
 const CLOSED: &str = "The game closed before the recording was done. Details are in the recording's folder.";
+/// A second instance of this program started so plays the native engine's part.
+#[cfg(windows)]
+const NATIVE_ARG: &str = "portwatch-native";
+/// In the recording's folder: why the native engine did not start.
+#[cfg(windows)]
+const NATIVE_WHY: &str = "native-not-started.txt";
+/// What [`environment`] says of the mods goes before the player's choice.
+const OURS: [&str; 4] = ["LARP_MODS_DIR", "LARP_MODS_DIR_ONLY", "LARP_NO_MODS", "LARP_XESS_FG"];
+
 const NOT_LOADED: &str = "VIrage did not load in the game.";
 
 /// What the page shows of a running recording.
@@ -314,7 +323,7 @@ fn pack(dir: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
-fn manifest(values: &Values) -> Value {
+fn manifest(values: &Values, native: bool) -> Value {
     let mut settings: BTreeMap<&str, &str> = values.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
     settings.insert("console", "series-s");
     settings.insert("resolution", "1920x1080");
@@ -323,13 +332,64 @@ fn manifest(values: &Values) -> Value {
         "port": "beddie-port",
         "version": crate::updater::CURRENT_VERSION,
         "settings": settings,
-        "info": { "engine": crate::updater::ENGINE_VERSION },
+        "info": { "engine": if native { "native".to_owned() } else { format!("classic {}", crate::updater::ENGINE_VERSION) } },
     })
+}
+
+/// The native engine's start stays in the process that asks for it until the
+/// game is over, so a recording has one of its own: `supervise` can end it
+/// with all it started. `plan` holds the recording's own configuration.
+#[cfg(windows)]
+fn native_command(config: &Config, plan: &Path, folder: &Path) -> Result<Command> {
+    settings::atomic_write(plan, &serde_json::to_vec(config)?)?;
+    let mut command = Command::new(std::env::current_exe()?);
+    command
+        .arg(NATIVE_ARG)
+        .args([plan, folder])
+        .env(crate::native::ENGINE, "native")
+        // Its log is `game-native.log` beside this one.
+        .env("LARP_LOG_FILE", folder.join("game.log"));
+    Ok(command)
+}
+
+fn keep_ours(env: &mut Vec<(std::ffi::OsString, Option<std::ffi::OsString>)>) {
+    env.retain(|(name, _)| !OURS.iter().any(|ours| name.eq_ignore_ascii_case(ours)));
+}
+
+/// The other side of [`native_command`]. Some(code): this start was one.
+#[cfg(windows)]
+pub fn subcommand() -> Option<i32> {
+    use crate::native;
+    let arguments: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let [name, plan, folder] = arguments.as_slice() else { return None };
+    if name.as_os_str() != NATIVE_ARG {
+        return None;
+    }
+    let play = || -> Result<i32> {
+        let config: Config = serde_json::from_slice(&fs::read(plan)?)?;
+        let game = config.paths.game_dir.join("game_scarlett_master.exe");
+        let (data, cache) = (config.paths.data_dir.clone(), config.paths.cache_dir.clone());
+        let launch = config.launch.clone();
+        let mut given = crate::process::native_launch(config);
+        keep_ours(&mut given.env);
+        Ok(match native::start(&native::Run::from_launcher(&game, &launch, &given), &data, &cache, folder) {
+            native::Start::Over(code) => code,
+            // No recording of the other engine under this one's name.
+            native::Start::Classic => match native::last_why() {
+                Some(why) => anyhow::bail!(why),
+                None => 0,
+            },
+        })
+    };
+    Some(play().unwrap_or_else(|why| {
+        let _ = fs::write(folder.join(NATIVE_WHY), format!("{why:#}"));
+        1
+    }))
 }
 
 /// Records and packs one test. None if the player stopped it.
 #[cfg(windows)]
-pub fn record(base: &Path, config: &Config, control: &Control, cancel: &CancellationToken) -> Result<Option<Recording>> {
+pub fn record(base: &Path, config: &Config, native: bool, control: &Control, cancel: &CancellationToken) -> Result<Option<Recording>> {
     config.validate()?;
     control.set("download");
     // Ordinary Win32 paths: the DLL wants a local drive's.
@@ -343,11 +403,15 @@ pub fn record(base: &Path, config: &Config, control: &Control, cancel: &Cancella
     let data = tempfile::tempdir_in(home(&base))?;
     let (config, values) = plan(config, data.path())?;
     let port = folder.join("port.json");
-    settings::atomic_write(&port, &serde_json::to_vec_pretty(&manifest(&values))?)?;
-    let mut game = crate::process::benchmark_command(config)?;
+    settings::atomic_write(&port, &serde_json::to_vec_pretty(&manifest(&values, native))?)?;
+    let mut game = if native {
+        native_command(&config, &data.path().join("portwatch-plan.json"), &folder)?
+    } else {
+        crate::process::benchmark_command(config)?
+    };
     environment(&mut game, &mods, &session, &port);
     game.stdin(std::process::Stdio::null())
-        .stdout(File::create(folder.join("game.log"))?)
+        .stdout(File::create(folder.join(if native { "start.log" } else { "game.log" }))?)
         .stderr(File::create(folder.join("game-errors.log"))?);
     let begun = std::time::Instant::now();
     let mut late = false;
@@ -367,6 +431,13 @@ pub fn record(base: &Path, config: &Config, control: &Control, cancel: &Cancella
     }
     let done = pass(&session, 2).filter(|dir| dir.join("series_summary.json").is_file());
     let Some(dir) = done else {
+        if let Ok(why) = fs::read_to_string(folder.join(NATIVE_WHY)) {
+            anyhow::bail!("The native engine could not start: {why}");
+        }
+        // The player left the native engine's own preparation window.
+        if native && !folder.join("game-native.log").is_file() && ended.is_ok() {
+            return Ok(None);
+        }
         ensure!(session.join("virage-loaded.txt").is_file(), "{NOT_LOADED}");
         ensure!(!late, "The recording took too long.");
         return Err(anyhow::anyhow!(match ended {
@@ -380,7 +451,7 @@ pub fn record(base: &Path, config: &Config, control: &Control, cancel: &Cancella
 }
 
 #[cfg(not(windows))]
-pub fn record(_: &Path, _: &Config, _: &Control, _: &CancellationToken) -> Result<Option<Recording>> {
+pub fn record(_: &Path, _: &Config, _: bool, _: &Control, _: &CancellationToken) -> Result<Option<Recording>> {
     anyhow::bail!("VIrage requires Windows");
 }
 
@@ -451,6 +522,31 @@ mod tests {
         assert_eq!((of("VIRAGE_AUTO"), of("VIRAGE_EXIT")), (Some("1"), Some("1")));
         assert_eq!((of("LARP_MODS_DIR"), of("LARP_MODS_DIR_ONLY")), (Some("mods"), Some("1")));
         assert_eq!((of("LARP_NO_MODS"), of("LARP_XESS_FG")), (None, Some("0")));
+    }
+
+    #[test]
+    fn the_players_mods_do_not_come_back_with_the_native_engine() {
+        let pair = |name: &str| (name.into(), Some("1".into()));
+        let mut env = vec![pair("LARP_MODS_DIR"), pair("LARP_NO_MODS"), pair("larp_xess_fg"), pair("LARP_CONSOLE")];
+        keep_ours(&mut env);
+        assert_eq!(env, [pair("LARP_CONSOLE")]);
+        let values = Values::new();
+        assert_eq!(manifest(&values, true)["info"]["engine"], "native");
+        assert!(manifest(&values, false)["info"]["engine"].as_str().unwrap().starts_with("classic "));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_native_part_gets_the_plan_whole_and_its_own_log() {
+        let root = tempfile::tempdir().unwrap();
+        let mut config = Config::default();
+        config.launch.console = "series-s".into();
+        let plan = root.path().join("plan.json");
+        let command = native_command(&config, &plan, root.path()).unwrap();
+        assert_eq!(command.get_args().collect::<Vec<_>>(), [NATIVE_ARG.as_ref(), plan.as_os_str(), root.path().as_os_str()]);
+        assert_eq!(serde_json::from_slice::<Config>(&fs::read(&plan).unwrap()).unwrap(), config);
+        let log = command.get_envs().find(|(name, _)| *name == "LARP_LOG_FILE").unwrap().1.unwrap();
+        assert_eq!(Path::new(log), root.path().join("game.log"));
     }
 
     #[test]

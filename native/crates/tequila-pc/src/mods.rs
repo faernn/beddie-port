@@ -246,19 +246,23 @@ fn load_proxies(home: Option<&Path>, program: &Path) {
 }
 
 /// Loads a `winmm.dll` proxy, then the `.dll` and `.asi` mods ([`dirs_of`], [`load_folders`]), these unless `LARP_NO_MODS=1`.
+///
+/// `LARP_MODS_DIR_ONLY=1` with a `LARP_MODS_DIR`, as for the classic engine: that folder alone, and no proxy of the player's (a test with VIrage).
 pub fn load_mods() {
     let program = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.to_owned()));
     let folder = |variable: &str| std::env::var_os(variable).filter(|value| !value.is_empty()).map(PathBuf::from);
     let _name = host_name::apply();
     let home = home();
-    if let Some(program) = &program {
+    let named = folder("LARP_MODS_DIR");
+    let only = std::env::var("LARP_MODS_DIR_ONLY").is_ok_and(|v| v.trim() == "1") && named.is_some();
+    if let Some(program) = program.as_ref().filter(|_| !only) {
         load_proxies(home.as_deref(), program);
     }
     if larp_modman::env_off() {
         tracing::info!("mods: off (LARP_NO_MODS=1)");
         return;
     }
-    let dirs = dirs_of(folder("LARP_MODS_DIR"), home.as_deref(), program.as_deref());
+    let dirs = if only { named.into_iter().collect() } else { dirs_of(named, home.as_deref(), program.as_deref()) };
     let there: Vec<String> = dirs.iter().filter(|dir| dir.is_dir()).map(|dir| dir.display().to_string()).collect();
     tracing::info!("mods: folders read: {}", if there.is_empty() { "none is there".to_owned() } else { there.join(", ") });
     let mut loaded = Vec::new();

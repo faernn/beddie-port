@@ -1091,7 +1091,7 @@ fn main() {
     // `native/making.rs::all`, `native/prepare.rs`); answer and exit, before
     // any window or single-instance forwarding.
     #[cfg(windows)]
-    if let Some(code) = native::subcommand() {
+    if let Some(code) = native::subcommand().or_else(portwatch::subcommand) {
         if code != 0 {
             std::process::exit(code);
         }
@@ -1333,7 +1333,7 @@ fn portwatch_status(state: State<'_, Launcher>) -> portwatch::Status {
 }
 
 #[tauri::command]
-async fn portwatch_record(state: State<'_, Launcher>, config: Config) -> Reply<Option<portwatch::Recording>> {
+async fn portwatch_record(state: State<'_, Launcher>, config: Config, native: bool) -> Reply<Option<portwatch::Recording>> {
     let state = state.inner().clone();
     async_runtime::spawn_blocking(move || {
         let (_operation, settings) =
@@ -1343,7 +1343,7 @@ async fn portwatch_record(state: State<'_, Launcher>, config: Config) -> Reply<O
             return Err("Close the game before starting VIrage.".into());
         }
         let (_active, cancel) = state.portwatch.begin();
-        reply(portwatch::record(&state.base, &config, &state.portwatch, &cancel))
+        reply(portwatch::record(&state.base, &config, native, &state.portwatch, &cancel))
     })
     .await
     .map_err(|error| error.to_string())?
