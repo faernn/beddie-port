@@ -427,6 +427,8 @@ pub fn record(base: &Path, config: &Config, native: bool, control: &Control, can
     let session = folder.join("session");
     fs::create_dir_all(&session)?;
     let data = tempfile::tempdir_in(home(&base))?;
+    // How this PC's card gives its memory: the recording's own settings do not say it.
+    let cvv = native && crate::native::cvv(&config.paths.data_dir);
     let (config, values) = plan(config, data.path())?;
     let port = folder.join("port.json");
     settings::atomic_write(&port, &serde_json::to_vec_pretty(&manifest(&values, native))?)?;
@@ -435,6 +437,9 @@ pub fn record(base: &Path, config: &Config, native: bool, control: &Control, can
     } else {
         crate::process::benchmark_command(config)?
     };
+    if cvv {
+        game.env("LARP_CVV", "1");
+    }
     let line = data.path().join("portwatch-note.txt");
     environment(&mut game, &mods, &session, &port, &line);
     game.stdin(std::process::Stdio::null())

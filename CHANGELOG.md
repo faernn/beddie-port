@@ -1,3 +1,7 @@
+## Yayımlanmadı
+
+**Native `nvapi_cvv = on` satırını görmüyordu:** Launcher'ın kart denetimi ayarı `7952987A\storage\settings.ini` içinde arıyordu, Beddie'nin dosyası ise `7952987A\settings.ini`. Resizable BAR açık olan bir RTX 3080 bu yüzden klasik motora düşüyordu. Artık doğru dosya okunur, Portwatch'ın native kaydı da bu seçimi alır. Gerçek kartta denenmedi. 2.4.1'de geçici çözüm: `LARP_CVV=1` ortam değişkeni.
+
 ## 2.4.1 - Portwatch kaydı, native ve FSR düzeltmeleri
 
 **Beddie Portwatch düğmesi:** Beddie Fluxer düğmesinin üstünde. PortWatch'ın istediği test kaydını resmî VIrage 1.1.1 ile alır (ilk kullanımda GitHub'dan iner, özeti denetlenir), ZIP yapar ve sayfayı Beddie seçili olarak açar. Series S, 1080p, ışın izleme açık, kare üretimi kapalı; oyuncunun ayarları, kayıtları ve modları kullanılmaz. Kayıttan önce klasik mi Native mi diye sorar. Kayıt sürerken oyundaki F9 paneli kaçıncı bölümde olduğunu ve yaklaşık kalan süreyi yazar. ZIP'i sayfada oyuncu seçer, Beddie hiçbir şey göndermez. Oyunda denenmedi.

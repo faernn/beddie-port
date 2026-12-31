@@ -55,11 +55,15 @@ pub(crate) struct Config {
     data_dir: PathBuf,
 }
 
-/// Beddie: the game's own settings file — `<data>/<title>/storage/settings.ini`,
-/// our save layout's (`save_import::TITLE`), where Tequila read the same through
-/// the manifest.
+/// Beddie: the game's own settings file, the one the launcher and the native program (`start.rs`'s `Folders`) read and write.
 fn settings_file(data_dir: &Path) -> PathBuf {
-    data_dir.join(crate::save_import::TITLE).join("storage").join("settings.ini")
+    crate::settings::path(data_dir)
+}
+
+/// Whether the player lets NVIDIA's driver give the card's memory that Windows does not (`nvapi_cvv`; the environment goes first).
+pub(crate) fn cvv(data_dir: &Path) -> bool {
+    let given = std::env::var("LARP_CVV").ok().filter(|v| !v.trim().is_empty());
+    is_on(given.or_else(|| kept(&settings_file(data_dir), "nvapi_cvv")).as_deref())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -216,7 +220,7 @@ fn choose(run: &Run, data_dir: &Path, cache_dir: &Path, logs: &Path) -> Result<S
     let title = run.game.parent().context("the game's folder")?;
     let asked = |variable: &str, file: &Path, key: &str| std::env::var(variable).ok().filter(|v| !v.trim().is_empty()).or_else(|| kept(file, key));
     let threads = threads(asked("LARP_PRELOAD_JOBS", &menu, "preload_workers").as_deref());
-    let cvv = is_on(asked("LARP_CVV", &settings, "nvapi_cvv").as_deref());
+    let cvv = cvv(data_dir);
     let own = std::env::var_os("LARP_LOG_FILE").map(PathBuf::from).filter(|log| log.is_absolute());
     let logs = Logs { log: log_beside(own.as_deref().unwrap_or(&logs.join("beddie.log"))), said_here: own.is_none() };
     let start = Native { run, title, beside: &beside, folder: &folder, logs: &logs, config: &config, threads, cvv };
@@ -763,6 +767,23 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn the_card_check_reads_the_players_own_settings_file() {
+        let at = Scratch::new("cvv");
+        assert!(!cvv(&at.0));
+        // As an RTX 3080's owner had it: written by hand under the launcher's own lines.
+        let file = crate::settings::path(&at.0);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "[picture]\r\nframe_rate = 40\r\nmotion_blur = off\r\nnvapi_cvv = on\r\n\r\n[untested]\r\n").unwrap();
+        assert!(cvv(&at.0));
+        // What the launcher saves later leaves the line there.
+        let more = [("frame_rate".to_owned(), "60".to_owned())].into_iter().collect();
+        crate::settings::save(&at.0, &more).unwrap();
+        assert!(cvv(&at.0));
+        std::fs::write(&file, "[picture]\nnvapi_cvv = off\n").unwrap();
+        assert!(!cvv(&at.0));
     }
 
     #[test]

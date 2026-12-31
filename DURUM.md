@@ -77,6 +77,7 @@ Günlükten: 26,5 gerçek FPS, 11,6 uzun kare/dk (50 ms ve olağanın 1,5 katı 
 - [x] Deneme paketi `Beddie-2.4.1-test.zip` derlendi (Portwatch kaydı, FSR düzeltmesi, native günlüğü); Windows'ta denenmedi.
 
 - [x] 2.4.1 yayım için hazırlandı (`main`, `Beddie-win64.zip`). İçindeki yenilikler gerçek oyunda denenmedi.
+- [x] Native kart denetimi `nvapi_cvv` satırını artık doğru `settings.ini`'den okuyor (RTX 3080 bildirimi). Yalnız yerelde, 2.4.1'de yok; gerçek kartta denenmedi.
 
 ## Sıradaki adım
 Yukarıdaki üç madde.
