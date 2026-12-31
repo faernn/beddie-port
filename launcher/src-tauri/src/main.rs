@@ -812,6 +812,7 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("report-issue", diagnostics::ISSUE_URL),
     ("website", "https://vodka.build/"),
     ("fluxer", "https://fluxer.gg/yPhZRkvX"),
+    ("portwatch", "https://portwatch-vi.xyz/lab/#report/beddie-port"),
     ("kofi", "https://ko-fi.com/skuza"),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),

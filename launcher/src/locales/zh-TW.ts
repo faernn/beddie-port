@@ -841,6 +841,7 @@ export default {
   "Interface size": "介面縮放",
   "Invalid path": "無效路徑",
   "Invert Y-Axis": "反轉 Y 軸",
+  "Report a test on PortWatch": "在 PortWatch 上回報測試",
   "Join Fluxer": "加入 Fluxer",
   "Join the VODKA server on Fluxer": "加入 Fluxer 上的 VODKA 伺服器",
   "Jump / Climb / Boat Jump": "跳躍 / 攀爬 / 船隻躍起",

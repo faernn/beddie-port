@@ -494,6 +494,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'native-play':
       await nativePlay()
       break
+    case 'open-portwatch':
+      await invoke<void>('open_link', { name: 'portwatch' })
+      break
     case 'join-fluxer':
       await invoke<void>('open_link', { name: 'fluxer' })
       break
@@ -789,7 +792,10 @@ function mountShell(): void {
       <div class="foot">
         <span class="foot-pc" id="foot-pc"></span>
         <div class="foot-quick" id="foot-quick" role="group" aria-label="${tx('Quick graphics settings')}" hidden></div>
-        <button type="button" class="fluxer-join" data-action="join-fluxer" id="fluxer-join" title="${tx('Join Fluxer')}">${icons.fluxer}<span>Beddie Fluxer</span></button>
+        <div class="foot-links">
+          <button type="button" class="fluxer-join" data-action="open-portwatch" id="open-portwatch" title="${tx('Report a test on PortWatch')}">${icons.portwatch}<span>Beddie Portwatch</span></button>
+          <button type="button" class="fluxer-join" data-action="join-fluxer" id="fluxer-join" title="${tx('Join Fluxer')}">${icons.fluxer}<span>Beddie Fluxer</span></button>
+        </div>
         ${actionbar()}
       </div>
       <div class="update-banner" id="update-progress" role="status" hidden></div>

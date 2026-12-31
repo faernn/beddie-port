@@ -1,5 +1,7 @@
 ## Yayımlanmadı
 
+**Beddie Portwatch düğmesi:** Beddie Fluxer düğmesinin üstünde. PortWatch'ın test bildirme sayfasını Beddie seçili olarak tarayıcıda açar. Günlük eklemez: sayfa VIrage kaydı istiyor ve dışarıdan dosya almıyor.
+
 **FSR kare üretiminde çökme:** Klasik motorda FSR kare üretimi açıkken oyun dünya yüklenince `DXGI_ERROR_ACCESS_DENIED (0x887A002B)` ile kapanıyordu (RX 6600 günlüğü). Pencereye başka bir kuyruktan yazılıyordu. Ayrı sunum kuyruğu artık kapalı gelir (`LARP_PRESENT_QUEUE=fsr` açar).
 
 **Native günlüğü launcher'ın klasöründe:** Günlük klasörünü aç düğmesinin açtığı yerde `beddie-native.log`. Önceki oturumunki `beddie-native-previous.log` olarak kalır, yeniden başlatınca silinmez. `launcher.log` da native'in başladığını, nasıl bittiğini veya neden klasik motora geçildiğini yazar.

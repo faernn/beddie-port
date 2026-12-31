@@ -846,6 +846,7 @@ export default {
   "Interface size": "Масштаб интерфейса",
   "Invalid path": "Неверный путь",
   "Invert Y-Axis": "Инверсия оси Y",
+  "Report a test on PortWatch": "Сообщить о тесте на PortWatch",
   "Join Fluxer": "VODKA в Fluxer",
   "Join the VODKA server on Fluxer": "Присоединиться к серверу VODKA в Fluxer",
   "Jump / Climb / Boat Jump": "Прыжок / Подъём / Прыжок на лодке",

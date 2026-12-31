@@ -762,6 +762,7 @@ export default {
   "Interface size": "حجم الواجهة",
   "Invalid path": "مسار غير صالح",
   "Invert Y-Axis": "عكس المحور Y",
+  "Report a test on PortWatch": "الإبلاغ عن اختبار على PortWatch",
   "Join Fluxer": "الانضمام إلى Fluxer",
   "Join the VODKA server on Fluxer": "انضم إلى خادم VODKA على Fluxer",
   "Jump / Climb / Boat Jump": "قفز / تسلّق / قفز بالقارب",

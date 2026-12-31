@@ -700,6 +700,7 @@ export default {
   "Interface size": "インターフェースのサイズ",
   "Invalid path": "無効なパス",
   "Invert Y-Axis": "Y 軸を反転",
+  "Report a test on PortWatch": "PortWatch でテストを報告",
   "Join Fluxer": "Fluxer に参加",
   "Join the VODKA server on Fluxer": "Fluxer の VODKA サーバーに参加",
   "Jump / Climb / Boat Jump": "ジャンプ / よじ登る / ボートジャンプ",

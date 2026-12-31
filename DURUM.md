@@ -66,6 +66,9 @@ Günlükten: 26,5 gerçek FPS, 11,6 uzun kare/dk (50 ms ve olağanın 1,5 katı 
 - [ ] Kart belleği kullanımı ayrılan sınırın üstünde (5,2-5,8 / 5,15 GiB): kalan uzun karelere etkisi ölçülmeli.
 - [x] Launcher'daki Günlükler düğmesinin klasöründe artık native günlüğü de var: `beddie-native.log`, `beddie-native-previous.log`, `beddie-native-pipelines.log`, `launcher.log` içinde `[native]` satırları. Oyunda denenmedi, 2.4.0'da yok.
 - [ ] Listesiz ilk oturumda `Programs::keep` on binlerce pipeline'ı oyun sırasında derliyor.
+- [x] Klasik motorda FSR kare üretimi çökmesi (`DXGI_ERROR_ACCESS_DENIED`) düzeltildi; gerçek kartta denenmedi, 2.4.0'da yok.
+- [x] Beddie Portwatch düğmesi eklendi (Fluxer'ın üstünde); tarayıcıda sahte verilerle görüldü, Windows'ta tıklanmadı.
+- [ ] İçteki ölçüm aracı VIrage 0.7.3; PortWatch resmî 1.1.1 istiyor.
 
 ## Sıradaki adım
 Yukarıdaki üç madde.

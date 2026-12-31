@@ -767,6 +767,7 @@ export default {
   "Interface size": "Arayüz boyutu",
   "Invalid path": "Geçersiz yol",
   "Invert Y-Axis": "Y eksenini ters çevir",
+  "Report a test on PortWatch": "PortWatch'ta test bildir",
   "Join Fluxer": "Fluxer'a katıl",
   "Join the VODKA server on Fluxer": "Fluxer'daki VODKA sunucusuna katıl",
   "Jump / Climb / Boat Jump": "Zıpla / Tırman / Tekneyle zıpla",

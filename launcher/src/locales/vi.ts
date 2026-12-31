@@ -1167,6 +1167,7 @@ export default {
   "Invalid path": "Đường dẫn không hợp lệ",
   "Official website": "Trang web chính thức",
   "Open the official VODKA website (vodka.build)": "Mở trang web chính thức của VODKA (vodka.build)",
+  "Report a test on PortWatch": "Báo cáo thử nghiệm trên PortWatch",
   "Join Fluxer": "Tham gia Fluxer",
   "Join the VODKA server on Fluxer": "Tham gia máy chủ VODKA trên Fluxer",
   "Jump / Climb / Boat jump": "Nhảy / Leo / Nhảy khỏi thuyền",

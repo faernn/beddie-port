@@ -831,6 +831,7 @@ export default {
   "Interface size": "인터페이스 크기",
   "Invalid path": "잘못된 경로",
   "Invert Y-Axis": "Y축 반전",
+  "Report a test on PortWatch": "PortWatch에 테스트 보고",
   "Join Fluxer": "Fluxer 참여",
   "Join the VODKA server on Fluxer": "Fluxer의 VODKA 커뮤니티 서버 참여",
   "Jump / Climb / Boat Jump": "점프 / 오르기 / 보트 점프",
