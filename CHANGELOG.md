@@ -11,7 +11,7 @@
 - Windows'un karttan RAM'e taşıdığı bellek saniyede bir okunuyor. Taşma varken ve yer darken kart dolu sayılıyor. `LARP_SMALL_AWAY=0` kapatır.
 - 6 GB kartta 30 saniye hiçbir şey taşınmazsa oyun, Windows'un verdiği yaklaşık 5,0 GiB yerine diğer programların bıraktığı kadarına, en çok 5,5 GiB'a güveniyor. İlk taşmada geri alınıyor, her seferinde daha uzun bekleniyor. `LARP_SMALL_ROOM=0` kapatır.
 
-**Native, 6/8 GB ekran kartı modu, dokuları okumak.** Oyunda denenmedi. Hızlı sürüş günlüğünde okunacak dokular sırada 1 saniyeye kadar bekliyordu; okuyup açan yalnız 3 iş parçacığı vardı.
+**Native, 6/8 GB ekran kartı modu, dokuları okumak.** RTX 4050 Laptop 6 GB'ta denendi: hızlı sürüşte saniyede açılan doku yaklaşık 254 MB'tan 331 MB'a çıktı, en uzun bekleme 788 ms'den 603 ms'ye indi (yollar birebir aynı değildi). RAM dolu olduğu için büyüyen doku belleği henüz denenmiş sayılmaz. Hızlı sürüş günlüğünde okunacak dokular sırada 1 saniyeye kadar bekliyordu; okuyup açan yalnız 3 iş parçacığı vardı.
 - Sırada çok iş birikince 1 (8-11 iş parçacıklı işlemci) veya 2 (12 ve üstü) yardımcı daha okuyup açıyor, iş azalınca uyuyor. Beklenmeyen işi düşük öncelikle yapıyorlar. `LARP_SMALL_READS=0` kapatır.
 - Açılmış dokular için RAM'deki 192-768 MiB, boş RAM 4 GiB'ın üstündeyse en çok 1 GiB daha büyüyor. Başka programlar RAM isteyince küçülüyor. `LARP_SMALL_RAM=0` kapatır.
 - Günlüğe ortalama okuma beklemesi ve yardımcıların yaptığı okuma sayısı eklendi.

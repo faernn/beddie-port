@@ -41,3 +41,4 @@
 - **6 GB bütçesi:** Taşma ölçülemiyorsa (Wine, eski Windows) artırılmaz. Oyuncunun kendi sınırı bunun üstündedir.
 - **Okuma yardımcıları:** Kullanıcının günlüğünde 10 saniyede yaklaşık 20 saniyelik okuma ve açma işi vardı, 3 iş parçacığı (yavaş çekirdeklerde) için ani yüklenmede az. Sürekli çalışan sayı artırılmadı, çünkü oyunun kendi iş parçacıklarından yer alır. Darboğazın bu olduğu tahmin, yeni günlük gösterecek.
 - **RAM'deki doku belleği:** 4 GiB başkalarına bırakılıyor, çünkü `trim.rs` 3 GiB'ın altını "az" sayıyor. Kullanıcıda oyun sırasında boş RAM 1,5 GiB'a kadar indi, orada bu bellek büyümez. Kart dolunca dokuyu RAM'den çizmek denenmedi: PCIe karttan çok daha yavaş, kareyi uzatır.
+- **Bu hal korunacak (31 Aralık):** Kullanıcı yardımcılı paketi daha iyi buldu, `82b7fd1c` temel alınır. Sonraki denemeler bununla karşılaştırılır. Yoğun bölümde FPS 28,1'e karşı 26,6 çıktı; nedeni yardımcılar, dolu RAM veya yol farkı olabilir, ayrılmadı.
