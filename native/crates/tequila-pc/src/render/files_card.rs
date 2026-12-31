@@ -690,7 +690,7 @@ impl Card {
         // SAFETY: a plain query into our own structure.
         unsafe { self.adapter.as_ref()?.QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &mut info) }.ok()?;
         let (room, used) = (limit::of(info.Budget), info.CurrentUsage);
-        self.short.store(used + super::small_card::margin(SHORT) > room, Relaxed);
+        self.short.store(used + super::small_card::margin(SHORT) > room || super::overflow::presses(used, room), Relaxed);
         self.left.store(limit::left([used, room]), Relaxed);
         Some((room, used))
     }

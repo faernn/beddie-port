@@ -6,6 +6,11 @@
 
 **Native, hızlı sürüşte dokular:** Oyun belli bir hızın üstünde küçük nesnelerin dokusunu iyileştirmiyor, yüklü olanı bile en kabasına düşürüyor. "6/8 GB ekran kartı modu" açıkken artık yüklü doku düşmüyor; kartta yer varsa hızlıyken de iyileşiyor. `LARP_SPEED_TEXTURES=0` eski davranış, `full` hepsi. Oyunda denenmedi.
 
+**Native, 6/8 GB ekran kartı modu, üç ekleme.** Hiçbiri oyunda denenmedi.
+- Yeni gölgelendirici hazırlanırken sahnenin nesneleri kareyi toplam 8 ms'den fazla bekletmiyor; hazır olunca çiziliyor. Bir kez çizilenler (ışık tabloları, portreler, kaplama sayfaları, gölgeler) eskisi gibi bekliyor. `LARP_SMALL_WAIT=0` kapatır.
+- Windows'un karttan RAM'e taşıdığı bellek saniyede bir okunuyor. Taşma varken ve yer darken kart dolu sayılıyor. `LARP_SMALL_AWAY=0` kapatır.
+- 6 GB kartta 30 saniye hiçbir şey taşınmazsa oyun, Windows'un verdiği yaklaşık 5,0 GiB yerine diğer programların bıraktığı kadarına, en çok 5,5 GiB'a güveniyor. İlk taşmada geri alınıyor, her seferinde daha uzun bekleniyor. `LARP_SMALL_ROOM=0` kapatır.
+
 ## 2.4.1 - Portwatch kaydı, native ve FSR düzeltmeleri
 
 **Beddie Portwatch düğmesi:** Beddie Fluxer düğmesinin üstünde. PortWatch'ın istediği test kaydını resmî VIrage 1.1.1 ile alır (ilk kullanımda GitHub'dan iner, özeti denetlenir), ZIP yapar ve sayfayı Beddie seçili olarak açar. Series S, 1080p, ışın izleme açık, kare üretimi kapalı; oyuncunun ayarları, kayıtları ve modları kullanılmaz. Kayıttan önce klasik mi Native mi diye sorar. Kayıt sürerken oyundaki F9 paneli kaçıncı bölümde olduğunu ve yaklaşık kalan süreyi yazar. ZIP'i sayfada oyuncu seçer, Beddie hiçbir şey göndermez. Oyunda denenmedi.

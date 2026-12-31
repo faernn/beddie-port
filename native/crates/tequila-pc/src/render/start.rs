@@ -127,7 +127,7 @@ pub unsafe fn install(base: usize, places: &Places) -> Result<(), String> {
     // A draw waits for its pipeline. What is left out may never come again: the engine fills tables its lighting divides by once, while it
     // starts, and draws into atlases when something appears.
     let wait = if std::env::var("LARP_PC_RENDER_WAIT").is_ok_and(|v| v.trim() == "0") { Duration::ZERO } else { WAIT };
-    let programs = Programs::new(pipelines, Box::new(device::described), wait).noted_in(drawn);
+    let programs = Programs::new(pipelines, Box::new(device::described), wait).hurried(super::small_card::draws_wait()).noted_in(drawn);
     let seconds = if raw::armed() { raw::forms() } else { Vec::new() };
     let programs = programs.with_seconds(&[seconds, raw_shadows::wanted(), super::recorder::prove::asked(&pack)].concat());
     super::clock::start(&device);

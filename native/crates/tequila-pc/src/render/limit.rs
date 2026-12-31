@@ -36,8 +36,10 @@ pub(crate) fn beside() -> bool {
     BESIDE.load(Relaxed)
 }
 
-/// Of so many bytes that there are, those the game may have.
+/// Of so many bytes that there are, those the game may have. (On a small card somewhat more than Windows says, while that does no harm:
+/// [`super::overflow`].)
 pub(crate) fn of(bytes: u64) -> u64 {
+    let bytes = super::overflow::room(bytes);
     match MOST.load(Relaxed) {
         0 => bytes,
         most => bytes.min(most),

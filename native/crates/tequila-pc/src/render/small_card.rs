@@ -9,8 +9,11 @@
 //! * a file's texture the card has no room for at this moment is asked for again ([`again`]; `LARP_SMALL_AGAIN`);
 //! * what lies scattered in the textures' heaps moves together sooner, and not only once the card is short ([`tight`]; `LARP_SMALL_TIDY`).
 //! * while one drives fast, textures become finer as long as there is room, and none is let go (`crate::engine::speed_textures`; `LARP_SPEED_TEXTURES`).
+//! * draws of the scene do not hold a frame up for long while their pipeline is made ([`super::programs`]; `LARP_SMALL_WAIT`);
+//! * what Windows moved off the card counts, and on 6 GB more is counted on while it moves nothing ([`super::overflow`]; `LARP_SMALL_AWAY`,
+//!   `LARP_SMALL_ROOM`).
 //!
-//! Each of the six can be switched by its own variable, whatever the first one says.
+//! Each of them can be switched by its own variable, whatever the first one says.
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -109,6 +112,25 @@ pub(super) fn tight() -> bool {
 pub(super) fn patient() -> bool {
     static KEPT: OnceLock<Option<Class>> = OnceLock::new();
     here(&KEPT, "LARP_SMALL_AGAIN").is_some()
+}
+
+/// Whether it matters what Windows moved off the card ([`super::overflow`]).
+pub(super) fn minds_what_is_away() -> bool {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_AWAY").is_some()
+}
+
+/// Whether the game counts on more of a card of 6 GB than Windows gives, while that does no harm ([`super::overflow`]).
+pub(super) fn counts_on_more() -> bool {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_ROOM") == Some(Class::Six)
+}
+
+/// So long the draws of one frame wait for their pipelines altogether, if they are of those that come again with the next one
+/// ([`super::programs`]).
+pub(super) fn draws_wait() -> Option<Duration> {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_WAIT").map(|_| Duration::from_millis(8))
 }
 
 /// Of so many bytes nobody shows, those that stay when the card has just refused a texture somebody waits for. (Not all go at once: to let go of

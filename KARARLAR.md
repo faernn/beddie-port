@@ -37,3 +37,5 @@
 - **Eski Windows'ta kart belleği:** Tequila 0.8.2'nin aynı sorunu Geliştirici Modu ile çözdüğü görüldü; kodu alınmadı, Microsoft'un `d3d12.h` tanımından yazıldı. Yalnız 26100'den eski Windows'ta istenir, ötekilerde hiçbir şey değişmez.
 - **Tequila 1.1.0:** Tümüyle geçilmedi: 16 dosya çakışıyor, yeni dosyaların en az 125'i DMCA'lı projelerin adını anıyor. Fikirler tek tek kendi kodumuzla yazılır.
 - **Hızlı sürüşte dokular:** Kural klasik motorumuzda da var (`stream_speed.rs`), orada varsayılan kapalı. Native için ayrı yazıldı. Hız eşiğine dokunulmadı, motorun başka işleri de ona bakıyor. Kart dolunca yalnız yüklü olan korunur.
+- **Bekleme sınırı:** Yalnız `may_fade` ile tanınan sahne geometrisine uygulandı, çünkü motor onu her kare yeniden çiziyor. Bilinmeyen her çizim tam bekler; atlanırsa oyun bitene dek bozuk kalabilir. Bedeli: yeni bir nesne kısa süre görünmeyebilir.
+- **6 GB bütçesi:** Taşma ölçülemiyorsa (Wine, eski Windows) artırılmaz. Oyuncunun kendi sınırı bunun üstündedir.

@@ -1933,7 +1933,9 @@ impl Recorder {
                 r.counts.masked.fetch_add(1, Relaxed);
                 return None;
             }
-            let made = r.programs.ready(p, quad.is_some())?;
+            // (Where the engine waits for its own object the picture is taken once: a portrait. So is what is drawn before there is a world.)
+            let again = (ctx!(self, at::PIPELINE_WAIT, u8) != 1 && super::frames::world_drawn()).then(super::frames::now);
+            let made = r.programs.ready_in(p, quad.is_some(), again)?;
             Some((made, quad.unwrap_or(0xf)))
         }
     }

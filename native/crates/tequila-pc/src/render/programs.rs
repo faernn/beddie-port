@@ -47,14 +47,39 @@ pub(crate) struct Programs {
     seconds: Map<(u64, u8), (Pipeline, Arc<Made>)>,
     /// Draws wait this long for a pipeline that is not made yet; then they are left out.
     wait: Duration,
+    /// How long those of one frame wait that may be left out of it ([`Programs::hurried`]).
+    hurry: Option<Hurry>,
     /// The list of what is drawn with, for the next start.
     drawn: Option<Drawn>,
     pub(crate) counts: Counts,
     failed: Mutex<Vec<String>>,
 }
 
+/// The time all draws of a frame may wait together.
+struct Hurry {
+    most: Duration,
+    frame: AtomicU64,
+    spent_us: AtomicU64,
+}
+
+impl Hurry {
+    /// What is left of it in this frame. (Two threads at the first draw of a frame may both begin it anew: one of them waits a little longer.)
+    fn left(&self, frame: u64) -> Duration {
+        if self.frame.swap(frame, Relaxed) != frame {
+            self.spent_us.store(0, Relaxed);
+        }
+        self.most.saturating_sub(Duration::from_micros(self.spent_us.load(Relaxed)))
+    }
+
+    fn spend(&self, time: Duration) {
+        self.spent_us.fetch_add(time.as_micros() as u64, Relaxed);
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Counts {
+    /// Of those left out, the ones that would have waited longer without [`Programs::hurried`].
+    hurried: AtomicU64,
     objects: AtomicU64,
     /// Objects nobody described, or whose description says something new.
     unknown: AtomicU64,
@@ -95,7 +120,13 @@ impl Program {
 
 impl Programs {
     pub(crate) fn new(pipelines: Pipelines, describe: Describe, wait: Duration) -> Programs {
-        Programs { pipelines, describe, by_object: RwLock::default(), seconds: Map::default(), wait, drawn: None, counts: Counts::default(), failed: Mutex::default() }
+        Programs { pipelines, describe, by_object: RwLock::default(), seconds: Map::default(), wait, hurry: None, drawn: None, counts: Counts::default(), failed: Mutex::default() }
+    }
+
+    /// Once the world is drawn, what the scene is made of waits no longer than `most` a frame altogether, and is left out until its pipeline is there.
+    /// The engine draws that anew with every frame ([`may_fade`] knows it by its targets). All else waits as before: some of it is drawn only once.
+    pub(crate) fn hurried(self, most: Option<Duration>) -> Programs {
+        Programs { hurry: most.map(|most| Hurry { most, frame: AtomicU64::new(0), spent_us: AtomicU64::new(0) }), ..self }
     }
 
     /// Writes down from now on what is drawn with.
@@ -235,6 +266,11 @@ impl Programs {
 
     /// The pipeline to draw with now. `None`: not yet, or never (counted), or the player wants none of it.
     pub(crate) fn ready<'a>(&self, p: &'a Program, quad: bool) -> Option<&'a Arc<Made>> {
+        self.ready_in(p, quad, None)
+    }
+
+    /// The same for a draw of frame `again`, which comes again with the next one if it is of the scene. `None`: it may be drawn this once.
+    pub(crate) fn ready_in<'a>(&self, p: &'a Program, quad: bool, again: Option<u64>) -> Option<&'a Arc<Made>> {
         if light::left_out(p.light) {
             return None;
         }
@@ -255,7 +291,17 @@ impl Programs {
         let _ = self.pipelines.get(&p.of, quad);
         let began = Instant::now();
         self.counts.standing.fetch_add(1, Relaxed);
-        let there = !self.wait.is_zero() && made.wait_once(self.wait).is_some();
+        let hurry = self.hurry.as_ref().zip(again).filter(|_| may_fade(&p.of));
+        let there = match hurry {
+            Some((hurry, frame)) => {
+                let left = hurry.left(frame);
+                let there = !left.is_zero() && made.wait(left).is_some();
+                hurry.spend(began.elapsed());
+                self.counts.hurried.fetch_add(u64::from(!there), Relaxed);
+                there
+            }
+            None => !self.wait.is_zero() && made.wait_once(self.wait).is_some(),
+        };
         self.counts.standing.fetch_sub(1, Relaxed);
         self.counts.waited_us.fetch_add(began.elapsed().as_micros() as u64, Relaxed);
         slow::spent(On::Programs, began.elapsed());
@@ -304,7 +350,7 @@ impl Programs {
         format!(
             "pipelines: {} objects of the engine's ({} not understood), {} made in {:.0} ms of threads (longest {:.0} ms), {} of them from disk in {:.0} ms, {} gone again ({} \
              may stay), {} waiting, {} failed; \
-             {} draws left out until theirs is there, {} for good; waited {} ms; {} root signatures; {}; {} drawn with so far, in all runs; {} begun ahead and then waited for; {}",
+             {} draws left out until theirs is there ({} so as not to hold a frame up), {} for good; waited {} ms; {} root signatures; {}; {} drawn with so far, in all runs; {} begun ahead and then waited for; {}",
             n(&c.objects),
             n(&c.unknown),
             s.made,
@@ -317,6 +363,7 @@ impl Programs {
             s.waiting,
             s.failed,
             n(&c.late),
+            n(&c.hurried),
             n(&c.without),
             n(&c.waited_us) / 1000,
             s.signatures,
@@ -325,5 +372,21 @@ impl Programs {
             s.raised,
             super::meshtrim::line(),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_draws_of_a_frame_share_what_they_may_wait() {
+        let ms = Duration::from_millis;
+        let hurry = Hurry { most: ms(8), frame: AtomicU64::new(0), spent_us: AtomicU64::new(0) };
+        assert_eq!(hurry.left(5), ms(8));
+        hurry.spend(ms(3));
+        assert_eq!(hurry.left(5), ms(5));
+        hurry.spend(ms(9));
+        assert_eq!([hurry.left(5), hurry.left(6), hurry.left(6)], [ms(0), ms(8), ms(8)], "the next frame has its own");
     }
 }

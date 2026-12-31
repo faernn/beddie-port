@@ -237,9 +237,10 @@ fn small_card(bytes: u64, given: u64, wine: bool) -> Option<u64> {
 /// How the game's memory stands, for the log; nothing if it is not ours.
 pub(crate) fn line() -> Option<String> {
     let trap = heap_check::line().or_else(heap_watch::line).map_or_else(String::new, |trap| format!("; {trap}"));
+    let away = crate::render::overflow::line().map_or_else(String::new, |away| format!("; {away}"));
     let speed = crate::engine::speed_textures::counts()
         .map_or_else(String::new, |[finer, stayed]| format!("; textures at speed: {finer} finer, {stayed} stayed"));
-    (base() != 0).then(|| format!("system: {}; {}; {}{speed}{trap}", streamed::line(), reads::line(), memory::line()))
+    (base() != 0).then(|| format!("system: {}; {}; {}{speed}{away}{trap}", streamed::line(), reads::line(), memory::line()))
 }
 
 static SAYS: OnceLock<fn() -> String> = OnceLock::new();

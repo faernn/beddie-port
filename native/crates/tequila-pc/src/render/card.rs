@@ -109,9 +109,10 @@ static REFUSED: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// A frame ended: whether the card's memory is short is looked at anew.
 pub(super) fn look() {
+    super::overflow::begin();
     let refused = REFUSED.lock().unwrap_or_else(PoisonError::into_inner).is_some_and(|until| Instant::now() < until);
     let memory = memory_used();
-    let short = refused || memory.is_some_and(|[used, room]| used + super::small_card::margin(SHORT) > room);
+    let short = refused || memory.is_some_and(|[used, room]| used + super::small_card::margin(SHORT) > room || super::overflow::presses(used, room));
     IS_SHORT.store(short, Relaxed);
     super::rr::has_room(memory.map_or(0, |[_, room]| room), short);
 }
