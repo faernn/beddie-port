@@ -216,3 +216,19 @@ fn a_buffer_there_is_no_memory_for_ends_nothing() {
     assert_eq!(part(&mut buffer, 10, || freed += 1).map(|part| part.len()), Some(10));
     assert_eq!((buffer.len(), freed), (64, 1));
 }
+
+/// More waits than the threads that read are through with soon: others help, and every byte is where it belongs.
+#[test]
+fn others_help_while_much_waits() {
+    threads();
+    let packed: Vec<Vec<u8>> = (0..8u32).map(|n| stream(&bytes(1 << 20, n))).collect();
+    let mut there = vec![vec![0u8; 1 << 20]; 64];
+    let reads: Vec<_> = there.iter_mut().enumerate().map(|(n, out)| {
+        let from = &packed[n % 8];
+        read_from(Source::Memory(from.as_ptr() as usize), from.len(), Packing::Stream, out)
+    }).collect();
+    let before = READS.get().unwrap().counts.helped.load(Relaxed);
+    assert!(now(reads));
+    assert!(there.iter().enumerate().all(|(n, out)| *out == bytes(1 << 20, n as u32 % 8)));
+    assert!(READS.get().unwrap().counts.helped.load(Relaxed) > before, "nobody helped");
+}

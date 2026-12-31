@@ -11,6 +11,11 @@
 - Windows'un karttan RAM'e taşıdığı bellek saniyede bir okunuyor. Taşma varken ve yer darken kart dolu sayılıyor. `LARP_SMALL_AWAY=0` kapatır.
 - 6 GB kartta 30 saniye hiçbir şey taşınmazsa oyun, Windows'un verdiği yaklaşık 5,0 GiB yerine diğer programların bıraktığı kadarına, en çok 5,5 GiB'a güveniyor. İlk taşmada geri alınıyor, her seferinde daha uzun bekleniyor. `LARP_SMALL_ROOM=0` kapatır.
 
+**Native, 6/8 GB ekran kartı modu, dokuları okumak.** Oyunda denenmedi. Hızlı sürüş günlüğünde okunacak dokular sırada 1 saniyeye kadar bekliyordu; okuyup açan yalnız 3 iş parçacığı vardı.
+- Sırada çok iş birikince 1 (8-11 iş parçacıklı işlemci) veya 2 (12 ve üstü) yardımcı daha okuyup açıyor, iş azalınca uyuyor. Beklenmeyen işi düşük öncelikle yapıyorlar. `LARP_SMALL_READS=0` kapatır.
+- Açılmış dokular için RAM'deki 192-768 MiB, boş RAM 4 GiB'ın üstündeyse en çok 1 GiB daha büyüyor. Başka programlar RAM isteyince küçülüyor. `LARP_SMALL_RAM=0` kapatır.
+- Günlüğe ortalama okuma beklemesi ve yardımcıların yaptığı okuma sayısı eklendi.
+
 ## 2.4.1 - Portwatch kaydı, native ve FSR düzeltmeleri
 
 **Beddie Portwatch düğmesi:** Beddie Fluxer düğmesinin üstünde. PortWatch'ın istediği test kaydını resmî VIrage 1.1.1 ile alır (ilk kullanımda GitHub'dan iner, özeti denetlenir), ZIP yapar ve sayfayı Beddie seçili olarak açar. Series S, 1080p, ışın izleme açık, kare üretimi kapalı; oyuncunun ayarları, kayıtları ve modları kullanılmaz. Kayıttan önce klasik mi Native mi diye sorar. Kayıt sürerken oyundaki F9 paneli kaçıncı bölümde olduğunu ve yaklaşık kalan süreyi yazar. ZIP'i sayfada oyuncu seçer, Beddie hiçbir şey göndermez. Oyunda denenmedi.

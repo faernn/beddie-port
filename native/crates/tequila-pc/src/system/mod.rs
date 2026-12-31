@@ -10,6 +10,7 @@ mod files;
 pub(crate) mod follow;
 mod heap_check;
 mod heap_watch;
+mod help;
 mod icon;
 mod imports;
 mod layouts;
@@ -179,7 +180,9 @@ pub unsafe fn install(hash: &str, base: usize, game: Game) -> Result<(), String>
         let store = store::Store::open(folder, *bytes);
         store.inspect_err(|why| tracing::warn!("files: textures are unpacked each time, for {} cannot be used: {why}", folder.display())).ok()
     });
-    reads::install(reading_threads(), store)?;
+    let helpers = help::threads(crate::render::small_card::helps_reading());
+    tracing::info!("files: {} threads read, {helpers} more help while much waits", reading_threads());
+    reads::install(reading_threads(), helpers, store)?;
     let _ = SAYS.set(game.says);
     window::tell(game.messages);
     ending::stops(game.stop);

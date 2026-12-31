@@ -12,6 +12,8 @@
 //! * draws of the scene do not hold a frame up for long while their pipeline is made ([`super::programs`]; `LARP_SMALL_WAIT`);
 //! * what Windows moved off the card counts, and on 6 GB more is counted on while it moves nothing ([`super::overflow`]; `LARP_SMALL_AWAY`,
 //!   `LARP_SMALL_ROOM`).
+//! * more threads read and unpack while many reads wait, and what was unpacked is kept in the PC's memory while much of that is free
+//!   (`crate::system::reads`, `LARP_SMALL_READS`; `crate::system::warm`, `LARP_SMALL_RAM`).
 //!
 //! Each of them can be switched by its own variable, whatever the first one says.
 use std::sync::OnceLock;
@@ -131,6 +133,18 @@ pub(super) fn counts_on_more() -> bool {
 pub(super) fn draws_wait() -> Option<Duration> {
     static KEPT: OnceLock<Option<Class>> = OnceLock::new();
     here(&KEPT, "LARP_SMALL_WAIT").map(|_| Duration::from_millis(8))
+}
+
+/// Whether others help the threads that read the game's files while much waits for them.
+pub(crate) fn helps_reading() -> bool {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_READS").is_some()
+}
+
+/// Whether what was unpacked may take more of the PC's memory while that is free.
+pub(crate) fn uses_free_memory() -> bool {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_RAM").is_some()
 }
 
 /// Of so many bytes nobody shows, those that stay when the card has just refused a texture somebody waits for. (Not all go at once: to let go of

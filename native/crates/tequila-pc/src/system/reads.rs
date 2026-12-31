@@ -15,6 +15,7 @@ use windows_sys::Win32::System::Threading::{INFINITE, WaitOnAddress, WakeByAddre
 use super::files::File;
 use super::shield;
 use super::store::{Key, Store};
+use super::help;
 use super::warm::{self, Warm};
 use crate::render::{Landing, landed, landing};
 
@@ -152,11 +153,13 @@ struct Lanes {
     paid: [u64; 3],
     /// How often in a row something went before the oldest; nothing: it never does.
     before: Option<u32>,
+    /// What all of them will take ([`Underway::cost`]).
+    costs: u64,
 }
 
 impl Default for Lanes {
     fn default() -> Lanes {
-        Lanes { waiting: Default::default(), paid: [0; 3], before: Some(0) }
+        Lanes { waiting: Default::default(), paid: [0; 3], before: Some(0), costs: 0 }
     }
 }
 
@@ -171,7 +174,8 @@ impl Lanes {
         {
             self.paid[lane] = self.paid[lane].max(least);
         }
-        self.waiting[lane].extend(reads.map(|read| Underway { lane, ..read }));
+        let (waiting, costs) = (&mut self.waiting[lane], &mut self.costs);
+        waiting.extend(reads.map(|read| Underway { lane, ..read }).inspect(|read| *costs += read.cost()));
     }
 
     /// Which of the urgent ones goes before the oldest.
@@ -193,6 +197,7 @@ impl Lanes {
             self.before = self.before.map(|n| if first.is_some() { n + 1 } else { 0 });
         }
         let next = self.waiting[lane].remove(first.unwrap_or(0))?;
+        self.costs -= next.cost();
         self.paid[lane] += next.cost() * Self::PRICE[lane];
         Some(next)
     }
@@ -247,6 +252,10 @@ struct Counts {
     unpacking: AtomicU64,
     /// The longest a read has waited for its turn, in microseconds.
     waited: AtomicU64,
+    /// All of them together.
+    waits: AtomicU64,
+    /// Reads done by those who help.
+    helped: AtomicU64,
     failed: AtomicU64,
 }
 
@@ -254,6 +263,8 @@ struct Counts {
 struct Reads {
     lanes: Mutex<Lanes>,
     more: Condvar,
+    /// Much waits: for those who help.
+    much: Condvar,
     places: Mutex<Places>,
     numbers: AtomicU64,
     store: Option<Store>,
@@ -328,6 +339,7 @@ impl Reads {
         Reads {
             lanes: Mutex::new(Lanes { before: ordered(std::env::var("LARP_DSTORAGE_BARRIER_PRIO").ok().as_deref()), ..Default::default() }),
             more: Condvar::new(),
+            much: Condvar::new(),
             places: Mutex::default(),
             numbers: AtomicU64::new(1),
             store,
@@ -350,7 +362,14 @@ impl Reads {
             }
         }
         let n = reads.len();
-        lock(&self.lanes).add(lane, reads.into_iter());
+        let costs = {
+            let mut lanes = lock(&self.lanes);
+            lanes.add(lane, reads.into_iter());
+            lanes.costs
+        };
+        if help::begins(costs) {
+            self.much.notify_all();
+        }
         if n == 1 { self.more.notify_one() } else { self.more.notify_all() }
     }
 
@@ -374,13 +393,44 @@ impl Reads {
                 }
             };
             crate::engine::placement::behind(true);
-            let waited = next.since.elapsed();
-            self.counts.waited.fetch_max(waited.as_micros() as u64, Relaxed);
+            let waited = self.waited(&next);
             let texture = matches!(next.landing, Landing::Texture(..));
             let raised = shield::raise(shield::lift(shielded, large, reader, next.lane != SOMETIME, texture, waited));
             super::quiet::next(next.lane != SOMETIME, texture);
             self.finish(next, &mut room, behind);
             drop(raised);
+        }
+    }
+
+    fn waited(&self, next: &Underway) -> std::time::Duration {
+        let waited = next.since.elapsed();
+        self.counts.waited.fetch_max(waited.as_micros() as u64, Relaxed);
+        self.counts.waits.fetch_add(waited.as_micros() as u64, Relaxed);
+        waited
+    }
+
+    /// What a thread does that helps ([`help`]): nothing until much waits, and then what is next until little does.
+    fn helps(&self) {
+        let mut room = Room::default();
+        loop {
+            let mut lanes = lock(&self.lanes);
+            while !help::begins(lanes.costs) {
+                lanes = self.much.wait(lanes).unwrap_or_else(|e| e.into_inner());
+            }
+            while help::goes_on(lanes.costs)
+                && let Some(next) = lanes.next()
+            {
+                let behind = lanes.behind(next.lane);
+                drop(lanes);
+                self.waited(&next);
+                self.counts.helped.fetch_add(1, Relaxed);
+                let rank = help::rank(next.lane == SOMETIME);
+                super::quiet::next(next.lane != SOMETIME, matches!(next.landing, Landing::Texture(..)));
+                self.finish(next, &mut room, behind);
+                // (The lock is not for a thread others may push aside.)
+                drop(rank);
+                lanes = lock(&self.lanes);
+            }
         }
     }
 
@@ -605,10 +655,11 @@ pub(super) fn line() -> String {
     let Some(reads) = READS.get() else { return "files: none yet".into() };
     let take = |count: &AtomicU64| count.swap(0, Relaxed);
     let (counts, mb) = (&reads.counts, |bytes: u64| bytes as f64 / (1 << 20) as f64);
+    let reads_done = take(&counts.reads);
     let waiting: usize = lock(&reads.lanes).waiting.iter().map(VecDeque::len).sum();
     format!(
-        "files: {} reads, {:.1} MiB to {:.1} MiB, {} textures as they were kept, {}; {} ms reading, {} ms unpacking, {} ms the longest wait, {waiting} waiting, {} tried again, {} failed; {}",
-        take(&counts.reads),
+        "files: {} reads, {:.1} MiB to {:.1} MiB, {} textures as they were kept, {}; {} ms reading, {} ms unpacking, {} ms the longest wait, {waiting} waiting, {:.1} ms a read waits, {} done by those who help, {} tried again, {} failed; {}",
+        reads_done,
         mb(take(&counts.stored)),
         mb(take(&counts.bytes)),
         take(&counts.kept),
@@ -616,6 +667,8 @@ pub(super) fn line() -> String {
         take(&counts.reading) / 1000,
         take(&counts.unpacking) / 1000,
         take(&counts.waited) / 1000,
+        take(&counts.waits) as f64 / 1000.0 / reads_done.max(1) as f64,
+        take(&counts.helped),
         super::files::AGAIN.load(Relaxed),
         take(&counts.failed),
         reads.store.as_ref().map_or_else(|| "nothing is kept".into(), Store::line),
@@ -623,7 +676,7 @@ pub(super) fn line() -> String {
 }
 
 /// Starts the threads.
-pub(super) fn install(threads: usize, store: Option<Store>) -> Result<(), String> {
+pub(super) fn install(threads: usize, helpers: usize, store: Option<Store>) -> Result<(), String> {
     if READS.set(Reads::new(store)).is_err() {
         return Err("the threads that read are there already".into());
     }
@@ -632,6 +685,12 @@ pub(super) fn install(threads: usize, store: Option<Store>) -> Result<(), String
             .name(format!("pc-reads-{i}"))
             .spawn(move || reads().work(i))
             .map_err(|e| format!("a thread that reads files: {e}"))?;
+    }
+    for i in 0..helpers {
+        let helps = std::thread::Builder::new().name(format!("pc-reads-help-{i}")).spawn(|| reads().helps());
+        if let Err(e) = helps {
+            tracing::warn!("files: nobody helps the threads that read: {e}");
+        }
     }
     if reads().store.is_some() {
         std::thread::Builder::new()

@@ -2,10 +2,14 @@
 //! rules are those of Tequila's `crates/larp-hle/src/modules/dstorage/inflate_cache.rs`, which has them from VODKA v0.7.7 (GPL-3.0-or-later):
 //! sixteen parts, each with its own lock; what was asked for a second time is let go one round later than what was not; and all of it goes when the PC
 //! has no memory for a read. `LARP_INFLATE_CACHE_MB`: how much there is of it (0: none; not said: by the PC's memory).
+//!
+//! Beddie: with `LARP_SMALL_CARD=1` (`LARP_SMALL_RAM`) it grows by up to 1 GiB into memory of the PC's nobody uses, and gives that back as soon as
+//! others want it ([`more`]).
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 
@@ -50,6 +54,14 @@ impl Part {
         let (mut gone, n) = (Vec::new(), bytes.len());
         let Entry::Vacant(place) = self.kept.entry(key) else { return gone };
         place.insert((bytes, false));
+        self.make_room(n, most, &mut gone);
+        self.order.push_back(key);
+        self.bytes += n;
+        gone
+    }
+
+    /// Until there is room for `n` more bytes of `most`.
+    fn make_room(&mut self, n: usize, most: usize, gone: &mut Vec<Arc<Vec<u8>>>) {
         while self.bytes + n > most || self.order.len() >= ENTRIES {
             let Some(old) = self.order.pop_front() else { break };
             let Entry::Occupied(mut entry) = self.kept.entry(old) else { continue };
@@ -61,16 +73,19 @@ impl Part {
             self.bytes -= old.len();
             gone.push(old);
         }
-        self.order.push_back(key);
-        self.bytes += n;
-        gone
     }
 }
 
 pub(super) struct Warm {
     parts: [Mutex<Part>; PARTS],
-    /// Bytes a part may have.
-    most: usize,
+    /// Bytes a part may have in any case.
+    least: usize,
+    /// Bytes a part may have now.
+    most: AtomicUsize,
+    /// It may have more than the least, and when that was looked at last (seconds since `began`).
+    grows: bool,
+    began: Instant,
+    looked: AtomicU64,
     hits: AtomicU64,
 }
 
@@ -88,6 +103,24 @@ fn mib(gib: Option<u64>) -> usize {
     }
 }
 
+/// Bytes beyond the least for a PC with so many free bytes, of which `now` are in use already. (What Windows calls free holds what it keeps of files,
+/// which is of use too: so half of what is there beyond [`ALONE`], and nothing new for less than a step.)
+fn more(free: u64, now: usize) -> usize {
+    let there = (free + now as u64).saturating_sub(ALONE) / 2;
+    (there.min(MORE) / STEP * STEP) as usize
+}
+
+/// So much stays free for everybody else. ([`super::trim`] begins at 3 GiB.)
+const ALONE: u64 = 4 << 30;
+const MORE: u64 = 1 << 30;
+const STEP: u64 = 64 << 20;
+
+fn free() -> Option<u64> {
+    let mut all = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    // SAFETY: a place of the right size.
+    (unsafe { GlobalMemoryStatusEx(&mut all) } != 0).then_some(all.ullAvailPhys)
+}
+
 fn gib() -> Option<u64> {
     let mut all = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
     // SAFETY: a place of the right size.
@@ -99,17 +132,43 @@ impl Warm {
     pub(super) fn asked() -> Warm {
         let said = std::env::var("LARP_INFLATE_CACHE_MB").ok().and_then(|v| v.trim().parse::<usize>().ok());
         let mib = said.unwrap_or_else(|| mib(gib())).min(2048);
-        tracing::info!("files: {mib} MiB for streams unpacked a short time ago");
-        Warm::new(mib << 20)
+        let grows = said.is_none() && mib != 0 && crate::render::small_card::uses_free_memory();
+        let beyond = if grows { ", up to 1024 more while the PC has memory to spare" } else { "" };
+        tracing::info!("files: {mib} MiB for streams unpacked a short time ago{beyond}");
+        Warm { grows, ..Warm::new(mib << 20) }
     }
 
     fn new(bytes: usize) -> Warm {
-        Warm { parts: Default::default(), most: bytes / PARTS, hits: AtomicU64::new(0) }
+        let (least, most) = (bytes / PARTS, AtomicUsize::new(bytes / PARTS));
+        Warm { parts: Default::default(), least, most, grows: false, began: Instant::now(), looked: AtomicU64::new(0), hits: AtomicU64::new(0) }
+    }
+
+    /// Once a second: as much as the PC can spare. What is too much then goes at once.
+    fn look(&self) {
+        let now = self.began.elapsed().as_secs();
+        let before = self.looked.load(Relaxed);
+        if !self.grows || now <= before || self.looked.compare_exchange(before, now, Relaxed, Relaxed).is_err() {
+            return;
+        }
+        let bytes: usize = self.parts.iter().map(|part| lock(part).bytes).sum();
+        let beyond = free().map_or(0, |free| more(free, bytes.saturating_sub(self.least * PARTS)));
+        self.may_have(self.least + beyond / PARTS);
+    }
+
+    fn may_have(&self, most: usize) {
+        if self.most.swap(most, Relaxed) <= most {
+            return;
+        }
+        for part in &self.parts {
+            let mut gone = Vec::new();
+            lock(part).make_room(0, most, &mut gone);
+            drop(gone);
+        }
     }
 
     /// Whether one so large is kept.
     pub(super) fn takes(&self, bytes: usize) -> bool {
-        (LEAST..=MOST.min(self.most)).contains(&bytes)
+        (LEAST..=MOST.min(self.least)).contains(&bytes)
     }
 
     fn part(&self, key: &Key) -> &Mutex<Part> {
@@ -120,6 +179,7 @@ impl Warm {
 
     /// Puts it into `out`, and says how many bytes it has.
     pub(super) fn get(&self, key: &Key, out: &mut [u8]) -> Option<usize> {
+        self.look();
         let bytes = lock(self.part(key)).get(key)?;
         out.get_mut(..bytes.len())?.copy_from_slice(&bytes);
         self.hits.fetch_add(1, Relaxed);
@@ -140,8 +200,9 @@ impl Warm {
     }
 
     pub(super) fn put(&self, key: Key, bytes: Vec<u8>) {
+        self.look();
         if self.takes(bytes.len()) {
-            let gone = lock(self.part(&key)).put(key, Arc::new(bytes), self.most);
+            let gone = lock(self.part(&key)).put(key, Arc::new(bytes), self.most.load(Relaxed));
             drop(gone);
         }
     }
@@ -157,7 +218,7 @@ impl Warm {
     /// How often one was there, and how many bytes there are.
     pub(super) fn line(&self) -> String {
         let bytes: usize = self.parts.iter().map(|part| lock(part).bytes).sum();
-        format!("{} streams unpacked before ({} MiB of them)", self.hits.load(Relaxed), bytes >> 20)
+        format!("{} streams unpacked before ({} MiB of them, {} at the most)", self.hits.load(Relaxed), bytes >> 20, (self.most.load(Relaxed) * PARTS) >> 20)
     }
 }
 
@@ -190,6 +251,27 @@ mod tests {
         assert_ne!(Key::of_memory(&[1], 5000), Key::of_memory(&[1], 5001), "another size is another one");
         warm.let_go();
         assert!(!warm.has(&key(1)));
+    }
+
+    #[test]
+    fn it_grows_into_memory_nobody_uses() {
+        const GIB: u64 = 1 << 30;
+        let mib = |free: u64, now: usize| more(free, now << 20) >> 20;
+        assert_eq!([0, 2 * GIB, 4 * GIB, 4 * GIB + (100 << 20)].map(|free| mib(free, 0)), [0; 4]);
+        assert_eq!([5 * GIB, 6 * GIB, 30 * GIB].map(|free| mib(free, 0)), [512, 1024, 1024]);
+        // What it took itself does not count against it, and others' use does.
+        assert_eq!([mib(5 * GIB - (512 << 20), 512), mib(3 * GIB, 1024)], [512, 0]);
+    }
+
+    #[test]
+    fn what_is_too_much_goes_at_once() {
+        let warm = Warm::new(PARTS << 20);
+        warm.may_have(4 << 20);
+        (0..64).for_each(|i| warm.put(key(i), vec![0; 1 << 20]));
+        let has = || warm.parts.iter().map(|part| lock(part).bytes).max().unwrap();
+        assert!(has() > 1 << 20 && has() <= 4 << 20);
+        warm.may_have(1 << 20);
+        assert!(has() <= 1 << 20);
     }
 
     /// What is asked for again and again outlasts what comes by once.

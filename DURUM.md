@@ -25,6 +25,7 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 - [x] Launcher'da "6/8 GB ekran kartı modu (deneysel)" ayarı (Ayarlar > Kalite ve oyun dünyası), varsayılan kapalı
 - [x] Native'in kart denetimi oyunun Direct3D'siyle (RTX 3080 bildirimi; Windows 10'da denenmedi)
 - [x] Portwatch kaydında F9 panelinin başlığında bölüm ve yaklaşık kalan süre (oyunda denenmedi)
+- [x] Native: yük artınca okumaya yardım eden iş parçacıkları (`system/help.rs`) ve boş RAM'e göre büyüyen doku belleği (`system/warm.rs`); oyunda denenmedi
 
 `LARP_BEDDIE_NATIVE=1` klasik motordaki altı parçayı birden açar. Bir parçayı ayrı kapatmak için onun adını `0` yap (örnek: `LARP_BEDDIE_CORES=0`). Hepsi varsayılan kapalı.
 
