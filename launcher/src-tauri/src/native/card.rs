@@ -101,8 +101,8 @@ struct Can {
 }
 
 impl Can {
-    /// (`asks`: NVIDIA's driver is asked for the memory the processor writes, by the program itself: a card for which it says no ends that start, and the
-    /// classic one goes on.)
+    /// (`asks`: NVIDIA's driver is asked for the memory the processor writes, as the program does. Beddie: here already, for the program itself ends with
+    /// a message where it says no, and the classic version does not take over.)
     fn of(device: &ID3D12Device, asks: bool) -> Can {
         /// Noughts where the device does not know the group.
         ///
@@ -125,7 +125,7 @@ impl Can {
                 rays: asked(device, D3D12_FEATURE_D3D12_OPTIONS5, D3D12_FEATURE_DATA_D3D12_OPTIONS5::default()).RaytracingTier.0,
                 barriers: asked(device, D3D12_FEATURE_D3D12_OPTIONS12, D3D12_FEATURE_DATA_D3D12_OPTIONS12::default()).EnhancedBarriersSupported.as_bool(),
                 in_place: asked(device, D3D12_FEATURE_D3D12_OPTIONS16, D3D12_FEATURE_DATA_D3D12_OPTIONS16::default()).GPUUploadHeapSupported.as_bool()
-                    || asks,
+                    || asks && driver_shows(device),
             }
         }
     }
@@ -146,9 +146,48 @@ impl Can {
     }
 }
 
-/// What else could be tried for a card that lacks only what NVIDIA's driver may have.
-fn advice(lacks: &[&str], vendor: u32) -> &'static str {
-    if lacks == [IN_PLACE] && vendor == NVIDIA { "; if it is on, NVAPI CPU-Visible VRAM (`nvapi_cvv = on` in settings.ini) gets it from NVIDIA's driver" } else { "" }
+/// Whether NVIDIA's driver makes heaps of the card's memory that the processor writes: the question of the program's own `render/cvv.rs`. An RTX 3080
+/// on Windows 10 with Resizable BAR on was told -104, not supported.
+fn driver_shows(device: &ID3D12Device) -> bool {
+    use std::ffi::c_void;
+    use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
+    use windows::core::{s, w};
+    const INITIALIZE: u32 = 0x0150_e828;
+    const QUERY_CPU_VISIBLE_VIDMEM: u32 = 0x2632_2bc3;
+    const WITHOUT_BAR: u64 = 256 << 20;
+    // SAFETY: the driver's library from Windows' folder, for good; its one export maps a number to a function or null, and both are called with the
+    // types of NVIDIA's header.
+    unsafe {
+        let Ok(library) = LoadLibraryExW(w!("nvapi64.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) else { return false };
+        let Some(find) = GetProcAddress(library, s!("nvapi_QueryInterface")) else { return false };
+        let find: unsafe extern "C" fn(u32) -> *const c_void = std::mem::transmute(find);
+        let (begin, query) = (find(INITIALIZE), find(QUERY_CPU_VISIBLE_VIDMEM));
+        if begin.is_null() || query.is_null() {
+            return false;
+        }
+        let begin: unsafe extern "C" fn() -> i32 = std::mem::transmute(begin);
+        let query: unsafe extern "C" fn(*mut c_void, *mut u64, *mut u64) -> i32 = std::mem::transmute(query);
+        let (mut all, mut free) = (0, 0);
+        begin() == 0 && query(device.as_raw(), &mut all, &mut free) == 0 && all > WITHOUT_BAR
+    }
+}
+
+/// The first Windows that has such memory for every program: 11 24H2.
+const HAS_UPLOADS: u32 = 26100;
+
+fn windows_build() -> u32 {
+    use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
+    let mut version = OSVERSIONINFOW { dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32, ..Default::default() };
+    // SAFETY: ntdll fills the structure, which says its size.
+    let _ = unsafe { windows::Wdk::System::SystemServices::RtlGetVersion(&mut version) };
+    version.dwBuildNumber
+}
+
+/// What else could be tried for a card that lacks only what Windows, or NVIDIA's driver, may have.
+fn advice(lacks: &[&str], vendor: u32, build: u32) -> &'static str {
+    if lacks == [IN_PLACE] && build < HAS_UPLOADS {
+        "; if it is on, turn on Developer Mode in Windows' settings (For developers): Windows before 11 24H2 needs it for this"
+    } else if lacks == [IN_PLACE] && vendor == NVIDIA { "; if it is on, NVAPI CPU-Visible VRAM (`nvapi_cvv = on` in settings.ini) gets it from NVIDIA's driver" } else { "" }
 }
 
 /// Beddie: the folder of the Direct3D the game's program brings (`native\D3D12`, else the classic engine's `D3D12`), for a device of the same kind
@@ -175,6 +214,7 @@ fn plain(dir: &Path) -> PathBuf {
 /// The first card that can do all of it, in the order the native program looks at them.
 fn find() -> Result<String, String> {
     let mut refused = Vec::new();
+    let build = windows_build();
     let runtime = std::env::current_exe().ok().and_then(|own| runtime_beside(own.parent()?));
     // SAFETY: plain creations and queries.
     unsafe {
@@ -186,7 +226,7 @@ fn find() -> Result<String, String> {
                 continue;
             }
             let name = String::from_utf16_lossy(&said.Description).trim_end_matches('\0').trim().to_owned();
-            let Ok(device) = crate::platform::host_device(&card, runtime.as_deref()) else {
+            let Ok(device) = crate::platform::host_device_with(&card, runtime.as_deref(), build < HAS_UPLOADS) else {
                 refused.push(format!("{name} makes no Direct3D 12 device"));
                 continue;
             };
@@ -197,7 +237,7 @@ fn find() -> Result<String, String> {
                 let version: Vec<_> = (0..4).rev().map(|i| (driver >> (16 * i) & 0xffff).to_string()).collect();
                 return Ok(format!("{name}, driver {}{KIND}{}", version.join("."), kind_of(&said, &name, &device)));
             }
-            refused.push(format!("{name} lacks {}{}", lacks.join(", "), advice(&lacks, said.VendorId)));
+            refused.push(format!("{name} lacks {}{}", lacks.join(", "), advice(&lacks, said.VendorId, build)));
         }
     }
     Err(if refused.is_empty() { "this PC has no graphics card".into() } else { refused.join("; ") })
@@ -236,8 +276,18 @@ mod tests {
 
     #[test]
     fn only_a_card_of_nvidias_that_lacks_nothing_else_is_told_of_its_driver() {
-        assert!(!advice(&[IN_PLACE], 0x10de).is_empty());
-        assert_eq!([advice(&[IN_PLACE], 0x1002), advice(&["mesh shaders", IN_PLACE], 0x10de), advice(&["mesh shaders"], 0x10de)], [""; 3]);
+        assert!(advice(&[IN_PLACE], 0x10de, 26100).contains("nvapi_cvv"));
+        let said = [(&[IN_PLACE][..], 0x1002), (&["mesh shaders", IN_PLACE], 0x10de), (&["mesh shaders"], 0x10de)];
+        assert_eq!(said.map(|(lacks, vendor)| advice(lacks, vendor, 26100)), [""; 3]);
+    }
+
+    #[test]
+    fn an_older_windows_is_told_of_developer_mode() {
+        for vendor in [0x10de, 0x1002] {
+            assert!(advice(&[IN_PLACE], vendor, 19045).contains("Developer Mode"));
+        }
+        assert_eq!(advice(&["mesh shaders", IN_PLACE], 0x10de, 19045), "");
+        assert!(windows_build() > 0);
     }
 
     #[test]

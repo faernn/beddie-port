@@ -78,6 +78,7 @@ Günlükten: 26,5 gerçek FPS, 11,6 uzun kare/dk (50 ms ve olağanın 1,5 katı 
 
 - [x] 2.4.1 yayım için hazırlandı (`main`, `Beddie-win64.zip`). İçindeki yenilikler gerçek oyunda denenmedi.
 - [x] Native kart denetimi `nvapi_cvv` satırını artık doğru `settings.ini`'den okuyor (RTX 3080 bildirimi). Yalnız yerelde, 2.4.1'de yok; gerçek kartta denenmedi.
+- [x] Native, eski Windows'tan kart belleğini Geliştirici Modu ile istiyor (`render/cvv.rs`, `native/card.rs`). Yalnız yerelde; Windows 10'da denenmedi.
 
 ## Sıradaki adım
 Yukarıdaki üç madde.

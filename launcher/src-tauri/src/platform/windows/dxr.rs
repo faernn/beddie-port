@@ -501,6 +501,18 @@ fn sdk_path(dir: &Path) -> Option<CString> {
 pub(crate) fn host_device(
     adapter: &windows::Win32::Graphics::Dxgi::IDXGIAdapter1, agility: Option<&Path>,
 ) -> windows::core::Result<windows::Win32::Graphics::Direct3D12::ID3D12Device> {
+    host_device_with(adapter, agility, false)
+}
+
+/// Microsoft's `D3D12GPUUploadHeapsOnUnsupportedOS` (d3d12.h): memory of the card the processor
+/// writes, on a Windows before 11 24H2. Only in Developer Mode, and the driver has to have it.
+const UPLOAD_HEAPS_ON_OLDER_WINDOWS: windows::core::GUID =
+    windows::core::GUID::from_u128(0x45dc51f3_767f_4588_b206_0baa2b16fbae);
+
+/// [`host_device`], with `uploads` one that asks for those heaps, as the native engine does.
+pub(crate) fn host_device_with(
+    adapter: &windows::Win32::Graphics::Dxgi::IDXGIAdapter1, agility: Option<&Path>, uploads: bool,
+) -> windows::core::Result<windows::Win32::Graphics::Direct3D12::ID3D12Device> {
     use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_12_0;
     use windows::Win32::Graphics::Direct3D12::{
         CLSID_D3D12SDKConfiguration, D3D12CreateDevice, D3D12GetInterface, ID3D12Device, ID3D12DeviceFactory,
@@ -515,6 +527,10 @@ pub(crate) fn host_device(
             let factory: ID3D12DeviceFactory = config?
                 .CreateDeviceFactory(AGILITY_SDK_VERSION, windows::core::PCSTR(path.as_ptr().cast()))
                 .ok()?;
+            if uploads {
+                // Refused outside Developer Mode: the device then says it has none.
+                let _ = factory.EnableExperimentalFeatures(1, &UPLOAD_HEAPS_ON_OLDER_WINDOWS, None, None);
+            }
             let mut device: Option<ID3D12Device> = None;
             factory.CreateDevice(adapter, D3D_FEATURE_LEVEL_12_0, &mut device).ok()?;
             device

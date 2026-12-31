@@ -9,7 +9,7 @@ mod approval;
 mod defender;
 mod driver_cache;
 mod dxr;
-pub(crate) use dxr::host_device;
+pub(crate) use dxr::host_device_with;
 mod launch;
 mod pagefile;
 pub(crate) mod review;

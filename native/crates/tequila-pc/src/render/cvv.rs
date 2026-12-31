@@ -10,6 +10,9 @@
 //! heap that NVIDIA's driver refuses comes from there as well. (After `space.rs` of LarpSandwich Native by MochaMishu, GPL-3.0-or-later, where it is what
 //! every such card gets.)
 //!
+//! Beddie: a Windows before 11 24H2, 10 included, has such heaps for a program that asks before its first device, in Developer Mode only
+//! ([`ask_older_windows`]). NVIDIA's driver may have none there: an RTX 3080 on Windows 10 was told -104, not supported.
+//!
 //! `LARP_PC_RENDER_GPU_UPLOAD=0` does as if Windows had none, to try this on a card that has both.
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -55,10 +58,42 @@ fn shared() -> bool {
     *SHARED.get_or_init(|| std::env::var("LARP_PC_RENDER_SHARED").is_ok_and(|v| matches!(v.trim(), "1" | "on")))
 }
 
+/// Microsoft's `D3D12GPUUploadHeapsOnUnsupportedOS` (d3d12.h).
+const ON_OLDER_WINDOWS: GUID = GUID::from_u128(0x45dc_51f3_767f_4588_b206_0baa_2b16_fbae);
+/// The first Windows that has them without being asked: 11 24H2.
+const HAS_THEM: u32 = 26100;
+
+fn is_older(build: Option<u32>) -> bool {
+    build.is_some_and(|build| build < HAS_THEM)
+}
+
+fn older_windows() -> bool {
+    static OLDER: OnceLock<bool> = OnceLock::new();
+    *OLDER.get_or_init(|| is_older(crate::panels::windows_build()))
+}
+
+/// Beddie: asks an older Windows for such heaps. Before the first device of the process: it takes away those there are. Refused outside Developer Mode;
+/// whether the driver has them, the device says ([`by_windows`]).
+pub(super) fn ask_older_windows() {
+    if taken() || !older_windows() {
+        return;
+    }
+    // SAFETY: one feature that takes no configuration, before any device.
+    match unsafe { D3D12EnableExperimentalFeatures(1, &ON_OLDER_WINDOWS, None, None) } {
+        Ok(()) => tracing::info!("PC renderer: this Windows was asked for memory of the card the processor writes in place (Developer Mode is on)"),
+        Err(e) => tracing::warn!("PC renderer: this Windows gives no memory of the card the processor writes in place: is Developer Mode on in its settings? ({e})"),
+    }
+}
+
+/// `LARP_PC_RENDER_GPU_UPLOAD=0`.
+fn taken() -> bool {
+    static TAKEN: OnceLock<bool> = OnceLock::new();
+    *TAKEN.get_or_init(|| std::env::var("LARP_PC_RENDER_GPU_UPLOAD").is_ok_and(|v| matches!(v.trim(), "0" | "off")))
+}
+
 /// What Windows says of such heaps on this card.
 pub(super) fn by_windows(device: &ID3D12Device) -> bool {
-    static TAKEN: OnceLock<bool> = OnceLock::new();
-    if *TAKEN.get_or_init(|| std::env::var("LARP_PC_RENDER_GPU_UPLOAD").is_ok_and(|v| matches!(v.trim(), "0" | "off"))) {
+    if taken() {
         return false;
     }
     let mut said = D3D12_FEATURE_DATA_D3D12_OPTIONS16::default();
@@ -123,7 +158,9 @@ fn enough(all: u64) -> bool {
 
 /// What a player whose card has none of it could do.
 pub(super) fn advice(vendor: u32) -> &'static str {
-    if vendor == NVIDIA && !ASKED.load(Relaxed) { "; if it is on, `nvapi_cvv = on` in settings.ini gets it from NVIDIA's driver" } else { "" }
+    if older_windows() {
+        "; if it is on, turn on Developer Mode in Windows' settings (For developers): Windows before 11 24H2 needs it for this"
+    } else if vendor == NVIDIA && !ASKED.load(Relaxed) { "; if it is on, `nvapi_cvv = on` in settings.ini gets it from NVIDIA's driver" } else { "" }
 }
 
 /// How much of the card's memory the driver shows the processor. From here on it can make heaps of it.
@@ -200,6 +237,11 @@ mod tests {
     #[test]
     fn as_much_as_without_resizable_bar_is_too_little() {
         assert_eq!([0, 256 << 20, (256 << 20) + 1, 12 << 30].map(enough), [false, false, true, true]);
+    }
+
+    #[test]
+    fn only_a_windows_before_11_24h2_is_asked() {
+        assert_eq!([Some(19045), Some(22631), Some(26100), Some(26300), None].map(is_older), [true, true, false, false, false]);
     }
 
     /// Ordinary memory in a heap of the kind that stands in for the card's: written by the processor at its mapping, copied by the card.
