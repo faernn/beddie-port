@@ -14,6 +14,7 @@ use windows::Win32::System::Memory::{MEMORY_BASIC_INFORMATION, VirtualQuery};
 use super::files;
 use super::rings;
 use super::slow::{self, On};
+use super::small_card;
 use super::space::{GRANULE, Space, Wants};
 use crate::system::{memory, pieces};
 use crate::title::get;
@@ -27,6 +28,8 @@ struct Seen {
     flags: u16,
 }
 
+/// Its bind bit for what programs write.
+const UNORDERED: u16 = 0x80;
 /// Its bind bit for constants: the object then has a view record of its own.
 const CONSTANTS: u16 = 4;
 /// The memory flags that say it lies inside another object's bytes.
@@ -241,6 +244,10 @@ impl Buffers {
         } else {
             false
         };
+        // (Buffers that go and come share addresses.)
+        if s.bind & UNORDERED != 0 && !memory::in_pool(s.address) {
+            self.space.by_card(s.address, s.len);
+        }
         if !shown {
             match self.space.hold(s.address, s.len) {
                 Ok(moved) => {
@@ -310,8 +317,17 @@ impl Buffers {
         self.counts.parts.fetch_add(u64::from(part), Relaxed);
         // (Inside another object's bytes the pointer says where.)
         let address = if inside { from as u64 } else { s.address };
-        // SAFETY: the memory of the lock, or the part of it that was written.
-        unsafe { self.put(address + at, from + at as usize, len) };
+        // (Only what nobody but the processor writes, and only whole ones.)
+        if small_card::same_stays() && !part && !inside && !s.coherent() && s.bind & UNORDERED == 0 {
+            // SAFETY: the memory of the lock, which the engine is through with.
+            match unsafe { self.space.write_new(address, from as *const u8, len) } {
+                Ok(()) => _ = self.counts.bytes.fetch_add(len, Relaxed),
+                Err(why) => self.why(&why),
+            }
+        } else {
+            // SAFETY: the memory of the lock, or the part of it that was written.
+            unsafe { self.put(address + at, from + at as usize, len) };
+        }
         self.took(began);
     }
 
@@ -414,7 +430,8 @@ impl Buffers {
             n(&c.bytes) >> 20,
             n(&c.microseconds) as f64 / 1000.0,
             self.whys.lock().unwrap_or_else(|e| e.into_inner()),
-        ) + &rings::line()
+        ) + &(if small_card::same_stays() { self.space.unchanged.line() } else { String::new() })
+            + &rings::line()
     }
 }
 

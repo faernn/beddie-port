@@ -530,12 +530,20 @@ fn is_older(name: &str) -> bool {
     !newer && ["RTX 30", "RTX 20", "RTX A", "QUADRO RTX", "TITAN RTX"].into_iter().any(has)
 }
 
+/// Whether M costs a small card of this name more than it gives: an RTX 40, where more than half of the picture's width is drawn. (M was made for
+/// less than that, where K shows its limits: there it stays.)
+fn is_small(name: &str, performance: bool) -> bool {
+    !performance && name.to_ascii_uppercase().contains("RTX 40")
+}
+
 /// The models to try for DLSS, in turn. Nothing chosen: M, but K on RTX 20 and 30, which M takes a quarter of their frame rate and twice the memory;
 /// and K where the library is older than M (before 310.4). (After Tequila's `dlss.rs`, the choice by card after VODKA v0.9.1.)
 /// (`older` is not said of one with the package that brings M for it, [`super::unlock`].)
-fn models(asked: Option<u32>, older: bool) -> Vec<u32> {
+/// On a small RTX 40 K as well (`small`: [`is_small`]), and M if there is no K.
+fn models(asked: Option<u32>, older: bool, small: bool) -> Vec<u32> {
     match asked {
         None if older => vec![PRESET_K],
+        None if small => vec![PRESET_K, PRESET_M],
         None => vec![PRESET_M, PRESET_K],
         Some(asked) => vec![asked],
     }
@@ -603,7 +611,8 @@ fn feature(ngx: &Ngx, list: *mut c_void, request: Request, rays: bool) -> Result
     let asked = asked_model();
     let older = super::figures::card_name().is_some_and(|name| is_older(&name)) && !super::unlock::int8_wanted();
     let mut said = Err("no model".to_owned());
-    for model in models(asked, older) {
+    let small = super::small_card::lighter_model() && super::figures::card_name().is_some_and(|name| is_small(&name, performance));
+    for model in models(asked, older, small) {
         said = feature_with(ngx, list, request, false, asked, model, [model; 6]);
         match &said {
             Ok(_) => break,
@@ -1298,8 +1307,10 @@ mod tests {
 
     #[test]
     fn a_model_nobody_chose_goes_by_the_card_the_mode_and_the_driver() {
-        assert_eq!([models(None, false), models(None, true), models(Some(PRESET_M), true), models(Some(6), false)], [vec![13, 11], vec![11], vec![13], vec![6]]);
-        assert_eq!(models(Some(u32::MAX), false), [u32::MAX]);
+        assert_eq!([models(None, false, false), models(None, true, false), models(Some(PRESET_M), true, true), models(Some(6), false, false)], [vec![13, 11], vec![11], vec![13], vec![6]]);
+        assert_eq!(models(Some(u32::MAX), false, false), [u32::MAX]);
+        assert_eq!([models(None, false, true), models(None, true, true), models(Some(PRESET_M), false, true)], [vec![11, 13], vec![11], vec![13]]);
+        assert!(is_small("NVIDIA GeForce RTX 4050 Laptop GPU", false) && !is_small("NVIDIA GeForce RTX 4050 Laptop GPU", true) && !is_small("NVIDIA GeForce RTX 5060", false));
         assert!(["NVIDIA GeForce RTX 3080 Ti", "NVIDIA GeForce RTX 2070", "NVIDIA RTX A4000", "Quadro RTX 4000"].into_iter().all(is_older));
         let newer = ["NVIDIA GeForce RTX 4080 SUPER", "NVIDIA GeForce RTX 5070", "NVIDIA RTX 2000 Ada Generation", "AMD Radeon RX 9070"];
         assert!(!newer.into_iter().any(is_older));

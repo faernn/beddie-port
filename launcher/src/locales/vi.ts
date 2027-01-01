@@ -968,6 +968,7 @@ export default {
   "Deep surface quality": "Chất lượng bề mặt sâu",
   "Default": "Mặc định",
   "Default (Auto)": "Mặc định (Tự động)",
+  "Default (K / M)": "Mặc định (K / M)",
   "Default ({0} · {1})": "Mặc định ({0} · {1})",
   "Default settings": "Cài đặt mặc định",
   "Depth of field": "Độ sâu trường ảnh",

@@ -337,6 +337,20 @@ fn small_card(child: &mut Command, inherited: impl Fn(&str) -> bool) {
     }
 }
 
+/// A package made to find out where the card's time goes (`BEDDIE_TEST_TIMES` while it is built) has the native engine write that into its log. No
+/// other package does.
+fn card_times(child: &mut Command, times: Option<&str>, inherited: impl Fn(&str) -> bool) {
+    if let Some(times) = times
+        && !inherited("LARP_PC_RENDER_TIMES")
+    {
+        child.env("LARP_PC_RENDER_TIMES", times);
+        // (So many that the small ones are named too.)
+        if !inherited("LARP_PC_RENDER_TIMES_NAMED") {
+            child.env("LARP_PC_RENDER_TIMES_NAMED", "90");
+        }
+    }
+}
+
 fn audio_defaults(child: &mut Command, inherited: impl Fn(&str) -> bool) {
     for (key, value) in [("LARP_AUDIO_BUFFER_MS", "150"), ("LARP_AUDIO_MMCSS", "1")] {
         let configured = child.get_envs().any(|(name, _)| name.eq_ignore_ascii_case(key));
@@ -352,6 +366,19 @@ fn the_small_card_mode_leaves_what_a_player_set_by_hand() {
     let mut child = Command::new("fixture");
     small_card(&mut child, |key| key == "LARP_SMALL_CARD");
     assert_eq!(child.get_envs().collect::<Vec<_>>(), vec![(OsStr::new("LARP_BEDDIE_NATIVE"), Some(OsStr::new("1")))]);
+}
+
+#[test]
+fn only_a_package_made_for_it_measures_the_card() {
+    use std::ffi::OsStr;
+    let given = |times, by_hand: bool| {
+        let mut child = Command::new("fixture");
+        card_times(&mut child, times, |_| by_hand);
+        child.get_envs().map(|(key, value)| (key.to_owned(), value.map(ToOwned::to_owned))).collect::<Vec<_>>()
+    };
+    assert_eq!([given(None, false), given(Some("1"), true)], [vec![], vec![]]);
+    let pair = |key: &str, value: &str| (OsStr::new(key).to_owned(), Some(OsStr::new(value).to_owned()));
+    assert_eq!(given(Some("1"), false), vec![pair("LARP_PC_RENDER_TIMES", "1"), pair("LARP_PC_RENDER_TIMES_NAMED", "90")]);
 }
 
 #[test]
@@ -694,6 +721,11 @@ fn build_for_adapter(
     }
     if kind == Kind::Play && launch.small_card {
         small_card(&mut child, |key| {
+            ctx.inherited(key).is_some() || (cfg!(windows) && std::env::var_os(key).is_some())
+        });
+    }
+    if kind == Kind::Play {
+        card_times(&mut child, option_env!("BEDDIE_TEST_TIMES"), |key| {
             ctx.inherited(key).is_some() || (cfg!(windows) && std::env::var_os(key).is_some())
         });
     }

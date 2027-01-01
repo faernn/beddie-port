@@ -599,7 +599,7 @@ export default {
   "Deep surface quality": "Qualität tiefer Oberflächen",
   "Default": "Standard",
   "Default (Auto)": "Standard (Automatisch)",
-  "Default (K)": "Standard (K)",
+  "Default (K / M)": "Standard (K / M)",
   "Default ({0} · {1})": "Standard ({0} · {1})",
   "Default settings": "Standardeinstellungen",
   "Depth of field": "Tiefenschärfe",

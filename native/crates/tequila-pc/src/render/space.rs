@@ -51,6 +51,7 @@ use super::cvv;
 use super::files;
 use super::mapper::{Mapper, Row};
 use super::slow::{self, On};
+use super::unchanged::{Do, Unchanged};
 use super::views::Mapped;
 use crate::d3d::err;
 use crate::system::pieces;
@@ -308,6 +309,8 @@ pub(crate) struct Space {
     shown: Box<[OnceLock<Shown>]>,
     backing: Mutex<Backing>,
     mapper: Arc<Mapper>,
+    /// What of the engine's buffers need not be written again.
+    pub(super) unchanged: Unchanged,
     /// Somebody is in [`Space::work`], and is to look at the books.
     worker: AtomicBool,
     called: Condvar,
@@ -481,6 +484,7 @@ impl Space {
             called: Condvar::new(),
             frame: AtomicU64::new(0),
             arena: OnceLock::new(),
+            unchanged: Unchanged::default(),
             counts: Counts::default(),
         })
     }
@@ -1583,6 +1587,29 @@ impl Space {
     /// # Safety
     /// `from` is readable for `len` bytes.
     pub(crate) unsafe fn write(&self, address: u64, from: *const u8, len: u64) -> Result<(), String> {
+        // SAFETY: the caller's.
+        unsafe { self.write_all(address, from, len, None) }
+    }
+
+    /// The same, without what the card has already ([`super::unchanged`]).
+    ///
+    /// # Safety
+    /// As [`Self::write`], and nobody changes the bytes meanwhile.
+    pub(crate) unsafe fn write_new(&self, address: u64, from: *const u8, len: u64) -> Result<(), String> {
+        // SAFETY: the caller's.
+        unsafe { self.write_all(address, from, len, Some(&self.unchanged)) }
+    }
+
+    /// The card itself writes into these bytes of the title's, or may: they are never left out.
+    pub(crate) fn by_card(&self, address: u64, len: u64) {
+        if super::small_card::same_stays() {
+            self.unchanged.by_card(address, len);
+        }
+    }
+
+    /// # Safety
+    /// As [`Self::write`], and with `known` as [`Self::write_new`].
+    unsafe fn write_all(&self, address: u64, from: *const u8, len: u64, known: Option<&Unchanged>) -> Result<(), String> {
         self.back(address, len)?;
         let mut done = 0u64;
         while done < len {
@@ -1600,10 +1627,19 @@ impl Space {
             let from = unsafe { from.add(done as usize) };
             // (Memory shown in place is its own source.)
             if from != to {
-                // SAFETY: as above; what is not the same place does not overlap.
-                unsafe { std::ptr::copy_nonoverlapping(from, to, n as usize) };
-                if let Some(p) = self.part(at / STEP) {
-                    p.written[(at % STEP / GRANULE) as usize].fetch_add(1, Release);
+                let count = self.part(at / STEP).map(|p| &p.written[(at % STEP / GRANULE) as usize]);
+                let what = match (known, count) {
+                    // SAFETY: as above, and the caller's.
+                    (Some(known), Some(count)) => unsafe { known.look(at, n, from, count.load(Acquire)) },
+                    _ => Do::Just,
+                };
+                if !matches!(what, Do::Nothing) {
+                    // SAFETY: as above; what is not the same place does not overlap.
+                    unsafe { std::ptr::copy_nonoverlapping(from, to, n as usize) };
+                    let before = count.map(|count| count.fetch_add(1, Release));
+                    if let (Do::Write(w), Some(known), Some(before)) = (what, known, before) {
+                        known.wrote(w, before.wrapping_add(1));
+                    }
                 }
             }
             done += n;

@@ -1,5 +1,14 @@
 ## Yayımlanmadı
 
+**Native, 6/8 GB ekran kartı modu, unutulan resimler ve daha az iş.** Oyunda denenmedi.
+- Kart darken oyunun 2400 karedir çizmediği ve son 300 karede okunduğu görülmeyen resimler RAM'e taşınıyor, yeniden çizilecekleri zaman önce karta dönüyor. En çok 1 GiB; boş RAM 2,5 GiB'ın altındaysa en çok 512 MiB, 1 GiB'ın altına hiç inmiyor. `LARP_SMALL_FORGOTTEN=0` kapatır.
+- RTX 40 kartlarda DLSS modeli seçilmediyse ve kalite Performans'ın üstündeyse artık M yerine daha hafif olan K kullanılıyor. Performans ve altında M kalıyor. `LARP_SMALL_MODEL=0` kapatır.
+- Kart dolunca Windows'un en son taşıması istenenler: her çizimin okuduğu tablolar ve 16 MiB'a kadar resimler. `LARP_SMALL_RANK=0` kapatır.
+- Oyunun aynı içerikle yeniden yazdığı arabellekler karta tekrar gönderilmiyor. Kartın kendisinin yazdıkları bunun dışında. `LARP_SMALL_SAME=0` kapatır.
+- Günlük: `forgotten ones`, `stayed at home`, `DLSS: made for … model`.
+
+**Launcher:** DLSS modelindeki "Varsayılan (K)" yazısı "Varsayılan (K / M)" oldu, çünkü karta ve kaliteye göre değişiyor (bütün diller).
+
 **Native `nvapi_cvv = on` satırını görmüyordu:** Launcher'ın kart denetimi ayarı `7952987A\storage\settings.ini` içinde arıyordu, Beddie'nin dosyası ise `7952987A\settings.ini`. Resizable BAR açık olan bir RTX 3080 bu yüzden klasik motora düşüyordu. Artık doğru dosya okunur, Portwatch'ın native kaydı da bu seçimi alır. Gerçek kartta denenmedi. 2.4.1'de geçici çözüm: `LARP_CVV=1` ortam değişkeni.
 
 **Native, Windows 10 ve 11 24H2 öncesinde:** Bu Windows'lar kart belleğini işlemciye yalnız program ister ve Geliştirici Modu açıksa verir (`D3D12GPUUploadHeapsOnUnsupportedOS`). Native artık ister. Kapalıysa mesaj Geliştirici Modu'nu söyler. NVIDIA sürücüsü `nvapi_cvv`'ye hayır derse (RTX 3080, Windows 10: `-104`) hata penceresi yerine klasik motor açılır. Windows 10'da denenmedi.

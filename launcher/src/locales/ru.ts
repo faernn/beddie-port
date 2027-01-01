@@ -604,7 +604,7 @@ export default {
   "Deep surface quality": "Качество глубоких поверхностей",
   "Default": "По умолчанию",
   "Default (Auto)": "По умолчанию (авто)",
-  "Default (K)": "По умолчанию (K)",
+  "Default (K / M)": "По умолчанию (K / M)",
   "Default ({0} · {1})": "Авто · {0} · {1}",
   "Default settings": "Настройки по умолчанию",
   "Depth of field": "Глубина резкости",

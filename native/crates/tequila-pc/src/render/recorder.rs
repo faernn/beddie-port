@@ -350,6 +350,12 @@ impl Renderer {
                 views.paired(id);
             }
         }));
+        let of = Arc::downgrade(&views);
+        textures.on_replaced(Box::new(move |id| {
+            if let Some(views) = of.upgrade() {
+                views.replaced(id);
+            }
+        }));
         Ok(Renderer {
             signatures: [
                 signature(D3D12_INDIRECT_ARGUMENT_TYPE_DRAW, 16)?,
@@ -381,9 +387,14 @@ impl Renderer {
 
     /// The texture of an object, if something was done with it so far or is now (`written`: shaders are to write it).
     pub(crate) fn texture(&self, object: usize, written: bool) -> Option<Arc<Tex>> {
-        let there = self.textures.get(object);
-        if there.is_some() || !written {
-            return there;
+        match self.textures.get(object) {
+            Some(there) if written => return self.textures.to_be_written(object, there),
+            Some(there) => {
+                self.textures.forgotten.reads(there.id);
+                return Some(there);
+            }
+            None if !written => return None,
+            None => {}
         }
         match resources::what(object) {
             Some(What::Texture { desc, .. }) if Shape::of(&desc).drawn() => self.textures.of(object, &desc),
@@ -2130,6 +2141,7 @@ impl Recorder {
     unsafe fn arguments(&mut self, list: &ID3D12GraphicsCommandList7, pipe: Pipe, made: &Made, quad: u32) -> bool {
         let (Some(state), Some(signature)) = (made.state(), made.signature.as_ref()) else { return false };
         let n = usize::from(pipe != Pipe::Graphics);
+        self.views_went();
         // SAFETY: the caller's.
         let Some(roots) = (unsafe { pipe.roots(self.ctx) }) else {
             self.r.why("a draw or dispatch without the engine's layout");
@@ -2320,6 +2332,7 @@ impl Recorder {
         // SAFETY: the caller's.
         let c = unsafe { self.cell(n, i, entry) };
         if c.slot != NONE {
+            self.looked_at(c.slot);
             return c.slot;
         }
         let slot = self.ring_slots(1);
@@ -2341,7 +2354,32 @@ impl Recorder {
                 cell.va = self.r.views.va(slot);
             }
         }
+        self.looked_at(slot);
         slot
+    }
+
+    /// A program is given the view in this slot: in some frames it is noted which textures are read ([`super::forgotten`]).
+    #[inline]
+    fn looked_at(&self, slot: u32) {
+        let forgotten = &self.r.textures.forgotten;
+        if forgotten.samples() {
+            match self.r.views.texture_in(slot) {
+                0 => {}
+                texture => forgotten.reads(texture),
+            }
+        }
+    }
+
+    /// Textures gave their places to others since the list began: what was put together of their views is so once more.
+    #[inline]
+    fn views_went(&mut self) {
+        let went = self.r.views.went();
+        if went != self.went {
+            self.went = went;
+            self.copies.clear();
+            self.runs.clear();
+            self.tables.iter_mut().flatten().for_each(|t| t.dirty = true);
+        }
     }
 
     /// The program reads an entry's bytes, which lie at `va` on the card.
@@ -2568,6 +2606,10 @@ impl Recorder {
         } else {
             !halves.is_empty() || !numbers.is_empty()
         };
+        if run != NONE && self.r.textures.forgotten.samples() {
+            let all = numbers.iter().chain(halves).filter(|&&(_, e)| e < TITLE - run.min(TITLE));
+            all.for_each(|&(_, e)| self.looked_at(r.views.of(run + e)));
+        }
         if run != NONE && !special && copies.is_empty() {
             return Views::table(run, packed);
         }

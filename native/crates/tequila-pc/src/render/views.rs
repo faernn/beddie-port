@@ -28,6 +28,7 @@ use std::time::{Duration, Instant};
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 
+use super::card;
 use super::cvv;
 use super::decode::{self, BufferView, Form, Why};
 use super::fast::Map;
@@ -37,6 +38,7 @@ use super::records::{self, SHAPES, Says, Shapes, Words};
 use super::resources::{self, Hears, Name, What};
 use super::samplers::{self, Samplers};
 use super::slow::{self, On};
+use super::small_card;
 use super::space::{Space, Wants};
 use super::textures::{Shape, Tex, Textures, as_desc};
 use crate::d3d::err;
@@ -106,6 +108,8 @@ pub(crate) struct Mapped {
 
 impl Mapped {
     pub(crate) fn new(device: &ID3D12Device, bytes: u64) -> Result<Mapped, String> {
+        /// Larger ones count less.
+        const FIRST: u64 = 64 << 20;
         let desc = D3D12_RESOURCE_DESC {
             Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
             Width: bytes,
@@ -129,10 +133,18 @@ impl Mapped {
                 device.CreateCommittedResource(&heap.Properties, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COMMON, None, &mut r)
             } else {
                 // (The buffer keeps its heap.)
-                device.CreatePlacedResource(&cvv::heap(device, &heap)?, 0, &desc, D3D12_RESOURCE_STATE_COMMON, None, &mut r)
+                let heap = cvv::heap(device, &heap)?;
+                if small_card::ranks() {
+                    card::stays(device, &heap, bytes <= FIRST);
+                }
+                device.CreatePlacedResource(&heap, 0, &desc, D3D12_RESOURCE_STATE_COMMON, None, &mut r)
             }
             .map_err(err("a mapped buffer"))?;
             let resource = r.ok_or("no buffer")?;
+            // (Each draw reads some of these: the last to go when the card is full. Of one in a heap the heap counts.)
+            if cvv::by_windows(device) && small_card::ranks() {
+                card::stays(device, &resource, bytes <= FIRST);
+            }
             let mut cpu = std::ptr::null_mut();
             resource.Map(0, None, Some(&mut cpu)).map_err(err("its mapping"))?;
             Ok(Mapped { va: resource.GetGPUVirtualAddress(), cpu: cpu as usize, resource, bytes, short: 0 })
@@ -291,8 +303,18 @@ unsafe fn sum(address: u64, size: u32) -> u64 {
 /// What a slot's view shows, alive as long as the slot says so.
 #[derive(Clone)]
 enum Keep {
-    Ours(Arc<Tex>),
+    /// (With what was asked for, where another texture may take its place: [`Views::replaced`].)
+    Ours(Arc<Tex>, Option<Box<Asked>>),
     File(FileTexture),
+}
+
+/// The view of a texture of ours a slot was asked to show.
+#[derive(Clone)]
+struct Asked {
+    object: usize,
+    shape: [u32; 14],
+    words: Option<[u32; 10]>,
+    unordered: bool,
 }
 
 /// How long work that is done only once waits for a texture whose bytes are on their way ([`Views::bring`]).
@@ -916,7 +938,7 @@ impl Views {
 
     /// The slot shows something else from now on: what it showed goes when no list reads it. Its turn.
     fn turn(&self, slot: u32, keep: Option<Keep>) -> u32 {
-        let of = if let Some(Keep::Ours(t)) = &keep { t.id } else { 0 };
+        let of = if let Some(Keep::Ours(t, _)) = &keep { t.id } else { 0 };
         if let Some(texture) = self.texture_of.get(slot as usize) {
             texture.store(of, Relaxed);
         }
@@ -1026,7 +1048,7 @@ impl Views {
         // (Most show buffers, or a file's texture that is gone already.)
         match self.keeps[place as usize % SHARDS].lock().unwrap_or_else(|e| e.into_inner()).get(&place) {
             None => return,
-            Some(Keep::Ours(t)) if Arc::strong_count(t) == 1 => {
+            Some(Keep::Ours(t, _)) if Arc::strong_count(t) == 1 => {
                 self.counts.ended.fetch_add(1, Relaxed);
                 self.counts.ended_bytes.fetch_add(t.bytes, Relaxed);
             }
@@ -1045,7 +1067,7 @@ impl Views {
     pub(crate) fn let_go_of(&self, these: &HashSet<u32>) {
         // Copies of views that were made for a draw may show them too.
         self.went.fetch_add(1, Relaxed);
-        let is = |k: &Keep| matches!(k, Keep::Ours(t) if these.contains(&t.id));
+        let is = |k: &Keep| matches!(k, Keep::Ours(t, _) if these.contains(&t.id));
         let shard = |slot: u32| self.keeps[slot as usize % SHARDS].lock().unwrap_or_else(|e| e.into_inner());
         let slots: Vec<u32> = (0..SHARDS as u32).flat_map(|n| shard(n).iter().filter(|(_, k)| is(k)).map(|(&slot, _)| slot).collect::<Vec<_>>()).collect();
         for slot in slots {
@@ -1224,6 +1246,27 @@ impl Views {
         }
     }
 
+    /// Another texture with the same in it took the place of texture `id`: the slots that show that one are written anew, before this comes back.
+    pub(crate) fn replaced(&self, id: u32) {
+        let shard = |slot: u32| self.keeps[slot as usize % SHARDS].lock().unwrap_or_else(|e| e.into_inner());
+        let is = |k: &Keep| matches!(k, Keep::Ours(t, _) if t.id == id);
+        let slots: Vec<u32> = (0..SHARDS as u32).flat_map(|n| shard(n).iter().filter(|(_, k)| is(k)).map(|(&slot, _)| slot).collect::<Vec<_>>()).collect();
+        for slot in slots {
+            {
+                let _making = self.places.making(slot);
+                // (Somebody may have written another view there meanwhile.)
+                let of = match shard(slot).get(&slot) {
+                    Some(Keep::Ours(t, Some(of))) if t.id == id => of.clone(),
+                    _ => continue,
+                };
+                self.own(slot, of.object, &of.shape, of.words.as_ref(), of.unordered);
+            }
+            self.tell_borrowers(slot);
+        }
+        // Copies of views that were made for a draw may show it too. (Said last: who sees this finds the slots as they are now.)
+        self.went.fetch_add(1, Release);
+    }
+
     /// The slot shows what shaders write in place of depth texture `id`, or will.
     fn shows_pair(&self, id: u32, object: usize, v: Unborn) {
         const MANY: usize = 512;
@@ -1326,7 +1369,7 @@ impl Views {
         }
         let shard = self.keeps[slot as usize % SHARDS].lock().unwrap_or_else(|e| e.into_inner());
         shard.get(&slot).map(|k| match k {
-            Keep::Ours(t) => format!("tex{}", t.id),
+            Keep::Ours(t, _) => format!("tex{}", t.id),
             Keep::File(t) => super::listing::file(t),
         })
     }
@@ -1338,7 +1381,7 @@ impl Views {
         }
         let shard = self.keeps[slot as usize % SHARDS].lock().unwrap_or_else(|e| e.into_inner());
         match shard.get(&slot)? {
-            Keep::Ours(t) => Some((t.resource.clone(), t.view(None, false)?.0, Some(t.clone()))),
+            Keep::Ours(t, _) => Some((t.resource.clone(), t.view(None, false)?.0, Some(t.clone()))),
             Keep::File(t) => Some((t.resource().clone(), t.words, None)),
         }
     }
@@ -1370,7 +1413,7 @@ impl Views {
 
     /// Changes whenever textures went from under the views.
     pub(crate) fn went(&self) -> u64 {
-        self.went.load(Relaxed)
+        self.went.load(Acquire)
     }
 
     /// The number of the frame.
@@ -1472,8 +1515,16 @@ impl Views {
         let asked = words;
         match tex.as_ref().and_then(|t| t.view(words, unordered)) {
             Some((words, part)) => {
-                let tex = tex.expect("it has a view");
-                let turn = self.turn(slot, Some(Keep::Ours(tex.clone())));
+                let mut tex = tex.expect("it has a view");
+                if unordered && Self::of_ring(slot) {
+                    // (The draw this view is for writes it.)
+                    match self.textures.to_be_written(object, tex) {
+                        Some(there) => tex = there,
+                        None => return self.null(slot, words[1].clamp(2, 10)),
+                    }
+                }
+                let of = (!Self::of_ring(slot) && self.textures.forgotten.on()).then(|| Box::new(Asked { object, shape: *shape, words: asked.copied(), unordered }));
+                let turn = self.turn(slot, Some(Keep::Ours(tex.clone(), of)));
                 if unordered && tex.place.is_some() {
                     if Self::of_ring(slot) {
                         // (The draw this view is for writes it.)
@@ -2094,6 +2145,138 @@ mod tests {
         assert_eq!(textures.given_up(), holds);
         frames(10);
         assert_eq!((textures.given_up(), textures.waiting.load(Relaxed)), (0, 0));
+        assert_eq!(gpu.complaints(), Vec::<String>::new());
+    }
+
+    /// A picture nobody writes goes into the PC's memory and comes back for whoever writes it, and what is in it goes with it: its views show the one
+    /// that is there. One that is written on its way, and one that is read, stay.
+    #[test]
+    fn a_forgotten_picture_goes_and_comes_back_whole() {
+        use crate::render::forgotten::{LOOKS, OLD};
+        use crate::render::layouts::{Range, Tracker};
+        const SIDE: u32 = 512;
+        const ROW: u64 = SIDE as u64 * 4;
+        let Some(gpu) = Gpu::get() else { return };
+        let space = Arc::new(Space::new(&gpu.device).expect("space"));
+        let textures = Arc::new(Textures::new(&gpu.device).expect("textures"));
+        textures.pairs_late.store(true, Relaxed);
+        textures.forgotten.asked.store(true, Relaxed);
+        let tables = Arc::new(Mapped::new(&gpu.device, WORDS + 65536).expect("tables"));
+        let v = Views::new(&gpu.device, space, textures.clone(), tables, Files::new(&gpu.device).expect("the books")).expect("views");
+        let of = Arc::downgrade(&v);
+        textures.on_replaced(Box::new(move |id| of.upgrade().expect("the views").replaced(id)));
+        let of = Arc::downgrade(&v);
+        textures.on_pair(Box::new(move |id| of.upgrade().expect("the views").paired(id)));
+        let bytes = crate::render::testgpu::committed(&gpu.device, D3D12_HEAP_TYPE_DEFAULT, u64::from(SIDE) * ROW, D3D12_RESOURCE_FLAG_NONE);
+        // Writes it through the slot if it is to, and looks what is in it.
+        let holds = |tex: &Arc<Tex>, write: Option<(u32, f32)>| {
+            let mut t = Tracker::default();
+            t.enter(false);
+            gpu.run(|l| {
+                if let Some((slot, value)) = write {
+                    textures.to_write(tex);
+                    t.state(tex, Range::whole(tex), true, true);
+                    t.emit(l);
+                    let shown = tex.viewed(true, 0).expect("one to write");
+                    // SAFETY: the views' own slots; everything lives until the work is done.
+                    unsafe {
+                        l.SetDescriptorHeaps(&[Some(v.seen.heap.clone())]);
+                        l.ClearUnorderedAccessViewFloat(v.seen.card(slot), v.plain.at(slot), &shown, &[value; 4], &[]);
+                    }
+                }
+                t.leave();
+                t.emit(l);
+                let lent = |r: &ID3D12Resource| std::mem::ManuallyDrop::new(Some(r.clone()));
+                let from = D3D12_TEXTURE_COPY_LOCATION { pResource: lent(&tex.resource), Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: 0 } };
+                let footprint = D3D12_SUBRESOURCE_FOOTPRINT { Format: DXGI_FORMAT(39), Width: SIDE, Height: SIDE, Depth: 1, RowPitch: ROW as u32 };
+                let to = D3D12_TEXTURE_COPY_LOCATION {
+                    pResource: lent(&bytes),
+                    Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+                    Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { PlacedFootprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT { Offset: 0, Footprint: footprint } },
+                };
+                // SAFETY: a whole texture at home, into a buffer as large.
+                unsafe { l.CopyTextureRegion(&to, 0, 0, 0, &from, None) };
+            });
+            let all = gpu.read_buffer(&bytes, 0, u64::from(SIDE) * ROW);
+            let first = f32::from_le_bytes(all[..4].try_into().unwrap());
+            assert!(all.chunks_exact(4).all(|c| c == first.to_le_bytes()));
+            first
+        };
+        // So many frames in which the card has no room. (Other tests may say otherwise meanwhile.)
+        let frames = |n: u32| {
+            (0..n).for_each(|_| {
+                crate::render::card::shortage(true);
+                textures.frame();
+                v.frame();
+            });
+            crate::render::card::shortage(false);
+        };
+        let until = |what: &dyn Fn() -> bool| {
+            for _ in 0..2000 {
+                if what() {
+                    return true;
+                }
+                frames(LOOKS);
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            false
+        };
+        // (One that is drawn into, and a depth texture, which shaders write another in place of.)
+        for (object, [format, flags], words, to_write) in [(0x7000, [41, 5], [41, 4, 0x1688, 0, 0, 1, 0, 0, 0, 0], 41), (0x8000, [40, 6], [41, 4, 0x1688, 0, 0, 1, 0, 0, 0, 0], 41)] {
+            let shape = [3, 0, 0, 0, SIDE, 0, SIDE, 1 | 1 << 16, format, 1, 0, 0, flags, 0];
+            let now = || textures.get(object).expect("it is there");
+            let first = textures.of(object, &shape).expect("a texture");
+            let to_write = [to_write, 4, 0, 0, 0, 0, 0, 0, 0, 0];
+            let [seen, written] = [object as u32 / 16, object as u32 / 16 + 1];
+            v.own(seen, object, &shape, Some(&words), false);
+            v.own(written, object, &shape, Some(&to_write), true);
+            assert_eq!(holds(&first, Some((written, 0.25))), 0.25);
+            assert!(Arc::ptr_eq(&textures.to_be_written(object, first.clone()).expect("it is on the card"), &first));
+            // Not before it is old, and not while it is read.
+            frames(OLD - 1);
+            for _ in 0..8 {
+                textures.forgotten.reads(first.id);
+                frames(LOOKS);
+            }
+            assert!(!now().beside && !until(&|| { textures.forgotten.reads(first.id); now().beside }));
+            let there = Arc::downgrade(&first);
+            drop(first);
+            let (given_up, went) = (there.upgrade().unwrap().id, v.went());
+            assert!(until(&|| now().beside), "it goes: {}", textures.line());
+            let beside = now();
+            assert!(beside.id != given_up && v.went() != went);
+            assert_eq!([seen, written].map(|slot| v.shown(slot)), [seen, written].map(|_| Some(format!("tex{}", beside.id))));
+            assert_eq!(holds(&beside, None), 0.25);
+            assert!(beside.viewed(true, 0).is_none(), "nothing writes it there");
+            frames(10);
+            assert_eq!(there.strong_count(), 0, "its place on the card is free");
+            // Somebody writes it: it is on the card before he does, with all that was in it, and a place to write shows it.
+            let back = textures.to_be_written(object, beside.clone()).expect("room for it");
+            assert!(!back.beside && Arc::ptr_eq(&back, &now()) && back.id != beside.id);
+            assert_eq!([seen, written].map(|slot| v.shown(slot)), [seen, written].map(|_| Some(format!("tex{}", back.id))));
+            assert_eq!(holds(&back, None), 0.25);
+            assert_eq!(holds(&back, Some((written, 0.5))), 0.5);
+            assert!(Arc::ptr_eq(&textures.to_be_written(object, beside).expect("who had the other"), &back));
+            // It stays twice as long now. One that is written on its way stays too.
+            frames(OLD + 5 * LOOKS);
+            assert!(!now().beside);
+            frames(OLD - 6 * LOOKS);
+            let goes = (0..4 * LOOKS).any(|_| {
+                frames(1);
+                back.used.writes_soon()
+            });
+            assert!(goes);
+            assert!(Arc::ptr_eq(&textures.to_be_written(object, back.clone()).expect("it is on the card still"), &back));
+            std::thread::sleep(Duration::from_millis(200));
+            frames(2 * LOOKS);
+            assert!(Arc::ptr_eq(&now(), &back) && !back.used.writes_soon());
+            // And one that is given up there takes nothing.
+            assert!(until(&|| now().beside));
+            textures.let_go(object, 0);
+            frames(10);
+            assert!(textures.forgotten.line().contains("forgotten ones: 0 MiB"), "{}", textures.forgotten.line());
+        }
+        println!("{}", textures.forgotten.line());
         assert_eq!(gpu.complaints(), Vec::<String>::new());
     }
 

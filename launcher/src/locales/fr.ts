@@ -632,7 +632,7 @@ export default {
   "Deep surface quality": "Qualité des surfaces profondes",
   "Default": "Par défaut",
   "Default (Auto)": "Par défaut (Auto)",
-  "Default (K)": "Par défaut (K)",
+  "Default (K / M)": "Par défaut (K / M)",
   "Default ({0} · {1})": "Par défaut ({0} · {1})",
   "Default settings": "Paramètres par défaut",
   "Depth of field": "Profondeur de champ",

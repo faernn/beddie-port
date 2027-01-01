@@ -573,7 +573,7 @@ export default {
   "Deep surface quality": "Derin yüzey kalitesi",
   "Default": "Varsayılan",
   "Default (Auto)": "Varsayılan (otomatik)",
-  "Default (K)": "Varsayılan (K)",
+  "Default (K / M)": "Varsayılan (K / M)",
   "Default ({0} · {1})": "Varsayılan ({0} · {1})",
   "Default settings": "Varsayılan ayarlar",
   "Depth of field": "Alan derinliği",

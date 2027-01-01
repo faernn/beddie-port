@@ -528,7 +528,7 @@ export default {
   "Deep matte black": "深いマットブラック",
   "Deep surface quality": "深部サーフェスの品質",
   "Default": "デフォルト",
-  "Default (K)": "デフォルト (K)",
+  "Default (K / M)": "デフォルト (K / M)",
   "Default ({0} · {1})": "デフォルト ({0} · {1})",
   "Depth of field": "被写界深度",
   "Desired frame rate": "目標フレームレート",

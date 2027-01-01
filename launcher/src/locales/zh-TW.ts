@@ -599,7 +599,7 @@ export default {
   "Deep surface quality": "深層表面品質",
   "Default": "預設",
   "Default (Auto)": "預設（自動）",
-  "Default (K)": "預設（K）",
+  "Default (K / M)": "預設（K / M）",
   "Default ({0} · {1})": "預設（{0} · {1}）",
   "Default settings": "預設設定",
   "Depth of field": "景深",

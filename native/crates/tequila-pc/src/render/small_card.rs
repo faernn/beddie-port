@@ -19,6 +19,11 @@
 //! * fewer heaps with nothing in them stay while the card is short of memory ([`spare_heaps`]; `LARP_SMALL_SPARE`);
 //! * what the player wants the engine to aim for is the most, and less while the card holds more than it has (`crate::system::follow`;
 //!   `LARP_SMALL_GIVE_WAY`).
+//! * what each draw reads and small pictures are the last that go when the card is full ([`ranks`]; `LARP_SMALL_RANK`);
+//! * on an RTX 40 DLSS takes model K by itself where it draws more than half of the picture's width, as it does on an RTX 20 and 30 ([`lighter_model`];
+//!   `LARP_SMALL_MODEL`);
+//! * what the engine writes into its buffers again though it is the same does not go over the bus again ([`same_stays`]; `LARP_SMALL_SAME`);
+//! * pictures nobody writes or reads any more lie in the PC's memory while the card is short ([`super::forgotten`]; `LARP_SMALL_FORGOTTEN`).
 //!
 //! Each of them can be switched by its own variable, whatever the first one says.
 use std::sync::OnceLock;
@@ -156,6 +161,30 @@ pub(crate) fn uses_free_memory() -> bool {
 pub(super) fn writes_depth_late() -> bool {
     static KEPT: OnceLock<Option<Class>> = OnceLock::new();
     here(&KEPT, "LARP_SMALL_DEPTH").is_some()
+}
+
+/// Whether what is small and read by everybody counts more than the rest when Windows has to put something away ([`super::card::stays`]).
+pub(super) fn ranks() -> bool {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_RANK").is_some()
+}
+
+/// Whether DLSS takes the model that costs less, if the player chose none ([`super::dlss`]).
+pub(super) fn lighter_model() -> bool {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_MODEL").is_some()
+}
+
+/// Whether a buffer's bytes that are the same as before are not copied to the card again ([`super::unchanged`]).
+pub(super) fn same_stays() -> bool {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_SAME").is_some()
+}
+
+/// Whether pictures the game forgot go into the PC's memory while the card is short ([`super::forgotten`]).
+pub(super) fn forgets() -> bool {
+    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
+    here(&KEPT, "LARP_SMALL_FORGOTTEN").is_some()
 }
 
 /// Of `usual` heaps with nothing in them, those that stay when the card is `short` and `free` bytes are left in all of them together. (They are kept so

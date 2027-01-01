@@ -87,7 +87,14 @@ Günlükten: 26,5 gerçek FPS, 11,6 uzun kare/dk (50 ms ve olağanın 1,5 katı 
 
 - [x] Native, küçük kart modunda şişen kart belleği (`render/written_depth.rs`, `small_card.rs`, `system/follow.rs`): geç açılan derinlik kopyaları, daha az boş yığın, oyuncunun doku hedefinin geçici inmesi. Birim testleri ve yazılım kartında (Mesa, vkd3d-proton) derinlik kopyası testi geçti; 16 bit derinlik testleri yazılım kartında eski kodla da düşüyor. Oyunda denenmedi.
 
+- [x] Native, küçük kart modunda dört ekleme: unutulan resimler RAM'e (`render/forgotten.rs`), RTX 40'ta DLSS K (`dlss.rs`), kartta öncelik (`card::stays`), değişmeyen arabellekler (`render/unchanged.rs`). Birim testleri ve yazılım kartında testler geçti. Oyunda denenmedi.
+- [x] Deneme paketi kart süresini program program günlüğe yazar (`BEDDIE_TEST_TIMES` derlerken verilirse). Yayın paketinde kapalı.
+- [ ] Kısa gölgelendiriciler: 7 programdan 3'ü bizde zaten var (`117143a278e9a631`, `488b12f581b37bfc`, `2f03a2df10503cef`). Kalan 4'ü yazılmadı, gerekçesi `KARARLAR.md`'de.
+
 ## Sıradaki adım
+Kullanıcı yeni paketle, doku hedefi 2600 iken en az 30 dakika oynar. Günlükte `forgotten ones`, `stayed at home`, DLSS modeli ve program başına kart süreleri okunur.
+
+Önceki:
 Kullanıcı yeni paketle, doku hedefi 2600 iken en az 30 dakika oynar. Günlükte `depth ones with another for shaders to write (… there now, … given back)` ve `the engine aims for … as the player said` satırlarına, 25. dakikadan sonraki kart belleğine bakılır.
 
 Önceki:

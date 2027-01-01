@@ -593,7 +593,7 @@ export default {
   "Deep surface quality": "심층 표면 품질",
   "Default": "기본값",
   "Default (Auto)": "기본값(자동)",
-  "Default (K)": "기본값 (K)",
+  "Default (K / M)": "기본값 (K / M)",
   "Default ({0} · {1})": "기본값 ({0} · {1})",
   "Default settings": "기본 설정",
   "Depth of field": "피사계 심도",

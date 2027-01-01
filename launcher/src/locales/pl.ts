@@ -599,7 +599,7 @@ export default {
   "Deep surface quality": "Jakość głębokich powierzchni",
   "Default": "Domyślne",
   "Default (Auto)": "Domyślne (automatycznie)",
-  "Default (K)": "Domyślne (K)",
+  "Default (K / M)": "Domyślne (K / M)",
   "Default ({0} · {1})": "Domyślne ({0} · {1})",
   "Default settings": "Ustawienia domyślne",
   "Depth of field": "Głębia ostrości",

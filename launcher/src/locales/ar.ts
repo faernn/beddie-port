@@ -568,7 +568,7 @@ export default {
   "Deep surface quality": "جودة الأسطح العميقة",
   "Default": "افتراضي",
   "Default (Auto)": "افتراضي (تلقائي)",
-  "Default (K)": "افتراضي (K)",
+  "Default (K / M)": "افتراضي (K / M)",
   "Default ({0} · {1})": "افتراضي ({0} · {1})",
   "Default settings": "الإعدادات الافتراضية",
   "Depth of field": "عمق المجال",

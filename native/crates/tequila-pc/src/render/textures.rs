@@ -21,6 +21,7 @@ use windows::core::{HSTRING, Interface};
 use super::card;
 use super::decode::{self, Part, family, members, pc_format, typeless};
 use super::fast::Map;
+use super::forgotten;
 use super::resources::{self, Name, Way, What};
 use super::slow::{self, On};
 use super::space::{Space, Wants};
@@ -32,6 +33,8 @@ pub(crate) const DEPTH: u32 = 2;
 pub(crate) const UNORDERED: u32 = 4;
 /// `D3D12_RESOURCE_FLAGS` the PC knows of the title's.
 const PC_FLAGS: u32 = 0xf;
+/// A picture of no more than that is among the last that leave a small card when it is full.
+const SMALL: u64 = 16 << 20;
 /// Making a texture that takes so long is told of: whoever records waits for it.
 const LONG: Duration = Duration::from_millis(5);
 /// Frames after which no list uses a texture that was let go.
@@ -228,6 +231,9 @@ pub(crate) struct Tex {
     pub(crate) in_place: Option<InPlace>,
     /// How the title lays it out in its memory (`D3D12_TEXTURE_LAYOUT`, its own numbers and all).
     pub(crate) laid: u32,
+    /// When it was last written, and whether it lies in the PC's memory for that ([`super::forgotten`]): then nothing may write it.
+    pub(super) used: forgotten::Use,
+    pub(super) beside: bool,
 }
 
 // SAFETY: D3D12 resources are free-threaded.
@@ -267,6 +273,8 @@ impl Tex {
     /// The texture a view for shaders is of, whose plane is `plane`. None: shaders write another one, which is not there now.
     pub(crate) fn viewed(&self, unordered: bool, plane: u32) -> Option<ID3D12Resource> {
         match &self.place {
+            // (Whoever is to write it has it on the card first, and this view anew.)
+            _ if unordered && self.beside => None,
             Some(place) if unordered => place.get()?.plane(plane).cloned(),
             _ => Some(self.resource.clone()),
         }
@@ -542,6 +550,9 @@ pub(crate) struct Textures {
     pub(super) pairs_late: AtomicBool,
     /// Is told the bytes of the title's memory that were shown for a texture ([`InPlace::show`]) when it is given up.
     left: OnceLock<Box<dyn Fn(u64, u64) + Send + Sync>>,
+    pub(super) forgotten: forgotten::Forgotten,
+    /// Is told the number of a texture whose object has another with the same in it from now on, and does not come back before every view shows that.
+    replaced: OnceLock<Box<dyn Fn(u32) + Send + Sync>>,
 }
 
 #[derive(Default)]
@@ -604,6 +615,8 @@ impl Textures {
             left: OnceLock::new(),
             paired: OnceLock::new(),
             pairs_gone: Mutex::default(),
+            forgotten: forgotten::Forgotten::new(),
+            replaced: OnceLock::new(),
             #[cfg(test)]
             pairs_late: AtomicBool::new(false),
         })
@@ -617,6 +630,11 @@ impl Textures {
     /// Who writes the views of a depth texture anew when what shaders write in its place comes or goes. (Once.)
     pub(crate) fn on_pair(&self, tell: Box<dyn Fn(u32) + Send + Sync>) {
         let _ = self.paired.set(tell);
+    }
+
+    /// Who writes the views of a texture anew that gave its place to another ([`super::forgotten`]). (Once.)
+    pub(crate) fn on_replaced(&self, tell: Box<dyn Fn(u32) + Send + Sync>) {
+        let _ = self.replaced.set(tell);
     }
 
     /// Who is told of memory that was shown for a texture and needs to be no longer. (Once.)
@@ -719,6 +737,10 @@ impl Textures {
             true => Some(Place::with(self.pair_for(&title, used, planes)?)),
             false => None,
         };
+        // (Windows keeps targets above the rest by itself, but not what only shaders write.)
+        if super::small_card::ranks() && (all <= SMALL || flags & (TARGET | DEPTH | UNORDERED) == UNORDERED) {
+            card::stays(&self.cards.device, &resource, all <= SMALL);
+        }
         let id = self.next.fetch_add(1, Relaxed);
         super::listing::made(id, title.width, title.height, format);
         if super::crash::watched() {
@@ -726,7 +748,7 @@ impl Textures {
             // SAFETY: a texture just made; the name is copied.
             let _ = unsafe { resource.SetName(&name) };
         }
-        Ok(Tex { resource, id, title, format: used, casts, flags, planes, place, bytes: all, in_place: None, laid: 0 })
+        Ok(Tex { resource, id, title, format: used, casts, flags, planes, place, bytes: all, in_place: None, laid: 0, used: forgotten::Use::new(self.forgotten.now(), 1), beside: false })
     }
 
     /// Whether what shaders write in place of a depth texture is made only when they are to ([`super::written_depth`]).
@@ -821,6 +843,103 @@ impl Textures {
                 tell(t.id);
             }
             self.pairs_gone.lock().unwrap_or_else(|e| e.into_inner()).push_back((now, pair));
+        }
+    }
+
+    /// The texture of `object` is about to be written, by whatever: a list, a target, a copy. One that lies in the PC's memory comes back to the card
+    /// for that, before this returns ([`super::forgotten`]). `None`: the card has no room for it, and it must not be written.
+    ///
+    /// Whoever writes asks here each time he looks a texture up, before anything that writes it is recorded; and has nothing locked that a view is
+    /// written under.
+    #[inline]
+    pub(crate) fn to_be_written(&self, object: usize, t: Arc<Tex>) -> Option<Arc<Tex>> {
+        if !t.used.writes(self.forgotten.now()) && !t.beside {
+            return Some(t);
+        }
+        self.comes_back(object, t)
+    }
+
+    #[cold]
+    fn comes_back(&self, object: usize, t: Arc<Tex>) -> Option<Arc<Tex>> {
+        let one = self.forgotten.one.lock().unwrap_or_else(|e| e.into_inner());
+        // (It may have gone or come back while this one waited. One that belongs to no object any more is as it was.)
+        let t = self.get(object).filter(|now| now.fits(&t.title)).unwrap_or(t);
+        t.used.writes(self.forgotten.now());
+        if !t.beside {
+            return Some(t);
+        }
+        let began = Instant::now();
+        let made = self.make(t.title).and_then(|mut new| {
+            let device: ID3D12Device = self.cards.device.cast().map_err(err("the device"))?;
+            self.forgotten.comes(&device, &new, &t)?;
+            (new.laid, new.used) = (t.laid, t.used.back(self.forgotten.now()));
+            Ok(Arc::new(new))
+        });
+        let new = match made {
+            Ok(new) => new,
+            Err(why) => {
+                self.forgotten.failed(self.forgotten.now(), &why);
+                return None;
+            }
+        };
+        let bytes = t.bytes;
+        self.takes_over(object, t, new.clone());
+        new.used.stays();
+        drop(one);
+        let took = began.elapsed();
+        slow::spent(On::Targets, took);
+        self.forgotten.came(bytes, took);
+        Some(new)
+    }
+
+    /// `new` is the texture of `object` from now on instead of `old`, and has the same in it. `false`: the object has another by now.
+    fn takes_over(&self, object: usize, old: Arc<Tex>, new: Arc<Tex>) -> bool {
+        {
+            let mut all = self.by_object.write().unwrap_or_else(|e| e.into_inner());
+            match all.get_mut(&object) {
+                Some(there) if there.id == old.id => *there = new,
+                _ => return false,
+            }
+        }
+        if let Some(tell) = self.replaced.get() {
+            tell(old.id);
+        }
+        self.retire(old);
+        true
+    }
+
+    /// A frame ended: pictures nobody wrote for long go into the PC's memory while the card is short of its own ([`super::forgotten`]).
+    fn forget(&self) {
+        let f = &self.forgotten;
+        let now = f.frame();
+        if !f.on() {
+            return;
+        }
+        for m in f.moved() {
+            let new = match m.new {
+                Ok(new) => Arc::new(new),
+                Err(why) => {
+                    m.old.used.stays();
+                    f.failed(now, &why);
+                    continue;
+                }
+            };
+            let _one = f.one.lock().unwrap_or_else(|e| e.into_inner());
+            if !m.old.used.went(m.last) {
+                f.was_written();
+            } else {
+                // (Counted first: who gives it up may be there at once.)
+                let bytes = new.bytes;
+                f.went(bytes);
+                if !self.takes_over(m.object, m.old, new) {
+                    f.is_gone(bytes);
+                }
+            }
+        }
+        if f.is_ready(now) && card::short() {
+            let copies = super::overlap::known();
+            let all = self.all().into_iter().filter(|(_, t)| !copies.twins.contains_key(&t.id)).collect();
+            f.go(&self.cards.device, f.choose(all, now), now, &self.next);
         }
     }
 
@@ -1070,6 +1189,9 @@ impl Textures {
     }
 
     fn retire(&self, t: Arc<Tex>) {
+        if t.beside {
+            self.forgotten.is_gone(t.bytes);
+        }
         if let Some(p) = &t.in_place {
             // (Nobody reads it there any more, and by the frame's end the memory may be somebody else's.)
             self.wrote.lock().unwrap_or_else(|e| e.into_inner()).retain(|o| o.id != t.id);
@@ -1178,6 +1300,7 @@ impl Textures {
         // (Freed outside the lock.)
         drop(done);
         self.pairs_go(now);
+        self.forget();
     }
 
     /// The log hears of a frame in which the game made its pictures anew (after some of its settings changed): both the old and the new ones take
@@ -1205,7 +1328,7 @@ impl Textures {
 
     /// The bytes of those that are there.
     pub(super) fn bytes_there(&self) -> u64 {
-        self.by_object.read().unwrap_or_else(|e| e.into_inner()).values().map(|t| t.holds()).sum()
+        self.by_object.read().unwrap_or_else(|e| e.into_inner()).values().filter(|t| !t.beside).map(|t| t.holds()).sum()
     }
 
     pub(crate) fn line(&self) -> String {
@@ -1244,7 +1367,7 @@ impl Textures {
             a_frame(2) / MIB,
             a_frame(3),
             a_frame(4) / MIB
-        )
+        ) + &self.forgotten.line()
     }
 }
 

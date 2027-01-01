@@ -336,6 +336,7 @@ impl Recorder {
         let r = self.shared();
         let (mut to, mut from, mut len) = (r.space.title_address(to), r.space.title_address(from), len);
         self.reach("a copy", to, len);
+        r.space.by_card(to, len);
         self.reach("a copy", from, len);
         if let Some(touch) = self.touch() {
             touch.bytes(r.space.va(to), len, true);
@@ -578,7 +579,10 @@ impl Recorder {
             let object = get::<usize>(item + 0x30);
             let api = get::<usize>(object + 0x20);
             let done = match self.shared().textures.get(api) {
-                Some(t) => self.rows_of_item(item, &t),
+                Some(t) => {
+                    self.shared().textures.forgotten.reads(t.id);
+                    self.rows_of_item(item, &t)
+                }
                 // (Nothing was drawn into it so far.)
                 None if self.r.draws(api) => return,
                 None => self.copy_bytes(to, (self.r.engine.address_of)(object), u64::from(get::<u32>(item + 0x24))),
@@ -662,6 +666,7 @@ impl Recorder {
             let (m, mut at) = r.uploads.take(len, 16)?;
             std::ptr::copy_nonoverlapping(get::<*const u8>(from + end::OBJECT), (m.cpu + at as usize) as *mut u8, len as usize);
             self.reach("an update", address, len);
+            r.space.by_card(address, len);
             if let Some(touch) = self.touch() {
                 touch.bytes(r.space.va(address), len, true);
             }
@@ -823,6 +828,10 @@ impl Recorder {
                 return Ok(Side::Rows(object, address, [u32::from(get::<u8>(object + 0x42)).max(1), slices.max(1), planes]));
             }
             if let Some(t) = r.textures.get(api) {
+                if written {
+                    return r.textures.to_be_written(api, t).map(Side::Ours).ok_or_else(|| "a forgotten picture the card has no room for".into());
+                }
+                r.textures.forgotten.reads(t.id);
                 return Ok(Side::Ours(t));
             }
             let Some(What::Texture { desc, address }) = resources::what(api) else { return Err("a texture that is none".into()) };
@@ -876,6 +885,7 @@ impl Recorder {
         let [width, height, depth, pitch] = [half(7).max(1).next_multiple_of(block), half(8).max(1).next_multiple_of(block), half(9).max(1), half(10)];
         let at = address + said[2];
         self.reach("rows of a texture", at, u64::from(pitch) * u64::from(height / block) * u64::from(depth));
+        self.r.space.by_card(at, u64::from(pitch) * u64::from(height / block) * u64::from(depth));
         let (buffer, offset) = self.r.space.place_of_any(at).ok_or("rows outside the title's space")?;
         Ok(Spot {
             resource: buffer.clone(),
@@ -1046,6 +1056,7 @@ impl Recorder {
                 self.tracker.emit(&list);
                 self.reach("a clock's result", to, 8);
                 self.answers_at(to, 8);
+                r.space.by_card(to, 8);
                 match (r.queries.clock(&r.device), r.space.place_of_any(to)) {
                     (Ok((heap, n)), Some((buffer, at))) => {
                         list.EndQuery(&heap, D3D12_QUERY_TYPE_TIMESTAMP, n);
@@ -1116,6 +1127,7 @@ impl Recorder {
                 let to = address + 8 * u64::from(from);
                 self.reach("a query's result", to, 8 * u64::from(count));
                 self.answers_at(to, 8 * u64::from(count));
+                r.space.by_card(to, 8 * u64::from(count));
                 match r.space.place_of_any(to) {
                     Some((buffer, at)) => list.ResolveQueryData(&heap, kind, from, count, buffer, at),
                     None => r.why("answers to queries outside the space"),
