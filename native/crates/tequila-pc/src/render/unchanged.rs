@@ -5,8 +5,9 @@
 //! is kept, and a piece with the same mark stays at home.
 //!
 //! A piece is left out only if nobody else was there since: the space counts the writes into each 64 KiB ([`super::space::Space::stamp`] goes by the same
-//! count), and where the card itself writes ([`Unchanged::by_card`]) nothing is ever left out. A piece that is new each time is soon looked at only now and then.
-use std::collections::{HashMap, HashSet};
+//! count), and where the card itself writes ([`super::space::Space::by_card`]) nothing is ever left out. A piece that is new each time is soon looked at
+//! only now and then.
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Mutex, MutexGuard};
 
@@ -34,12 +35,7 @@ struct Piece {
     rest: u8,
 }
 
-#[derive(Default)]
-struct Shard {
-    pieces: HashMap<u64, Piece>,
-    /// The 64 KiB the card writes into.
-    by_card: HashSet<u64>,
-}
+type Shard = HashMap<u64, Piece>;
 
 /// What is to be done with a piece.
 pub(super) enum Do {
@@ -83,10 +79,7 @@ impl Unchanged {
         let granule = at / GRANULE;
         let before = {
             let mut shard = self.shard(granule);
-            if shard.by_card.contains(&granule) {
-                return Do::Just;
-            }
-            match shard.pieces.get_mut(&granule).filter(|p| (p.at, p.len) == (at, len)) {
+            match shard.get_mut(&granule).filter(|p| (p.at, p.len) == (at, len)) {
                 // (Seen for the first time: whether it comes again is to be seen.)
                 None => return Do::Write(Written { at, len, mark: None, new: false }),
                 Some(p) if p.rest != 0 => {
@@ -100,12 +93,7 @@ impl Unchanged {
         let mark = mark_of(unsafe { std::slice::from_raw_parts(from, len as usize) });
         self.looked.fetch_add(len, Relaxed);
         if before == Some((mark, written)) {
-            let mut shard = self.shard(granule);
-            // (The card may have been given it in between.)
-            if shard.by_card.contains(&granule) {
-                return Do::Just;
-            }
-            if let Some(p) = shard.pieces.get_mut(&granule) {
+            if let Some(p) = self.shard(granule).get_mut(&granule) {
                 p.new = 0;
             }
             self.saved.fetch_add(len, Relaxed);
@@ -118,32 +106,16 @@ impl Unchanged {
     pub(super) fn wrote(&self, w: Written, written: u32) {
         let granule = w.at / GRANULE;
         let mut shard = self.shard(granule);
-        if shard.by_card.contains(&granule) {
-            return;
+        if shard.len() >= MOST && !shard.contains_key(&granule) {
+            shard.clear();
         }
-        if shard.pieces.len() >= MOST && !shard.pieces.contains_key(&granule) {
-            shard.pieces.clear();
-        }
-        let same = shard.pieces.get(&granule).filter(|p| (p.at, p.len) == (w.at, w.len)).map(|p| (p.new, p.rest));
+        let same = shard.get(&granule).filter(|p| (p.at, p.len) == (w.at, w.len)).map(|p| (p.new, p.rest));
         let (mut new, mut rest) = same.unwrap_or((0, 0));
         if w.new {
             new = (new + 1).min(RESTS);
             rest = (1 << new) - 1;
         }
-        shard.pieces.insert(granule, Piece { at: w.at, len: w.len, mark: w.mark, written, new, rest });
-    }
-
-    /// The card writes into these bytes, now or at any time: what it finds there need not be what the processor wrote last.
-    pub(crate) fn by_card(&self, address: u64, len: u64) {
-        if len == 0 {
-            return;
-        }
-        for granule in address / GRANULE..=(address + len - 1) / GRANULE {
-            let mut shard = self.shard(granule);
-            if shard.by_card.insert(granule) {
-                shard.pieces.remove(&granule);
-            }
-        }
+        shard.insert(granule, Piece { at: w.at, len: w.len, mark: w.mark, written, new, rest });
     }
 
     pub(crate) fn line(&self) -> String {
@@ -215,10 +187,6 @@ mod tests {
         while write(&u, &mut n, at, &bytes) {}
         assert!(write(&u, &mut n, at, &bytes[..8192]) && write(&u, &mut n, at, &bytes));
         assert!([0; 5].map(|_| write(&u, &mut n, at + GRANULE, &bytes[..100])).into_iter().all(|went| went));
-        // The card writes there.
-        while write(&u, &mut n, at, &bytes) {}
-        u.by_card(at + 9_000, 4);
-        assert!([0; 5].map(|_| write(&u, &mut n, at, &bytes)).into_iter().all(|went| went));
     }
 
     #[test]
@@ -237,7 +205,7 @@ mod tests {
     #[test]
     fn marks_tell_lengths_and_places_apart() {
         let all = [vec![0u8; 64], vec![0u8; 65], vec![0u8; 128], (0..128).map(|i| u8::from(i == 0)).collect(), (0..128).map(|i| u8::from(i == 64)).collect(), (0..128).map(|i| u8::from(i == 8)).collect()];
-        let marks: HashSet<Mark> = all.iter().map(|b| mark_of(b)).collect();
+        let marks: std::collections::HashSet<Mark> = all.iter().map(|b| mark_of(b)).collect();
         assert_eq!(marks.len(), all.len());
     }
 }

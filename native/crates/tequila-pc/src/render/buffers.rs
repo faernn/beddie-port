@@ -318,7 +318,7 @@ impl Buffers {
         // (Inside another object's bytes the pointer says where.)
         let address = if inside { from as u64 } else { s.address };
         // (Only what nobody but the processor writes, and only whole ones.)
-        if small_card::same_stays() && !part && !inside && !s.coherent() && s.bind & UNORDERED == 0 {
+        if small_card::same_stays() && !part && !inside && !s.coherent() && s.bind & UNORDERED == 0 && !memory::in_pool(s.address) {
             // SAFETY: the memory of the lock, which the engine is through with.
             match unsafe { self.space.write_new(address, from as *const u8, len) } {
                 Ok(()) => _ = self.counts.bytes.fetch_add(len, Relaxed),

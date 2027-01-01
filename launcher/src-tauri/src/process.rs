@@ -29,7 +29,7 @@ use crate::platform::LaunchContext;
 pub(crate) use environment::dry_check;
 #[cfg(windows)]
 pub(crate) use environment::is_managed_larp_env;
-pub(crate) use environment::{LAUNCH_RT, NativeLaunch, native_launch};
+pub(crate) use environment::{LAUNCH_RT, NativeLaunch, card_times, native_launch};
 use environment::*;
 mod evidence;
 use evidence::*;

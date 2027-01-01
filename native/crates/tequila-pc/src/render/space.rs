@@ -36,7 +36,7 @@
 //! granule is 4 bytes more than a multiple of 12, and one of the three fits.
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, AtomicU64, AtomicUsize, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicU32, AtomicU64, AtomicUsize, Ordering::Acquire, Ordering::Relaxed, Ordering::Release, Ordering::SeqCst};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::Instant;
 
@@ -285,6 +285,8 @@ struct Part {
     shown_at: Box<[AtomicU16]>,
     /// How often each granule was written, or got other memory.
     written: Box<[AtomicU32]>,
+    /// The card writes into the granule ([`Space::by_card`]).
+    by_card: Box<[AtomicBool]>,
     /// The second address of each granule for itself, as [`Second::of`] has it (its number and one; 0: none).
     second: Box<[AtomicU32]>,
 }
@@ -510,6 +512,7 @@ impl Space {
                 also_before: (0..PER).map(|_| AtomicBool::new(false)).collect(),
                 shown_at: (0..PER).map(|_| AtomicU16::new(0)).collect(),
                 written: (0..PER).map(|_| AtomicU32::new(0)).collect(),
+                by_card: (0..PER).map(|_| AtomicBool::new(false)).collect(),
                 second: (0..PER).map(|_| AtomicU32::new(0)).collect(),
             })
         })
@@ -1602,8 +1605,18 @@ impl Space {
 
     /// The card itself writes into these bytes of the title's, or may: they are never left out.
     pub(crate) fn by_card(&self, address: u64, len: u64) {
-        if super::small_card::same_stays() {
-            self.unchanged.by_card(address, len);
+        if len != 0 && Self::holds(address, len) && super::small_card::same_stays() {
+            self.never_left_out(address, len);
+        }
+    }
+
+    fn never_left_out(&self, address: u64, len: u64) {
+        for g in address / GRANULE..=(address + len - 1) / GRANULE {
+            // (Said again and again of the same ones, so looked at first.)
+            let it = &self.part_of(g / PER).by_card[(g % PER) as usize];
+            if !it.load(Relaxed) {
+                it.store(true, SeqCst);
+            }
         }
     }
 
@@ -1627,10 +1640,16 @@ impl Space {
             let from = unsafe { from.add(done as usize) };
             // (Memory shown in place is its own source.)
             if from != to {
-                let count = self.part(at / STEP).map(|p| &p.written[(at % STEP / GRANULE) as usize]);
+                let i = (at % STEP / GRANULE) as usize;
+                let (count, by_card) = self.part(at / STEP).map(|p| (&p.written[i], &p.by_card[i])).unzip();
+                let by_card = || by_card.is_none_or(|it| it.load(SeqCst));
                 let what = match (known, count) {
                     // SAFETY: as above, and the caller's.
-                    (Some(known), Some(count)) => unsafe { known.look(at, n, from, count.load(Acquire)) },
+                    (Some(known), Some(count)) if !by_card() => match unsafe { known.look(at, n, from, count.load(Acquire)) } {
+                        // (Said in between.)
+                        Do::Nothing if by_card() => Do::Just,
+                        what => what,
+                    },
                     _ => Do::Just,
                 };
                 if !matches!(what, Do::Nothing) {
@@ -1758,6 +1777,39 @@ mod tests {
         let said = gpu.complaints();
         assert!(said.is_empty(), "{}", said.join(" | "));
         println!("{}", space.line());
+    }
+
+    /// What is the same does not go to the card again, unless somebody else wrote there or the card does.
+    #[test]
+    fn the_same_bytes_are_written_once() {
+        let Some(gpu) = Gpu::get() else { return };
+        let space = Space::new(&gpu.device).expect("the space");
+        // Two pieces: to the end of a granule, and into the next.
+        let address = (11u64 << 30) + GRANULE - 8192;
+        let bytes: Vec<u8> = (0..24_576u32).map(|i| (i % 251) as u8).collect();
+        space.hold(address, bytes.len() as u64).expect("held");
+        let stamp = || space.stamp(address, bytes.len() as u64).expect("memory of the card's");
+        // How many of its pieces a write puts there.
+        let writes = || {
+            let before = stamp();
+            // SAFETY: the test's own bytes.
+            unsafe { space.write_new(address, bytes.as_ptr(), bytes.len() as u64) }.expect("written");
+            stamp() - before
+        };
+        assert_eq!([0; 4].map(|_| writes()), [2, 2, 0, 0]);
+        let first = || {
+            let mut there = 0u8;
+            // SAFETY: one byte of our own.
+            assert!(unsafe { space.read(address + 1, &raw mut there, 1) });
+            there
+        };
+        // SAFETY: as above.
+        unsafe { space.write(address + 1, [99u8].as_ptr(), 1) }.expect("written");
+        assert_eq!((first(), writes(), first()), (99, 1, 1));
+        // (It is not looked at the very next time.)
+        assert_eq!([0; 3].map(|_| writes()), [1, 1, 0]);
+        space.never_left_out(address + 8192, 16);
+        assert_eq!([0; 3].map(|_| writes()), [1, 1, 1]);
     }
 
     #[test]

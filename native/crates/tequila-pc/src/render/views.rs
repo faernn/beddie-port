@@ -1473,6 +1473,9 @@ impl Views {
         self.counts.buffers.fetch_add(1, Relaxed);
         match decode::buffer(words, unordered, memory) {
             Ok(v) => {
+                if unordered {
+                    self.space.by_card(v.address, v.bytes());
+                }
                 self.stands(slot, v.address, v.own_bytes(), says, last);
                 self.buffer(slot, &v);
             }
@@ -1537,6 +1540,11 @@ impl Views {
                 match tex.viewed(unordered, part.plane) {
                     Some(shown) => self.texture(slot, &shown, Some(&words), unordered),
                     None => self.null(slot, words[1].clamp(2, 10)),
+                }
+                // (Another may have taken its place since it was looked up. Whoever brings that one puts it into the books first and looks at the slots
+                // after that: he saw this one, or it is seen here.)
+                if !Self::of_ring(slot) && self.textures.forgotten.on() && self.textures.fitting(object, shape).is_some_and(|now| now.id != tex.id) {
+                    self.own(slot, object, shape, asked, unordered);
                 }
             }
             None => {

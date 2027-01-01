@@ -575,7 +575,8 @@ async fn native_play(state: State<'_, Launcher>, config: Config) -> Reply<String
         unsafe { std::env::set_var(native::ENGINE, "native") };
         let launch = config.launch.clone();
         // The mods, fixes and other choices the classic engine is started with.
-        let given = process::native_launch(config);
+        let mut given = process::native_launch(config);
+        process::card_times(&mut given);
         let run = native::Run::from_launcher(&game, &launch, &given);
         match native::start(&run, &data_dir, &cache_dir, &logs) {
             native::Start::Over(code) if code == 0 => Ok("over".into()),
