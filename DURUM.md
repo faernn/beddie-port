@@ -85,6 +85,7 @@ Günlükten: 26,5 gerçek FPS, 11,6 uzun kare/dk (50 ms ve olağanın 1,5 katı 
 - [x] Native, hızlı sürüşte dokular (`engine/speed_textures.rs`, `LARP_SPEED_TEXTURES`): küçük kart modunda açık. Oyunda denenmedi; günlükte `textures at speed` sayıları.
 - [x] Native, küçük kart modunda üç ekleme: gölgelendirici bekleme sınırı (`programs.rs`), taşma takibi ve 6 GB bütçesi (`overflow.rs`). Oyunda denenmedi; günlükte `moved off the card` ve `so as not to hold a frame up`.
 
+- [x] Launcher: bilgisayara göre seçilen ayarlar kutusu (`pc-plan.ts`, `pc-engine.ts`), RAM algılama; Native'de 6 GB için 2600 hedefi. Oyunda denenmedi.
 - [x] Native, küçük kart modunda şişen kart belleği (`render/written_depth.rs`, `small_card.rs`, `system/follow.rs`): geç açılan derinlik kopyaları, daha az boş yığın, oyuncunun doku hedefinin geçici inmesi. Birim testleri ve yazılım kartında (Mesa, vkd3d-proton) derinlik kopyası testi geçti; 16 bit derinlik testleri yazılım kartında eski kodla da düşüyor. Oyunda denenmedi.
 
 - [x] Native, küçük kart modunda dört ekleme: unutulan resimler RAM'e (`render/forgotten.rs`), RTX 40'ta DLSS K (`dlss.rs`), kartta öncelik (`card::stays`), değişmeyen arabellekler (`render/unchanged.rs`). Birim testleri ve yazılım kartında testler geçti. Oyunda denenmedi.

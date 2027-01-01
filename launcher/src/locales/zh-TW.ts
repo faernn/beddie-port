@@ -1,6 +1,14 @@
 // Traditional Chinese launcher translations.
 // Adapted from the Simplified Chinese catalog with OpenCC and Taiwan-specific wording.
 export default {
+  "Settings chosen for your PC": "為你的電腦選擇的設定",
+  "All in use": "已全部啟用",
+  "See what fits it": "查看建議設定",
+  "Yours: {0}": "目前：{0}",
+  "6/8 GB mode": "6/8 GB 模式",
+  "Texture memory (Native)": "紋理記憶體 (Native)",
+  "PC memory for textures (Native)": "用於紋理的 RAM (Native)",
+  "{0} MB, up to {1} MB more while free": "{0} MB，有空閒時最多再加 {1} MB",
   "Approx. VRAM fit": "預估顯示記憶體用量",
   "{0} / {1} GB usable": "{0} / {1} GB 可用",
   "Heavy VRAM": "顯示記憶體用量高",

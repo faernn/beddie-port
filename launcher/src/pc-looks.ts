@@ -15,6 +15,8 @@ export type Pc = {
   vramGb: number | null
   /** Logical processors, 0 while unknown. */
   cores: number
+  /** Installed memory in GB, null while unknown. */
+  ramGb?: number | null
   /** Lines of the picture the game puts out. */
   lines: number
 }
@@ -103,7 +105,10 @@ const PLAN: Record<Size, {
 /**
  * The look advised for this PC: Smooth on 6 GB, Balanced on 8 GB, Sharp from
  * 12 GB on a card strong enough, the console look from 16 GB on the strongest.
- * A weak card stays on Smooth whatever its memory.
+ * A weak card stays on Smooth whatever its memory. With less than 24 GB in the
+ * PC the console look, which keeps the most in memory, is not the one advised, nor Sharp, which looks
+ * further still.
+ * (A guess: no PC like that was measured.)
  */
 export function recommendedLook(pc: Pc): LookId {
   const tier = gpuTier(pc.gpu)
@@ -112,7 +117,7 @@ export function recommendedLook(pc: Pc): LookId {
     case 'six': return 'smooth'
     case 'eight': return 'balanced'
     case 'twelve': return tier >= 2 ? 'sharp' : 'balanced'
-    case 'sixteen': return tier === 3 ? 'console' : tier === 2 ? 'sharp' : 'balanced'
+    case 'sixteen': return tier === 3 ? pc.ramGb && pc.ramGb < 23 ? 'balanced' : 'console' : tier === 2 ? 'sharp' : 'balanced'
   }
 }
 

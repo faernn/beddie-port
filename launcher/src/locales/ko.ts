@@ -1,6 +1,14 @@
 // Full Korean (ko) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Settings chosen for your PC": "이 PC에 맞춘 설정",
+  "All in use": "모두 적용됨",
+  "See what fits it": "권장 설정 보기",
+  "Yours: {0}": "현재: {0}",
+  "6/8 GB mode": "6/8 GB 모드",
+  "Texture memory (Native)": "텍스처 메모리 (Native)",
+  "PC memory for textures (Native)": "텍스처용 RAM (Native)",
+  "{0} MB, up to {1} MB more while free": "{0} MB, 여유가 있으면 최대 {1} MB 추가",
   "Approx. VRAM fit": "예상 VRAM 사용량",
   "{0} / {1} GB usable": "{0} / {1} GB 사용 가능",
   "Heavy VRAM": "VRAM 사용량 높음",

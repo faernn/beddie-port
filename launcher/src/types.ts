@@ -177,6 +177,8 @@ export interface Hardware {
   gpu: string | null
   vendorId: number | null
   vramBytes: number | null
+  /** Installed memory as the system counts it, a little below the label. */
+  ramBytes?: number | null
   logicalCores: number
   os: string
 }

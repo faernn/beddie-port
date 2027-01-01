@@ -4,6 +4,7 @@ import { updateFrameMetrics } from '../frameMetrics'
 import { graphicsPresets, matchesPreset, presetOverrides } from '../graphics-presets'
 import { getLanguage, t } from '../i18n'
 import { beginPlaySession, readPlaySession, updatePlayAdvice } from '../play-coach'
+import { renderPcPlan } from '../pc-plan'
 import { playtimeText } from '../playtime'
 import { renderPortwatchBox } from '../portwatch-invite'
 import {
@@ -238,7 +239,8 @@ function renderPresetCards(): string {
         tabindex="${item === entry ? 0 : -1}"${locked}>${tx(item.label)}</button>`).join('')}</div>
     <p class="look-about">${current ? tx(presetNotes[current.id]) : ''}</p>
     <div class="look-meters">
-      ${level ? renderLevel('Speed', level.speed) + renderLevel('Picture', level.picture) : ''}
+      ${level ? `<div class="look-levels">${renderLevel('Speed', level.speed)}${renderLevel('Picture', level.picture)}</div>` : ''}
+      ${renderPcPlan()}
       ${renderMeasuredVram(true)}
       ${renderPortwatchBox()}
     </div>
@@ -283,7 +285,12 @@ function updateFootQuick(): void {
 
 function updateQuickGraphics(): void {
   const host = el('quick-graphics-body')
-  if (host) replaceContent(host, renderQuickGraphicsInner())
+  if (host) {
+    // Settings still being saved draw the page anew: what the player opened stays open.
+    const open = !!host.querySelector('#pc-plan:popover-open')
+    replaceContent(host, renderQuickGraphicsInner())
+    if (open) el('pc-plan')?.showPopover()
+  }
   views.updateChrome()
 }
 

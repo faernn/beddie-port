@@ -1,5 +1,13 @@
 // English keys are also the fallback strings used by the launcher.
 export default {
+  "Settings chosen for your PC": "Настройки, выбранные для вашего ПК",
+  "All in use": "Все применены",
+  "See what fits it": "Посмотреть подходящие",
+  "Yours: {0}": "У вас: {0}",
+  "6/8 GB mode": "Режим 6/8 ГБ",
+  "Texture memory (Native)": "Память текстур (Native)",
+  "PC memory for textures (Native)": "ОЗУ для текстур (Native)",
+  "{0} MB, up to {1} MB more while free": "{0} МБ, ещё до {1} МБ, пока свободно",
   "Approx. VRAM fit": "Оценка расхода видеопамяти",
   "{0} / {1} GB usable": "{0} / {1} ГБ доступно",
   "Heavy VRAM": "Высокий расход видеопамяти",

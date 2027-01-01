@@ -69,6 +69,8 @@ const PIPELINE_CODE: &str = env!("LARP_PIPELINE_CODE");
 /// runtime knobs, logging, UI/presentation toggles, stall and crash
 /// diagnostics, and this switch itself.
 const RUNTIME_ONLY: &[&str] = &[
+    // For the native engine alone; the launcher gives it to both.
+    "LARP_SMALL_CARD",
     "LARP_MESH_DRAIN",
     "LARP_QUEUE_COALESCE",
     "LARP_CACHE_GC",

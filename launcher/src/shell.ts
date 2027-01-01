@@ -1,6 +1,7 @@
 import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
 import { applyGraphicsPreset } from './graphics-presets'
+import { applyPcPlan } from './pc-plan'
 import { openPortwatch } from './portwatch'
 import { answerPortwatchInvite, inviteAfterPlay } from './portwatch-invite'
 import { setPlayWhenDone } from './preparation'
@@ -630,6 +631,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       updateFactsBar()
       break
     }
+    case 'apply-pc-plan':
+      applyPcPlan()
+      break
     case 'graphics-preset':
       applyGraphicsPreset(triggerBtn?.dataset.profile ?? '')
       break

@@ -3,6 +3,7 @@ import { advancedEngineFields, graphicsTabFields, postfxFields, upscalingTabFiel
 import { t } from './i18n'
 import { flushSettingWrites, refreshSettings, saveConfig } from './persistence'
 import { consoleTooHeavy, type LookId, outputFor, type Pc, planConsole, planLooks, recommendedLook } from './pc-looks'
+import { planEngine } from './pc-engine'
 import type { Tuning } from './play-advice'
 import { formatChoiceLabel, isNvidiaGpu, settingValue } from './render'
 import { state } from './state'
@@ -31,12 +32,13 @@ function screenSize(): { width: number; height: number } {
 function thisPc(): { pc: Pc; output: string } {
   const gpu = state.hardware?.gpu ?? ''
   const vramGb = state.hardware?.vramBytes ? state.hardware.vramBytes / 2 ** 30 : null
+  const ramGb = state.hardware?.ramBytes ? state.hardware.ramBytes / 2 ** 30 : null
   const chosen = state.config.launch.resolution
   // Linux profiles inherit the size from their runner unless it is set here.
   const output = chosen !== 'default' || state.config.linux ? ''
     : outputFor(screenSize(), vramGb, gpu, state.definitions.get('resolution')?.choices ?? [])
   const lines = Number((output || chosen).split('x')[1]) || 1080
-  return { pc: { gpu, nvidia: isNvidiaGpu(), vramGb, cores: state.hardware?.logicalCores ?? 0, lines }, output }
+  return { pc: { gpu, nvidia: isNvidiaGpu(), vramGb, ramGb, cores: state.hardware?.logicalCores ?? 0, lines }, output }
 }
 
 // What play on this PC has taught Beddie, look by look. Another card starts afresh.
@@ -179,6 +181,8 @@ async function chooseFirstLook(): Promise<void> {
   const look = graphicsPresets().find(item => item.recommended)
   if (!look || state.config.launch.console !== state.boot.defaultLaunch.console ||
       Object.keys(look.settings).some(key => settingValue(key) !== 'default')) return
+  // A new installation on a small card starts with the mode made for it.
+  if (planEngine(thisPc().pc.vramGb, null).smallCard) state.config.launch.smallCard = true
   applyGraphicsPreset(look.id)
 }
 

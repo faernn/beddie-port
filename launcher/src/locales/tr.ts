@@ -1,4 +1,12 @@
 export default {
+  "Settings chosen for your PC": "Bilgisayarın için seçilen ayarlar",
+  "All in use": "Hepsi kullanılıyor",
+  "See what fits it": "Uygun olanları gör",
+  "Yours: {0}": "Sende: {0}",
+  "6/8 GB mode": "6/8 GB modu",
+  "Texture memory (Native)": "Doku belleği (Native)",
+  "PC memory for textures (Native)": "Dokular için RAM (Native)",
+  "{0} MB, up to {1} MB more while free": "{0} MB, boş yer varsa {1} MB daha",
   "Approx. VRAM fit": "Tahmini VRAM kullanımı",
   "{0} / {1} GB usable": "{0} / {1} GB kullanılabilir",
   "Heavy VRAM": "Yüksek VRAM kullanımı",

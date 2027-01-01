@@ -1,4 +1,12 @@
 export default {
+  "Settings chosen for your PC": "إعدادات مختارة لجهازك",
+  "All in use": "كلها مستخدمة",
+  "See what fits it": "عرض المناسب",
+  "Yours: {0}": "إعدادك: {0}",
+  "6/8 GB mode": "وضع 6/8 غيغابايت",
+  "Texture memory (Native)": "ذاكرة الخامات (Native)",
+  "PC memory for textures (Native)": "ذاكرة RAM للخامات (Native)",
+  "{0} MB, up to {1} MB more while free": "{0} MB، وحتى {1} MB إضافية عند توفرها",
   "Approx. VRAM fit": "تقدير استهلاك ذاكرة الفيديو",
   "{0} / {1} GB usable": "{0} / {1} غيغابايت متاحة",
   "Heavy VRAM": "استهلاك مرتفع لذاكرة الفيديو",

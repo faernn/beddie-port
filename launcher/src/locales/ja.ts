@@ -1,6 +1,14 @@
 // Full Japanese (ja) launcher translations for VODKA.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Settings chosen for your PC": "このPC向けの設定",
+  "All in use": "すべて適用中",
+  "See what fits it": "おすすめを見る",
+  "Yours: {0}": "現在: {0}",
+  "6/8 GB mode": "6/8 GBモード",
+  "Texture memory (Native)": "テクスチャメモリ (Native)",
+  "PC memory for textures (Native)": "テクスチャ用RAM (Native)",
+  "{0} MB, up to {1} MB more while free": "{0} MB、空きがあればさらに最大 {1} MB",
   "Approx. VRAM fit": "VRAM 使用量の目安",
   "{0} / {1} GB usable": "{0} / {1} GB（使用可能）",
   "Heavy VRAM": "VRAM 負荷大",

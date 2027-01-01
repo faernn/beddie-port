@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { advancedEngineFields, graphicsTabFields, hdrSliderFields, postfxFields, upscalingTabFields, worldFields } from '../src/controls.ts'
 import { consoleSettings, valuesAfter, valuesBefore } from '../src/console-look.ts'
+import { planEngine } from '../src/pc-engine.ts'
 import { consoleTooHeavy, outputFor, planConsole, planLooks, recommendedLook } from '../src/pc-looks.ts'
 import { ShaderStats } from '../src/shaderStats.ts'
 import { launcherScript, statements } from './launcher-source.mjs'
@@ -33,7 +34,7 @@ function fixture(nvidia = true) {
     config: { launch: { console: 'series-s', resolution: '1920x1080' }, paths: { cacheDir: 'cache' } },
     shaderStats: new ShaderStats(), telemetry: { startedAt: 1000 }, Date: { now: () => 11000 },
     setupChecks: [], selectedRuntimes: () => ({ pending: [], recommended: [] }),
-    consoleTooHeavy, outputFor, planConsole, planLooks, recommendedLook, consoleSettings, valuesAfter, valuesBefore, definitions: new Map([['resolution', { choices: outputs }]]),
+    planEngine, consoleTooHeavy, outputFor, planConsole, planLooks, recommendedLook, consoleSettings, valuesAfter, valuesBefore, definitions: new Map([['resolution', { choices: outputs }]]),
     hardware: { gpu: nvidia ? 'NVIDIA GeForce RTX 4060' : 'AMD Radeon RX 7600', vramBytes: 8 * 2 ** 30, logicalCores: 12 },
     localStorage: { getItem: () => null, setItem() {} }, screenSize: () => ({ width: 1920, height: 1080 }), refreshSettings: async () => true,
     isNvidiaGpu: () => nvidia, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},
@@ -141,6 +142,9 @@ test('a new installation starts on the recommended look and never overrides a ch
   const s = await start()
   assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'balanced')
   assert.equal((await start(s => { s.hardware.vramBytes = 6 * 2 ** 30 })).values.texture_detail, '2 levels down')
+  for (const [gb, on] of [[6, true], [8, true], [12, undefined]]) {
+    assert.equal((await start(s => { s.hardware.vramBytes = gb * 2 ** 30 })).config.launch.smallCard, on)
+  }
   for (const change of [
     s => { s.values.texture_detail = 'full' }, s => { s.config.launch.console = 'series-x' }, s => { s.firstRunPending = true },
     s => { s.ready = false }, s => { s.hardwarePending = true }, s => { s.hardware = undefined }, s => { s.config.linux = { pins: {} } },

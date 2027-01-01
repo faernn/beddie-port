@@ -1,5 +1,13 @@
 // Simplified Chinese launcher translations — originally contributed by @megumiss (PR #137).
 export default {
+  "Settings chosen for your PC": "为你的电脑选择的设置",
+  "All in use": "已全部启用",
+  "See what fits it": "查看推荐设置",
+  "Yours: {0}": "当前：{0}",
+  "6/8 GB mode": "6/8 GB 模式",
+  "Texture memory (Native)": "纹理内存 (Native)",
+  "PC memory for textures (Native)": "用于纹理的内存 (Native)",
+  "{0} MB, up to {1} MB more while free": "{0} MB，有空闲时最多再加 {1} MB",
   "Approx. VRAM fit": "显存占用估算",
   "{0} / {1} GB usable": "{0} / {1} GB 可用",
   "Heavy VRAM": "显存占用高",

@@ -175,7 +175,8 @@ pub unsafe fn install(hash: &str, base: usize, game: Game) -> Result<(), String>
     let card = crate::render::limit::of(crate::render::card_memory());
     let given = crate::render::card_memory_used().map_or(0, |[_, room]| room);
     let wine = crate::panels::f1::base::rig::on_wine() && crate::render::is_nvidia();
-    let asked = streamed::Asked { asked: game.stream_budget, target: game.stream_budget.or_else(|| small_card(card, given, wine)), card, awaited: reads::into };
+    let named = game.stream_budget.or_else(|| if wine { None } else { crate::render::small_card::target(card, given) });
+    let asked = streamed::Asked { asked: named, target: named.or_else(|| small_card(card, given, wine)), card, awaited: reads::into };
     let store = game.unpacked.as_ref().and_then(|(folder, bytes)| {
         let store = store::Store::open(folder, *bytes);
         store.inspect_err(|why| tracing::warn!("files: textures are unpacked each time, for {} cannot be used: {why}", folder.display())).ok()

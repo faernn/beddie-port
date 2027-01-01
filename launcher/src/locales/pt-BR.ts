@@ -1,4 +1,12 @@
 export default {
+  "Settings chosen for your PC": "Ajustes escolhidos para o seu PC",
+  "All in use": "Todos em uso",
+  "See what fits it": "Ver o recomendado",
+  "Yours: {0}": "O seu: {0}",
+  "6/8 GB mode": "Modo 6/8 GB",
+  "Texture memory (Native)": "Memória de texturas (Native)",
+  "PC memory for textures (Native)": "RAM para texturas (Native)",
+  "{0} MB, up to {1} MB more while free": "{0} MB, até {1} MB a mais se houver livre",
   "Approx. VRAM fit": "Uso estimado de VRAM",
   "{0} / {1} GB usable": "{0} / {1} GB utilizáveis",
   "Heavy VRAM": "Alto uso de VRAM",

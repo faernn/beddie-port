@@ -187,12 +187,19 @@ fn describe(hardware: &mut Hardware, root: &Path, nvidia: &str) -> Inventory {
     inventory
 }
 
+fn memory() -> Option<u64> {
+    let text = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let line = text.lines().find_map(|line| line.strip_prefix("MemTotal:"))?;
+    line.split_whitespace().next()?.parse::<u64>().ok().map(|kib| kib << 10)
+}
+
 fn empty_hardware() -> Hardware {
     Hardware {
         arch: "unknown".into(),
         gpu: None,
         vendor_id: None,
         vram_bytes: None,
+        ram_bytes: memory(),
         display_width: None,
         display_height: None,
         logical_cores: std::thread::available_parallelism().map_or(1, usize::from),

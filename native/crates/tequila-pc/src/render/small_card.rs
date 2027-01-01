@@ -18,7 +18,7 @@
 //!   `LARP_SMALL_DEPTH`);
 //! * fewer heaps with nothing in them stay while the card is short of memory ([`spare_heaps`]; `LARP_SMALL_SPARE`);
 //! * what the player wants the engine to aim for is the most, and less while the card holds more than it has (`crate::system::follow`;
-//!   `LARP_SMALL_GIVE_WAY`).
+//!   `LARP_SMALL_GIVE_WAY`), and a card of 6 GB begins at 2600 MiB if the player named nothing ([`target`]; `LARP_SMALL_TARGET`).
 //! * what each draw reads and small pictures are the last that go when the card is full ([`ranks`]; `LARP_SMALL_RANK`);
 //! * on an RTX 40 DLSS takes model K by itself where it draws more than half of the picture's width, as it does on an RTX 20 and 30 ([`lighter_model`];
 //!   `LARP_SMALL_MODEL`);
@@ -187,6 +187,17 @@ pub(super) fn forgets() -> bool {
     here(&KEPT, "LARP_SMALL_FORGOTTEN").is_some()
 }
 
+/// What the engine aims to have of textures on a card of 6 GB, if the player named nothing: half of what Windows gives, as the classic engine does, and
+/// what a game of an hour on an RTX 4050 was played with. It gives way like a number of the player's. `LARP_SMALL_TARGET`.
+pub(crate) fn target(card: u64, given: u64) -> Option<u64> {
+    (asks("LARP_SMALL_TARGET") && asks("LARP_SMALL_GIVE_WAY")).then(|| target_of(card, given)).flatten()
+}
+
+fn target_of(card: u64, given: u64) -> Option<u64> {
+    // (With less than that others hold much of the card: then a third, as ever.)
+    (class_of(card) == Some(Class::Six) && given >= 4608 * MIB).then_some(2600 * MIB)
+}
+
 /// Of `usual` heaps with nothing in them, those that stay when the card is `short` and `free` bytes are left in all of them together. (They are kept so
 /// that nobody waits for one: where much is free in others nobody does.)
 pub(super) fn spare_heaps(usual: usize, short: bool, free: u64) -> usize {
@@ -233,6 +244,11 @@ mod tests {
         // (An RTX 4050 for laptops says 5,920 MiB, one of 8 GB some 8,000.)
         assert_eq!([0, 5920 * MIB, 6 * GIB, 7 * GIB, 8000 * MIB].map(class_of), [None, Some(Class::Six), Some(Class::Six), Some(Class::Eight), Some(Class::Eight)]);
         assert_eq!([10 * GIB, 12 * GIB].map(class_of), [None; 2]);
+    }
+
+    #[test]
+    fn only_six_gigabytes_get_a_target_of_their_own() {
+        assert_eq!([(5920, 5100), (6144, 4608), (5920, 4000), (5920, 0), (4096, 4000), (8000, 7100), (12288, 11000)].map(|(card, given)| target_of(card * MIB, given * MIB)), [Some(2600 * MIB), Some(2600 * MIB), None, None, None, None, None]);
     }
 
     #[test]

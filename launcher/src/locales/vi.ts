@@ -1,5 +1,13 @@
 // Bản dịch tiếng Việt của @anlegame cho trình khởi chạy VODKA.
 export default {
+  "Settings chosen for your PC": "Cài đặt được chọn cho PC của bạn",
+  "All in use": "Đang dùng tất cả",
+  "See what fits it": "Xem cài đặt phù hợp",
+  "Yours: {0}": "Của bạn: {0}",
+  "6/8 GB mode": "Chế độ 6/8 GB",
+  "Texture memory (Native)": "Bộ nhớ texture (Native)",
+  "PC memory for textures (Native)": "RAM cho texture (Native)",
+  "{0} MB, up to {1} MB more while free": "{0} MB, thêm tối đa {1} MB khi còn trống",
   "Simple": "Đơn giản",
   "Settings menu key": "Phím mở menu cài đặt",
   "First-person key": "Phím góc nhìn thứ nhất",

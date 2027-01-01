@@ -113,12 +113,23 @@ fn describe(adapters: Vec<Adapter>, os: String) -> Hardware {
         arch: architecture(primary.as_ref().map(|card| card.gpu.as_str())),
         vendor_id: primary.as_ref().map(|card| card.vendor),
         vram_bytes: primary.as_ref().map(|card| card.vram),
+        ram_bytes: memory(),
         gpu: primary.map(|card| card.gpu),
         display_width: None,
         display_height: None,
         logical_cores: std::thread::available_parallelism().map_or(1, usize::from),
         os,
     }
+}
+
+fn memory() -> Option<u64> {
+    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut all = MEMORYSTATUSEX {
+        dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: a place of the right size, which says its size.
+    unsafe { GlobalMemoryStatusEx(&mut all) }.is_ok().then_some(all.ullTotalPhys)
 }
 
 // Preserve the legacy driver label alongside the full version for triage.

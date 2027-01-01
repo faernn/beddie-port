@@ -31,6 +31,10 @@
 - Oyuncunun yazdığı doku hedefi üst sınır oluyor. Oyunun kullandığı bellek kartın gerçekten verebileceğini aşınca en çok dörtte bir iniyor (2600 ise 1950), yer açılınca geri çıkıyor. `LARP_SMALL_GIVE_WAY=0` kapatır.
 - Günlükteki doku satırı, duran ve geri verilen kopyaların sayısını ve boyutunu yazıyor.
 
+**Bilgisayarına göre ayarlar (launcher).** Oyna sayfasındaki yeni kutu, ekran kartına, VRAM'e, RAM'e ve işlemciye göre seçilen bütün ayarları gösterir. Farklı olanların yanında senin değerin yazar; "Önerilenleri uygula" hepsini ayarlar. RAM de artık algılanıyor. 10 GB'ın altındaki kartlarda yeni kurulum 6/8 GB moduyla başlar.
+
+**Native, 6 GB kart.** Küçük kart modunda doku hedefi elle yazılmadıysa 2600 MB'tan başlar (önceden kartın üçte biriydi). `LARP_SMALL_TARGET=0` kapatır.
+
 **Portwatch daveti (launcher).** En az 5 dakika süren ve hatasız biten bir oyundan sonra Oyna sayfasında test kaydı almayı öneren bir satır çıkar. Klasik ve native için çalışır. "Şimdi değil" 1 hafta susturur, "Bir daha gösterme" kapatır; bu sürümle kayıt alan yeni sürüme kadar görmez. Kendiliğinden hiçbir şey gönderilmez. Gerçek oyundan sonra denenmedi.
 
 **Beddie Portwatch kutusu (launcher).** Oyna sayfasında Hız, Görüntü ve VRAM'in yanında. Test yoksa "Beddie'ye destek ol: sonucunu paylaş", varsa son testin FPS'i yazar; yeni sürümde yeniden denemeyi önerir. Tıklayınca Portwatch penceresi açılır.

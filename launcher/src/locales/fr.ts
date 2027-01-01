@@ -1,6 +1,14 @@
 // Traduction française du lanceur VODKA.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "Settings chosen for your PC": "Réglages choisis pour votre PC",
+  "All in use": "Tous appliqués",
+  "See what fits it": "Voir ce qui convient",
+  "Yours: {0}": "Le vôtre : {0}",
+  "6/8 GB mode": "Mode 6/8 Go",
+  "Texture memory (Native)": "Mémoire des textures (Native)",
+  "PC memory for textures (Native)": "RAM pour les textures (Native)",
+  "{0} MB, up to {1} MB more while free": "{0} Mo, jusqu’à {1} Mo de plus si disponibles",
   "Approx. VRAM fit": "Utilisation estimée de la VRAM",
   "{0} / {1} GB usable": "{0} / {1} Go utilisables",
   "Heavy VRAM": "VRAM élevée",
