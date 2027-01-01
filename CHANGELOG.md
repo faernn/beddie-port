@@ -33,6 +33,8 @@
 
 **Bilgisayarına göre ayarlar (launcher).** Oyna sayfasındaki yeni kutu, ekran kartına, VRAM'e, RAM'e ve işlemciye göre seçilen bütün ayarları gösterir. Farklı olanların yanında senin değerin yazar; "Önerilenleri uygula" hepsini ayarlar. RAM de artık algılanıyor. 10 GB'ın altındaki kartlarda yeni kurulum 6/8 GB moduyla başlar.
 
+**Dokular her görünümde tam (launcher).** 6 ve 8 GB kartlarda da kısılmıyor; "Ayarlar için VRAM" denetimi de artık 2 seviye düşük istemiyor. Kart dolunca verilen öneri önce kalabalığı ve görüntüyü hafifletir, dokuya en son dokunur.
+
 **Native, 6 GB kart.** Küçük kart modunda doku hedefi elle yazılmadıysa 2600 MB'tan başlar (önceden kartın üçte biriydi). `LARP_SMALL_TARGET=0` kapatır.
 
 **Portwatch daveti (launcher).** En az 5 dakika süren ve hatasız biten bir oyundan sonra Oyna sayfasında test kaydı almayı öneren bir satır çıkar. Klasik ve native için çalışır. "Şimdi değil" 1 hafta susturur, "Bir daha gösterme" kapatır; bu sürümle kayıt alan yeni sürüme kadar görmez. Kendiliğinden hiçbir şey gönderilmez. Gerçek oyundan sonra denenmedi.

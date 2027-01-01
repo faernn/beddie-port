@@ -141,12 +141,12 @@ test('a new installation starts on the recommended look and never overrides a ch
   }
   const s = await start()
   assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'balanced')
-  assert.equal((await start(s => { s.hardware.vramBytes = 6 * 2 ** 30 })).values.texture_detail, '2 levels down')
+  assert.equal((await start(s => { s.hardware.vramBytes = 6 * 2 ** 30 })).values.texture_detail, 'full')
   for (const [gb, on] of [[6, true], [8, true], [12, undefined]]) {
     assert.equal((await start(s => { s.hardware.vramBytes = gb * 2 ** 30 })).config.launch.smallCard, on)
   }
   for (const change of [
-    s => { s.values.texture_detail = 'full' }, s => { s.config.launch.console = 'series-x' }, s => { s.firstRunPending = true },
+    s => { s.values.texture_detail = '1 level down' }, s => { s.config.launch.console = 'series-x' }, s => { s.firstRunPending = true },
     s => { s.ready = false }, s => { s.hardwarePending = true }, s => { s.hardware = undefined }, s => { s.config.linux = { pins: {} } },
     s => { s.process = { active: true } }, s => { s.refreshSettings = async () => false },
     s => { s.localStorage = { getItem: () => 'chosen before' } }, s => { s.localStorage = { getItem() { throw new Error('blocked') } } },
@@ -340,7 +340,7 @@ test('a suggestion stays with its look, can be undone, and never follows to anot
   s.applyGraphicsPreset('balanced')
   assert.equal(s.values.frame_rate, '20')
   s.undoTuning()
-  assert.deepEqual([s.values.frame_rate, s.values.texture_detail, selected().tuned], ['30', '1 level down', false])
+  assert.deepEqual([s.values.frame_rate, s.values.texture_detail, selected().tuned], ['30', 'full', false])
   s.applyTuning({ fps: '20' })
   s.hardware = { ...s.hardware, gpu: 'NVIDIA GeForce RTX 5060' }
   assert.ok(s.graphicsPresets().every(look => !look.tuned && look.settings.frame_rate !== '20'))

@@ -51,24 +51,21 @@ test('every look shows two frames for each real one, and small cards give up det
       if (gb !== null && gb >= 9) continue
       assert.deepEqual([look.rayReconstruction, look.console], ['off', 'series-s'], gpu)
       assert.ok(['30', '40'].includes(look.fps), gpu)
-      assert.notEqual(look.texture, 'full')
+      assert.equal(look.texture, 'full')
     }
-  // Players: textures two levels down on 6 GB or it does not start, one level on 8 GB, full from 12 GB.
   const six = looks('NVIDIA GeForce RTX 2060', 6)
   const eight = looks('NVIDIA GeForce RTX 4060', 8)
-  assert.deepEqual([six.smooth, six.balanced, six.sharp].map(look => look.texture), ['2 levels down', '2 levels down', '2 levels down'])
-  assert.deepEqual([eight.smooth, eight.balanced, eight.sharp].map(look => look.texture), ['2 levels down', '1 level down', '1 level down'])
   assert.deepEqual([six.smooth, six.balanced, six.sharp].map(look => look.population), ['40%', '50%', '50%'])
   assert.equal(looks('NVIDIA GeForce RTX 4070', 12).balanced.texture, 'full')
   assert.deepEqual([eight.smooth, eight.balanced, eight.sharp].map(look => look.mode), ['performance', 'balanced', 'quality'])
 })
 
-test('the recommendation agrees with the PC check, which asks 6 GB cards for textures two levels down', () => {
+test('the recommendation agrees with the PC check, and both leave textures whole', () => {
   const check = read('../src-tauri/src/pcsetup.rs')
-  assert.match(check, /vram_gb < 7\.0 \{\s*Some\(\("series-s", "2 levels down"\)\)/)
+  assert.match(check, /vram_gb < 11\.0 \{\s*Some\(\("series-s", "default"\)\)/)
   const card = pc('NVIDIA GeForce RTX 2060', 6)
   assert.equal(recommendedLook(card), 'smooth')
-  assert.equal(planLooks(card).find(look => look.id === 'smooth').texture, '2 levels down')
+  assert.equal(planLooks(card).find(look => look.id === 'smooth').texture, 'full')
   assert.equal(recommendedLook(pc('NVIDIA GeForce RTX 4060', 8)), 'balanced')
   assert.equal(recommendedLook(pc('NVIDIA GeForce GTX 1080 Ti', 11)), 'smooth')
   assert.equal(recommendedLook(pc('NVIDIA GeForce RTX 3060', 12)), 'balanced')
@@ -230,9 +227,10 @@ test('one session leads to one suggestion that fits what held the game back', ()
   assert.equal(advise(play(many(30)), { rays: 'full' }), null)
   // Video memory comes first: it is what makes textures late.
   const full = [memory(500, 20)]
-  assert.deepEqual(advise(play(many(30), {}, full)), { kind: 'memory', fps: 30, change: { texture: '2 levels down' } })
+  assert.deepEqual(advise(play(many(30), {}, full)), { kind: 'memory', fps: 30, change: { population: '25%' } })
   assert.deepEqual(advise(play(many(30), {}, full), { shown: 4 }).change, { frameGeneration: '2x' })
-  assert.deepEqual(advise(play(many(30), {}, full), { texture: '2 levels down' }).change, { mode: 'performance' })
+  assert.deepEqual(advise(play(many(30), {}, full), { population: 25 }).change, { mode: 'performance' })
+  assert.deepEqual(advise(play(many(30), {}, full), { population: 25, mode: 'performance' }).change, { texture: '2 levels down' })
   // Steady: more only with the card and its memory clearly free.
   assert.equal(advise(play(many(30))), null)
   assert.equal(advise(play(many(30), { card: 0.5 })).kind, 'up')

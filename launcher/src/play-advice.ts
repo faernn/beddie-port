@@ -121,9 +121,10 @@ export function adviseAfterPlay(session: PlaySession, now: PlaySettings): Advice
   const fps = Math.round(usual)
 
   if (session.looks && session.overTarget / session.looks >= 0.3) {
+    // Textures go last: the looks keep them whole.
     const texture = textures[textures.indexOf(now.texture as typeof textures[number]) + 1]
     const change: Tuning | null = now.shown > 2 ? { frameGeneration: '2x' }
-      : texture ? { texture } : smallerPicture(now) ?? fewerPeople(now)
+      : fewerPeople(now) ?? smallerPicture(now) ?? (texture ? { texture } : null)
     if (change) return { kind: 'memory', fps, change }
   }
 

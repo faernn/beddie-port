@@ -82,24 +82,24 @@ function sizeOf(vramGb: number | null): Size {
  * 2026 (H4NK, Goosly, MatrixPov and others, gathered by the user; not measured
  * by Beddie). In short: Series S on 6 and 8 GB, Series X tried from 12 GB on a
  * strong card and used from 16 GB; DLSS Performance on 6 GB, Balanced or
- * Quality on 8 GB, Quality from 12 GB; textures two levels down on 6 GB, one
- * on 8 GB, full from 12 GB; crowds and traffic 40-50% on 6 GB, 50-70% on 8 GB,
- * 70-100% on 12 GB, 100% from 16 GB; 2x frame generation everywhere.
+ * Quality on 8 GB, Quality from 12 GB; crowds and traffic 40-50% on 6 GB,
+ * 50-70% on 8 GB, 70-100% on 12 GB, 100% from 16 GB; 2x frame generation everywhere.
+ * Textures are whole in every look, by the author's wish: how much of them lies
+ * on the card is up to the engine's target for streaming. Players lowered them by
+ * two levels on 6 GB and one on 8 GB, which the texture setting still offers.
  * Each row is [smooth, balanced, sharp].
  */
 const PLAN: Record<Size, {
   mode: [number, number, number]
-  texture: [LookPlan['texture'], LookPlan['texture'], LookPlan['texture']]
   population: [number, number, number]
   draw: [number, number, number]
 }> = {
-  // "Textures two levels down or it does not start" on 6 GB, in every look.
-  six: { mode: [1, 2, 2], texture: ['2 levels down', '2 levels down', '2 levels down'], population: [40, 50, 50], draw: [70, 80, 100] },
+  six: { mode: [1, 2, 2], population: [40, 50, 50], draw: [70, 80, 100] },
   // Most 8 GB players call Balanced the steadiest; Sharp on 8 GB is where
-  // "it stutters after 30 minutes" is heard, so its textures stay a level down.
-  eight: { mode: [1, 2, 3], texture: ['2 levels down', '1 level down', '1 level down'], population: [50, 65, 65], draw: [80, 80, 100] },
-  twelve: { mode: [2, 3, 3], texture: ['1 level down', 'full', 'full'], population: [65, 75, 100], draw: [80, 100, 100] },
-  sixteen: { mode: [2, 3, 3], texture: ['full', 'full', 'full'], population: [75, 100, 100], draw: [100, 100, 125] },
+  // "it stutters after 30 minutes" is heard.
+  eight: { mode: [1, 2, 3], population: [50, 65, 65], draw: [80, 80, 100] },
+  twelve: { mode: [2, 3, 3], population: [65, 75, 100], draw: [80, 100, 100] },
+  sixteen: { mode: [2, 3, 3], population: [75, 100, 100], draw: [100, 100, 125] },
 }
 
 /**
@@ -163,7 +163,7 @@ export function planLooks(pc: Pc): LookPlan[] {
     const step = Math.max(floor, Math.min(row.mode[i] - shift(i) + (i === 2 && most === 4 ? 1 : 0), most))
     return {
       id, console, provider, mode: modes[step], fps: fps(i), frameGeneration: '2x' as const,
-      texture: row.texture[i], draw: draw(i), population: population(row.population[i]),
+      texture: 'full' as const, draw: draw(i), population: population(row.population[i]),
       rays: i === 0 && (size === 'six' || tier <= 1) ? 'light' as const : 'default' as const,
       blur: i === 0 ? 'off' as const : 'default' as const, rayReconstruction,
     }

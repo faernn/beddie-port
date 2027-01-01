@@ -56,3 +56,4 @@
 - **Bilgisayara göre ayarlar:** Yeni kutu hiçbir şeyi kendiliğinden değiştirmez, düğmesi var. Yalnız yeni kurulum 10 GB altı kartta 6/8 GB moduyla başlar. 2600 hedefi yalnız Native'de ve 6 GB'ta kendiliğinden geçerli (RTX 4050'de denendi); klasik motor kartın yarısını zaten kendisi hedefliyor. 8 GB için ölçü yok, sabit sayı yazılmadı.
 - **RAM'in etkisi:** Native'in RAM önbelleği RAM'e göre zaten değişiyor. Tek yeni kural: 24 GB'tan az RAM'de Konsol görünümü önerilmez, Dengeli önerilir. Bu tahmin, ölçülmedi.
 - **`LARP_SMALL_CARD` klasik motorda:** Klasik motor bu değişkeni kullanmıyor ama gölgelendirici listesinin kimliğine katıyordu. Artık katılmıyor.
+- **Dokular her görünümde tam:** Kullanıcının isteği. Native'de karttaki doku miktarını zaten hedef (6 GB'ta 2600 MB) sınırlıyor. Klasik motorda 6 GB için oyuncular "2 seviye düşük olmazsa açılmıyor" demişti; orada denenmedi, sorun çıkarsa doku ayarı elle düşürülür.

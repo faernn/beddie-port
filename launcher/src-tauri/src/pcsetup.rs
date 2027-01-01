@@ -530,13 +530,11 @@ impl Check {
 }
 
 /// Recommended console profile and texture detail for a card with
-/// `vram_gb` GB: Series S up to 10 GB, textures two levels down up to 6 GB
+/// `vram_gb` GB: Series S up to 10 GB, textures as the player likes them
 /// (suggested, never forced: the Setup tab applies it on request).
 pub fn recommended_preset(vram_gb: f64) -> Option<(&'static str, &'static str)> {
     if vram_gb <= 0.0 {
         None
-    } else if vram_gb < 7.0 {
-        Some(("series-s", "2 levels down"))
     } else if vram_gb < 11.0 {
         Some(("series-s", "default"))
     } else {
@@ -1318,7 +1316,7 @@ mod shared_tests {
 
     #[test]
     fn presets_follow_vram() {
-        assert_eq!(recommended_preset(5.9), Some(("series-s", "2 levels down")));
+        assert_eq!(recommended_preset(5.9), Some(("series-s", "default")));
         assert_eq!(recommended_preset(8.0), Some(("series-s", "default")));
         assert_eq!(recommended_preset(10.0), Some(("series-s", "default")));
         assert_eq!(recommended_preset(12.0), None);
