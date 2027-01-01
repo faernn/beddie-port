@@ -1,6 +1,10 @@
-## Yayımlanmadı
+## 2.5.0 - 6/8 GB kartlarda daha akıcı native ve bilgisayarına göre ayarlar
 
-**İşlemci hızlandırma (deneysel, kapalı gelir), Native.** Ayarlar > Kalite ve oyun dünyası'nda. Oyunun sonraki açılışında geçerlidir. `LARP_BEDDIE_FAST_CPU=1` ile de açılır. Oyunda denenmedi, kazancı ölçülmedi.
+**Ölçüm (Portwatch, bir dakikalık rota):** RTX 4050 Laptop 6 GB, i5-13420H, 16 GB RAM, 1080p, DLSS Kalite, native, kare üretimi kapalı, sürüm başına tek kayıt. 2.4.1'den 2.5'e ortalama 25,1 → 30,6 FPS, %1 en düşük 16,4 → 21,9, 50 ms'den uzun kare 576 → 0, en uzun kare 66,9 → 47,6 ms. Sahnenin gece ışıkları iki kayıtta farklıydı, bu yüzden farkın tamamının 2.5'ten geldiği kesin değil. Daha önceki bir kayıt (hangi deneme paketi olduğu bilinmiyor) 25,6 FPS vermişti.
+
+**İşlemci hızlandırma denendi:** Aynı kartta açıkken 27,2, kapalıyken 30,2 ve 30,6 FPS. Kazanç görülmedi, kapalı kalıyor.
+
+**İşlemci hızlandırma (deneysel, kapalı gelir), Native.** Ayarlar > Kalite ve oyun dünyası'nda. Oyunun sonraki açılışında geçerlidir. `LARP_BEDDIE_FAST_CPU=1` ile de açılır.
 - Işıklandırmanın kaydı, karenin açık ara en uzun işi, en çok dört parçaya bölünüyor. Oyunun kendi beş kayıt iş parçacığıyla ve asenkron hesaplama açıkken de çalışıyor; önceden elle açılsa bile bu durumda devreye girmiyordu. Işıklar bozuk görünürse `LARP_LIGHTING_SPLIT=0` yalnız bunu kapatır.
 - Oyunun ana iş parçacığı uyumadan önce en çok 30 mikrosaniye bakıyor; bunun işe yaramadığı yerlerde kendiliğinden bırakıyor. En az 8 iş parçacıklı işlemcide (`LARP_BEDDIE_WAIT_LOOK=0` kapatır).
 - Bir çizimin tablolarının gösterdiği veriler okunmadan önce önbelleğe isteniyor (`LARP_BEDDIE_DRAW_AHEAD=0` kapatır).
@@ -24,7 +28,7 @@
 
 **Konsol görünümü, her kartta:** Görüntüyü bozduğu bilinen dört ayar artık kapalı: ekran uzayı güneş gölgesi, değişken gölgeleme oranı, ağaç döşemesi ve sınırsız sis çözünürlüğü. Native bunları zaten uygulamıyordu. Başka görünüme geçince eski sürümün kurdukları da geri alınır.
 
-**Native, 6/8 GB ekran kartı modu, unutulan resimler ve daha az iş.** Oyunda denenmedi.
+**Native, 6/8 GB ekran kartı modu, unutulan resimler ve daha az iş.** Hepsi birlikte oyunda çalıştı (RTX 4050 Laptop 6 GB), tek tek ölçülmedi.
 - Kart darken oyunun 2400 karedir çizmediği ve son 300 karede okunduğu görülmeyen resimler RAM'e taşınıyor, yeniden çizilecekleri zaman önce karta dönüyor. En çok 1 GiB; boş RAM 2,5 GiB'ın altındaysa en çok 512 MiB, 1 GiB'ın altına hiç inmiyor. `LARP_SMALL_FORGOTTEN=0` kapatır.
 - RTX 40 kartlarda DLSS modeli seçilmediyse ve kalite Performans'ın üstündeyse artık M yerine daha hafif olan K kullanılıyor. Performans ve altında M kalıyor. `LARP_SMALL_MODEL=0` kapatır.
 - Kart dolunca Windows'un en son taşıması istenenler: her çizimin okuduğu tablolar ve 16 MiB'a kadar resimler. `LARP_SMALL_RANK=0` kapatır.
@@ -45,7 +49,7 @@
 
 **Native, hızlı sürüşte dokular:** Oyun belli bir hızın üstünde küçük nesnelerin dokusunu iyileştirmiyor, yüklü olanı bile en kabasına düşürüyor. "6/8 GB ekran kartı modu" açıkken artık yüklü doku düşmüyor; kartta yer varsa hızlıyken de iyileşiyor. `LARP_SPEED_TEXTURES=0` eski davranış, `full` hepsi. Oyunda denenmedi.
 
-**Native, 6/8 GB ekran kartı modu, üç ekleme.** Hiçbiri oyunda denenmedi.
+**Native, 6/8 GB ekran kartı modu, üç ekleme.** Hepsi birlikte oyunda çalıştı (RTX 4050 Laptop 6 GB), tek tek ölçülmedi.
 - Yeni gölgelendirici hazırlanırken sahnenin nesneleri kareyi toplam 8 ms'den fazla bekletmiyor; hazır olunca çiziliyor. Bir kez çizilenler (ışık tabloları, portreler, kaplama sayfaları, gölgeler) eskisi gibi bekliyor. `LARP_SMALL_WAIT=0` kapatır.
 - Windows'un karttan RAM'e taşıdığı bellek saniyede bir okunuyor. Taşma varken ve yer darken kart dolu sayılıyor. `LARP_SMALL_AWAY=0` kapatır.
 - 6 GB kartta 30 saniye hiçbir şey taşınmazsa oyun, Windows'un verdiği yaklaşık 5,0 GiB yerine diğer programların bıraktığı kadarına, en çok 5,5 GiB'a güveniyor. İlk taşmada geri alınıyor, her seferinde daha uzun bekleniyor. `LARP_SMALL_ROOM=0` kapatır.
@@ -55,7 +59,7 @@
 - Açılmış dokular için RAM'deki 192-768 MiB, boş RAM 4 GiB'ın üstündeyse en çok 1 GiB daha büyüyor. Başka programlar RAM isteyince küçülüyor. `LARP_SMALL_RAM=0` kapatır.
 - Günlüğe ortalama okuma beklemesi ve yardımcıların yaptığı okuma sayısı eklendi.
 
-**Native, 6/8 GB ekran kartı modu, uzun oturumda şişen kart belleği.** Oyunda denenmedi. 31 dakikalık bir günlükte kullanım 5,4 GiB'tan 25. dakikadan sonra 6,1-6,4 GiB'a çıktı (kart 5,8 GiB).
+**Native, 6/8 GB ekran kartı modu, uzun oturumda şişen kart belleği.** Kısa testlerde çalıştı, uzun oturumda yeniden ölçülmedi. 31 dakikalık bir günlükte kullanım 5,4 GiB'tan 25. dakikadan sonra 6,1-6,4 GiB'a çıktı (kart 5,8 GiB).
 - Derinlik dokularının gölgelendirici için tutulan ikinci kopyası artık dokuyla birlikte değil, ilk yazılacağı zaman açılıyor. Kart darken 600 kare yazılmayan kopya geri veriliyor; yeniden gerekirse açılıp kalıyor. `LARP_SMALL_DEPTH=0` kapatır.
 - Kart darken ve bellek yığınlarında en az 96 MiB boş yer varken yedekte tutulan boş yığınlar dörtte bire iniyor. `LARP_SMALL_SPARE=0` kapatır.
 - Oyuncunun yazdığı doku hedefi üst sınır oluyor. Oyunun kullandığı bellek kartın gerçekten verebileceğini aşınca en çok dörtte bir iniyor (2600 ise 1950), yer açılınca geri çıkıyor. `LARP_SMALL_GIVE_WAY=0` kapatır.

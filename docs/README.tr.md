@@ -17,20 +17,47 @@
   <a href="https://x.com/beddieport"><img src="../.github/assets/buttons/x.svg" height="52" alt="X'te @beddieport, resmî hesap"></a>
 </p>
 
+## 2.5 ile gelenler
+
+**6 ve 8 GB kartlarda native motorla daha akıcı oyun.** Aynı bir dakikalık kamera rotası, 6 GB'lık bir dizüstü kartında Beddie Portwatch ile kaydedildi:
+
+<p align="center"><img src="../.github/assets/results-2.5-tr.png" width="860" alt="Beddie 2.5 ve 2.4.1. Ortalama FPS 25,1'den 30,6'ya, %1 en düşük 16,4'ten 21,9'a, bir dakikada 50 ms'den uzun kare 576'dan 0'a"></p>
+
+<sub>RTX 4050 Laptop 6 GB, i5-13420H, 16 GB RAM, 1080p, DLSS Kalite, native motor, kare üretimi kapalı. Her sürümle bir kayıt alındı ve sahnenin gece ışıkları ikisinde farklıydı, farkın bir kısmı bundan gelebilir. Sende sonuç değişebilir.</sub>
+
+- **Hızlı sürüşte daha az bekleme.** Karttaki dokular sen hızlı sürerken bozulmaz, yenilerini daha çok yardımcı okur.
+- **Daha az takılma.** Yeni nesneler, shader'ları hazırlanırken bir kareyi en çok 8 ms bekletir.
+- **Gerektiğinde yer açan bellek.** Kart dolunca oyunun uzun süredir kullanmadığı resimler RAM'e taşınır, gerekince geri gelir.
+- **Bilgisayarın için seçilen ayarlar.** Launcher kartına, VRAM'e, RAM'e ve işlemcine bakar, uygun ayarları gösterir ve tek düğmeyle uygular.
+
+<p align="center"><img src="../.github/assets/launcher-2.5-settings.jpg" width="860" alt="Beddie 2.5'in 6 GB'lık RTX 4050 Laptop için seçtiği ayarlar"></p>
+
 ## Kurulum
 
 1. **[Son sürümü indir](https://github.com/faernn/beddie-port/releases/latest)**, dosyanın adı `Beddie-win64.zip`.
 2. Yeni bir klasöre çıkar. Mümkünse SSD kullan.
-3. `beddie-launcher.exe` dosyasını aç, oyun klasörünü ve modunu seç, **Oyna**'ya bas.
+3. `beddie-launcher.exe` dosyasını aç ve oyun klasörünü seç.
+4. **Bilgisayarın için seçilen ayarlar**'ı aç, varsa **Önerilenleri uygula**'ya bas, sonra **Oyna**'ya bas.
 
 D3D12 ve DLSS gibi eksik parçalar kendiliğinden iner.
 
 > [!TIP]
 > İlk kullanımda launcher'da **Takılmayı azaltmak için oyunu hazırla**'ya bas ve bitmesini bekle. İlk sefer uzun sürer, sonra kayıtlı kalır.
 
+## İki motor
+
+|  | Klasik | Native (deneysel) |
+| --- | --- | --- |
+| **Nedir** | Beddie'nin kendiliğinden açtığı motor. | PC için yazılmış bir çizici. Yukarıdaki sonuçlar bununla alındı. |
+| **Nasıl başlar** | **Oyna**'ya bas. | **Oyna**'nın yanındaki menüden **Native (deneysel)** seç. |
+| **İlk açılış** | Shader'ları hazırlar. | Shader'lar yaklaşık 10 dakika, hazırlık da 30 dakikaya kadar sürer. |
+| **Ne ister** | Aşağıdaki gereksinimler. | Resizable BAR açık olmalı. Windows 10 ve 24H2 öncesi Windows 11'de Geliştirici Modu da gerekebilir. |
+
+Native başlayamazsa klasik motor devralır.
+
 ## Modunu seç
 
-Launcher ekran kartını tanır ve sana uygun modu işaretler. İstediğin zaman değiştirebilirsin.
+Launcher kartına uygun modu işaretler. İstediğin zaman değiştirebilirsin. Dokular dördünde de tam ayrıntıda kalır.
 
 | Mod | Ne için | Hız | Görüntü |
 | --- | --- | :---: | :---: |
@@ -39,11 +66,19 @@ Launcher ekran kartını tanır ve sana uygun modu işaretler. İstediğin zaman
 | **Net** | En net görüntü. Kartı daha çok yorar. | ●●●○○ | ●●●●○ |
 | **Konsol** | PS5 Pro'ya yakın. 16 GB kartlar için. | ●○○○○ | ●●●●● |
 
+**Deneysel anahtarlar**, **Ayarlar > Kalite ve oyun dünyası** içinde:
+
+| Anahtar | Ne yapar |
+| --- | --- |
+| **6/8 GB ekran kartı modu** | Yukarıda anlatılan bellek ve doku işleri. 10 GB'tan küçük kartlarda yeni kurulumda açık gelir. |
+| **12 GB ve üstü ekran kartı modu** | 16 GB ve üstü kartlarda daha büyük doku havuzu, PS5 Pro'ya daha yakın bir Konsol modu. Kapalı gelir. |
+| **Temiz görüntü** | Kenar kararmasını, mercek parlamasını ve odak bulanıklığını kaldırır. Kapalı gelir. |
+| **İşlemci hızlandırma** | Native motorun işini daha çok iş parçacığına böler. İlk denememizde kazanç getirmedi. Kapalı gelir. |
+
 ## Neler var
 
 |  |  |
 | --- | --- |
-| **Bellek koruması** | Ekran kartı belleğini ve RAM'i izler, sığmayacak işi erteler. |
 | **Görüntü ölçekleme** | DLSS, FSR ve XeSS. |
 | **Kare üretimi** | 2×, destekleyen kartlarda 4×'e kadar. |
 | **HDR10** | HDR ekranlar için. Windows HDR açık olmalı. |
@@ -54,21 +89,11 @@ Launcher ekran kartını tanır ve sana uygun modu işaretler. İstediğin zaman
 | **Güncelleme** | Launcher yeni sürümü kendisi indirip kurar. |
 | **14 dil** | Launcher sisteminin dilini kullanır. |
 
-**Deneysel native motor.** **Oyna**'nın yanındaki menüden **Native (deneysel)** seçersen oyun PC için yazılmış bir çiziciyle çalışır. İlk açılışta shader'lar yaklaşık 10 dakika, hazırlık da 30 dakikaya kadar sürer. Başlayamazsa klasik motor devralır.
+<p align="center"><img src="../.github/assets/launcher-2.5-preview.jpg" width="860" alt="Beddie 2.5 launcher'ının Oyna sayfası"></p>
 
-## 2.4 ile gelenler
+## Bir testle Beddie'ye destek ol
 
-<p align="center"><img src="../.github/assets/launcher-2.4-preview.jpg" width="860" alt="Beddie 2.4 launcher tasarımı"></p>
-
-**Yeni launcher tasarımı ve işinin çoğunu sen oynamadan önce bitiren bir native motor.** 6 GB'lık bir dizüstü kartında native motorla ilk sonuçlar:
-
-|  | 2.3 | 2.4 | 2.4, kare üretimi kapalı |
-| --- | :---: | :---: | :---: |
-| Gerçek FPS | 21,3 | **26,1** (+%23) | **30,6** |
-| Dakikada donma | 25 | **10** | **7** |
-| Ortalama kare süresi | 46,9 ms | **38,3 ms** | **32,7 ms** |
-
-<sub>RTX 4050 Laptop 6 GB, i5-13420H, 16 GB RAM, sürüm başına tek oturum. 2.3 klasik, 2.4 native motorla ölçüldü. İlk iki sütunda 2× kare üretimi açıktı, üretilen kareler sayılmadı. Son sütunda ayrıca XeSS kullanıldı. Yol ve donmaların sayılma şekli 2.3'ten farklı olabilir. Sayılar yön gösterir, söz değildir.</sub>
+Launcher'daki **Beddie Portwatch**, [PortWatch](https://portwatch-vi.xyz/lab/)'ın istediği test kaydını alır. Kamera rotayı kendi gezer. Beddie bir ZIP hazırlar ve hiçbir şey göndermez: dosyayı sayfada sen seçersin, oraya gönderilen dosyalar herkese açıktır. Farklı kartlardan gelen testler Beddie'nin onlarda nasıl çalıştığını gösterir.
 
 ## Gereksinimler
 
@@ -98,7 +123,16 @@ Evet. Oyun yeni shader'larla karşılaşır ve bilgisayarın onları hazırlar. 
 
 <br>
 
-Yeni sürüm çıkınca launcher'daki menüde pembe bir nokta belirir. Önce kayıtların yedeklenir, ayarların da taşınır.
+Yeni sürüm çıkınca launcher'daki menüde pembe bir nokta belirir. Önce kayıtların yedeklenir, ayarların da taşınır. 2.5'e geçince bir kez **Bilgisayarın için seçilen ayarlar**'ı açıp **Önerilenleri uygula**'ya bas: kartın için gerekiyorsa 6/8 GB modunu da açar. Grafik ayarlarını değiştirir. Kendi ayarların kalsın istersen yalnız modu **Ayarlar > Kalite ve oyun dünyası**'ndan aç.
+
+</details>
+
+<details>
+<summary><b>Native, kartımın veya Resizable BAR'ın yetmediğini söylüyor</b></summary>
+
+<br>
+
+BIOS'ta Resizable BAR'ı aç. Windows 10'da veya 24H2 öncesi Windows 11'de, Windows ayarlarından Geliştirici Modu'nu da aç. Native yine başlayamazsa yerine klasik motor açılır.
 
 </details>
 

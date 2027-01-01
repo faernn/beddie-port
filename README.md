@@ -17,20 +17,47 @@
   <a href="https://x.com/beddieport"><img src=".github/assets/buttons/x.svg" height="52" alt="@beddieport on X, the official account"></a>
 </p>
 
+## New in 2.5
+
+**Smoother play on 6 and 8 GB cards with the native engine.** The same one-minute camera route, recorded with Beddie Portwatch on a 6 GB laptop card:
+
+<p align="center"><img src=".github/assets/results-2.5-en.png" width="860" alt="Beddie 2.5 against 2.4.1. Average FPS 25.1 to 30.6, 1% low 16.4 to 21.9, frames longer than 50 ms in one minute 576 to 0"></p>
+
+<sub>RTX 4050 Laptop 6 GB, i5-13420H, 16 GB RAM, 1080p, DLSS Quality, native engine, frame generation off. One run of each version, and the night lights of the scene differed between the two, so part of the gain may come from that. Your results may vary.</sub>
+
+- **Less waiting at speed.** Textures already on the card stay sharp while you drive fast, and new ones are read by more helpers.
+- **Fewer hitches.** New objects hold a frame up for 8 ms at most while their shaders are prepared.
+- **Memory that gives way.** When the card fills up, pictures the game has not used for long move to RAM and come back when they are needed.
+- **Settings chosen for your PC.** The launcher reads your card, VRAM, RAM and processor, shows what suits them and applies it with one button.
+
+<p align="center"><img src=".github/assets/launcher-2.5-settings.jpg" width="860" alt="The settings Beddie 2.5 chooses for an RTX 4050 Laptop with 6 GB"></p>
+
 ## Get started
 
 1. **[Download the latest release](https://github.com/faernn/beddie-port/releases/latest)** and take `Beddie-win64.zip`.
 2. Extract it to a new folder, on an SSD if you can.
-3. Open `beddie-launcher.exe`, choose your game folder, pick a mode and press **Play**.
+3. Open `beddie-launcher.exe` and choose your game folder.
+4. Open **Settings chosen for your PC**, press **Apply recommended** if it is there, then press **Play**.
 
 Missing parts such as D3D12 and DLSS are downloaded for you.
 
 > [!TIP]
 > On first use, press **Get the game ready for fewer stutters** in the launcher and let it finish. It takes a while once, and then the work is saved.
 
+## Two engines
+
+|  | Classic | Native (experimental) |
+| --- | --- | --- |
+| **What it is** | The engine Beddie starts with. | A renderer written for the PC. The results above are from this one. |
+| **How to start it** | Press **Play**. | Open the menu next to **Play** and choose **Native (experimental)**. |
+| **First start** | Prepares shaders. | About 10 minutes for shaders and up to 30 more to prepare. |
+| **Needs** | See the requirements below. | Resizable BAR turned on. Windows 10 and Windows 11 before 24H2 may also need Developer Mode. |
+
+If Native cannot start, the classic engine takes over.
+
 ## Pick your mode
 
-The launcher reads your graphics card and marks the mode that suits it. You can change it at any time.
+The launcher marks the mode that suits your card. You can change it at any time. Textures stay at full detail in all four.
 
 | Mode | What it is for | Speed | Picture |
 | --- | --- | :---: | :---: |
@@ -39,11 +66,19 @@ The launcher reads your graphics card and marks the mode that suits it. You can 
 | **Sharp** | Clearest picture. Asks more of your card. | ●●●○○ | ●●●●○ |
 | **Console** | Close to a PS5 Pro. Made for 16 GB cards. | ●○○○○ | ●●●●● |
 
+**Experimental switches**, under **Settings > Quality & World**:
+
+| Switch | What it does |
+| --- | --- |
+| **6/8 GB card mode** | The memory and texture work described above. On from the start in new installs on cards under 10 GB. |
+| **12 GB and larger card mode** | A larger texture pool on 16 GB cards and up, and a Console mode closer to the PS5 Pro. Off by default. |
+| **Clean picture** | Removes vignette, lens flare and depth of field. Off by default. |
+| **Processor boost** | Spreads the native engine's work over more threads. It brought no gain in our first test. Off by default. |
+
 ## What you get
 
 |  |  |
 | --- | --- |
-| **Memory care** | Keeps an eye on video memory and RAM, and holds back work that would not fit. |
 | **Upscaling** | DLSS, FSR and XeSS. |
 | **Frame generation** | 2×, and up to 4× on supported cards. |
 | **HDR10** | For HDR screens, with Windows HDR turned on. |
@@ -54,23 +89,11 @@ The launcher reads your graphics card and marks the mode that suits it. You can 
 | **Updates** | The launcher downloads and installs new versions itself. |
 | **14 languages** | The launcher follows the language of your system. |
 
-**Experimental native engine.** Open the menu next to **Play** and choose **Native (experimental)** to use a renderer written for the PC. Its first start needs about 10 minutes for shaders and up to 30 more to prepare. If it cannot start, the classic engine takes over.
+<p align="center"><img src=".github/assets/launcher-2.5-preview.jpg" width="860" alt="The Play page of the Beddie 2.5 launcher"></p>
 
-## New in 2.4
+## Support Beddie with a test
 
-<p align="center"><img src=".github/assets/launcher-2.4-preview.jpg" width="860" alt="The launcher design of Beddie 2.4"></p>
-
-**A new launcher design, and a native engine that does more of its work before you play.** First results with the native engine on a 6 GB laptop card:
-
-|  | 2.3 | 2.4 | 2.4, no frame generation |
-| --- | :---: | :---: | :---: |
-| Real FPS | 21.3 | **26.1** (+23%) | **30.6** |
-| Freezes per minute | 25 | **10** | **7** |
-| Average frame time | 46.9 ms | **38.3 ms** | **32.7 ms** |
-
-<sub>RTX 4050 Laptop 6 GB, i5-13420H, 16 GB RAM, one session each. 2.3 ran on the classic engine and 2.4 on native. The first two columns used 2× frame generation; generated frames are not counted. The last column also used XeSS. Routes and the way freezes were counted may differ from 2.3, so treat this as a direction, not a promise.</sub>
-
-**2.4.1** adds Beddie Portwatch (experimental), which records a [PortWatch](https://portwatch-vi.xyz/lab/) test from the launcher, stops the native engine from turning away capable cards such as an RTX 3080, and has a fix for a crash with FSR frame generation.
+**Beddie Portwatch** in the launcher records the test that [PortWatch](https://portwatch-vi.xyz/lab/) asks for. The camera flies the route by itself. Beddie makes a ZIP and sends nothing: you choose the file on the page yourself, and files sent there are public. Tests from different cards show how Beddie runs on them.
 
 ## Requirements
 
@@ -100,7 +123,16 @@ Yes. The game meets new shaders and your PC has to prepare them. **Get the game 
 
 <br>
 
-A pink dot appears on the menu in the launcher when a new version is out. Your saves are backed up first and your settings carry over.
+A pink dot appears on the menu in the launcher when a new version is out. Your saves are backed up first and your settings carry over. After updating to 2.5, open **Settings chosen for your PC** once and press **Apply recommended**: it also turns the 6/8 GB mode on if your card needs it. This replaces your graphics settings. To keep them, turn on only the mode under **Settings > Quality & World**.
+
+</details>
+
+<details>
+<summary><b>Native says my card or Resizable BAR is not enough</b></summary>
+
+<br>
+
+Turn Resizable BAR on in the BIOS. On Windows 10, or Windows 11 before 24H2, also turn on Developer Mode in the Windows settings. If Native still cannot start, the classic engine opens instead.
 
 </details>
 

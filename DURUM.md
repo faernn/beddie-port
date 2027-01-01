@@ -99,7 +99,12 @@ Günlükten: 26,5 gerçek FPS, 11,6 uzun kare/dk (50 ms ve olağanın 1,5 katı 
 
 - [x] 2.4.1'den sonraki kod yeniden baştan sona okundu. Launcher'da üç hata düzeltildi (eski doku önerisi, eksik liste, Konsol'da kalabalık), Native'e üç önlem eklendi.
 
+- [x] 2.5.0 yayıma hazırlandı, yalnız yerelde: sürüm numarası, sürüm notları, ana sayfa (üç dil), değişiklik günlüğü. Yayımlanmadı.
+
 ## Sıradaki adım
+Kullanıcı onaylarsa `native` dalı `main`'e gönderilir, `v2.5.0` etiketi ve iki dosya (`Beddie-win64.zip`, `SHA256SUMS.txt`) yayımlanır.
+
+Önceki:
 Kullanıcı yeni paketle, doku hedefi 2600 iken en az 30 dakika oynar. Günlükte `forgotten ones`, `stayed at home`, DLSS modeli ve program başına kart süreleri okunur.
 
 Önceki:

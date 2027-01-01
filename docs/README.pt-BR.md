@@ -17,20 +17,47 @@
   <a href="https://x.com/beddieport"><img src="../.github/assets/buttons/x.svg" height="52" alt="@beddieport no X, a conta oficial"></a>
 </p>
 
+## Novidades da 2.5
+
+**Jogo mais fluido em placas de 6 e 8 GB com o motor nativo.** O mesmo trajeto de câmera de um minuto, gravado com o Beddie Portwatch numa placa de notebook de 6 GB:
+
+<p align="center"><img src="../.github/assets/results-2.5-pt.png" width="860" alt="Beddie 2.5 contra 2.4.1. FPS médio de 25,1 para 30,6, 1% low de 16,4 para 21,9, quadros com mais de 50 ms em um minuto de 576 para 0"></p>
+
+<sub>RTX 4050 Laptop 6 GB, i5-13420H, 16 GB de RAM, 1080p, DLSS Qualidade, motor nativo, sem geração de quadros. Uma gravação de cada versão, e as luzes noturnas da cena eram diferentes entre as duas, então parte do ganho pode vir disso. Seus resultados podem variar.</sub>
+
+- **Menos espera em alta velocidade.** As texturas que já estão na placa continuam nítidas enquanto você dirige rápido, e mais ajudantes leem as novas.
+- **Menos engasgos.** Objetos novos seguram um quadro por no máximo 8 ms enquanto os shaders são preparados.
+- **Memória que abre espaço.** Quando a placa enche, imagens que o jogo não usa há muito tempo vão para a RAM e voltam quando são necessárias.
+- **Ajustes escolhidos para o seu PC.** O launcher olha sua placa, VRAM, RAM e processador, mostra o que combina com eles e aplica com um botão.
+
+<p align="center"><img src="../.github/assets/launcher-2.5-settings.jpg" width="860" alt="Os ajustes que o Beddie 2.5 escolhe para uma RTX 4050 Laptop de 6 GB"></p>
+
 ## Instalação
 
 1. **[Baixe a versão mais recente](https://github.com/faernn/beddie-port/releases/latest)**, o arquivo `Beddie-win64.zip`.
 2. Extraia numa pasta nova, de preferência num SSD.
-3. Abra o `beddie-launcher.exe`, escolha a pasta do jogo e um modo, e aperte **Jogar**.
+3. Abra o `beddie-launcher.exe` e escolha a pasta do jogo.
+4. Abra **Ajustes escolhidos para o seu PC**, aperte **Aplicar recomendações** se aparecer, e depois **Jogar**.
 
 Partes que faltam, como D3D12 e DLSS, são baixadas para você.
 
 > [!TIP]
-> No primeiro uso, aperte **Prepare o jogo para reduzir travadas** no launcher e espere terminar. Demora uma vez e depois fica salva.
+> No primeiro uso, aperte **Prepare o jogo para reduzir travadas** no launcher e espere terminar. Demora uma vez e depois fica salvo.
+
+## Dois motores
+
+|  | Clássico | Native (experimental) |
+| --- | --- | --- |
+| **O que é** | O motor que o Beddie abre por padrão. | Um renderizador escrito para o PC. Os resultados acima são dele. |
+| **Como iniciar** | Aperte **Jogar**. | Abra o menu ao lado de **Jogar** e escolha **Native (experimental)**. |
+| **Primeira abertura** | Prepara os shaders. | Cerca de 10 minutos para os shaders e até mais 30 de preparação. |
+| **O que precisa** | Veja os requisitos abaixo. | Resizable BAR ativado. Windows 10 e Windows 11 anterior ao 24H2 também podem precisar do Modo de Desenvolvedor. |
+
+Se o Native não iniciar, o motor clássico assume.
 
 ## Escolha seu modo
 
-O launcher reconhece sua placa e marca o modo indicado. Você pode trocar quando quiser.
+O launcher marca o modo indicado para sua placa. Você pode trocar quando quiser. As texturas ficam com todos os detalhes nos quatro.
 
 | Modo | Para que serve | Velocidade | Imagem |
 | --- | --- | :---: | :---: |
@@ -39,11 +66,19 @@ O launcher reconhece sua placa e marca o modo indicado. Você pode trocar quando
 | **Nítido** | A imagem mais nítida. Exige mais da placa. | ●●●○○ | ●●●●○ |
 | **Console** | Perto de um PS5 Pro. Feito para placas de 16 GB. | ●○○○○ | ●●●●● |
 
+**Opções experimentais**, em **Configurações > Qualidade e mundo**:
+
+| Opção | O que faz |
+| --- | --- |
+| **Modo para placas de 6/8 GB** | O trabalho de memória e texturas descrito acima. Já vem ligado em instalações novas com placas de menos de 10 GB. |
+| **Modo para placas de 12 GB ou mais** | Mais espaço para texturas em placas de 16 GB ou mais e um modo Console mais próximo do PS5 Pro. Vem desligado. |
+| **Imagem limpa** | Remove a vinheta, o reflexo de lente e a profundidade de campo. Vem desligada. |
+| **Aceleração do processador** | Divide o trabalho do motor nativo entre mais threads. Não trouxe ganho no nosso primeiro teste. Vem desligada. |
+
 ## O que vem junto
 
 |  |  |
 | --- | --- |
-| **Cuidado com a memória** | Acompanha a memória de vídeo e a RAM, e adia o que não caberia. |
 | **Upscaling** | DLSS, FSR e XeSS. |
 | **Geração de quadros** | 2×, e até 4× em placas compatíveis. |
 | **HDR10** | Para telas HDR, com o HDR do Windows ligado. |
@@ -54,21 +89,11 @@ O launcher reconhece sua placa e marca o modo indicado. Você pode trocar quando
 | **Atualizações** | O próprio launcher baixa e instala as novas versões. |
 | **14 idiomas** | O launcher segue o idioma do sistema. |
 
-**Motor nativo experimental.** Abra o menu ao lado de **Jogar** e escolha **Native (experimental)** para usar um renderizador escrito para o PC. A primeira abertura leva cerca de 10 minutos para os shaders e até mais 30 de preparação. Se não iniciar, o motor clássico assume.
+<p align="center"><img src="../.github/assets/launcher-2.5-preview.jpg" width="860" alt="A página Jogar do launcher do Beddie 2.5"></p>
 
-## Novidades da 2.4
+## Apoie o Beddie com um teste
 
-<p align="center"><img src="../.github/assets/launcher-2.4-preview.jpg" width="860" alt="O visual do launcher do Beddie 2.4"></p>
-
-**Um novo visual para o launcher e um motor nativo que faz mais do trabalho antes de você jogar.** Primeiros resultados com o motor nativo numa placa de notebook de 6 GB:
-
-|  | 2.3 | 2.4 | 2.4, sem geração de quadros |
-| --- | :---: | :---: | :---: |
-| FPS real | 21,3 | **26,1** (+23%) | **30,6** |
-| Travamentos por minuto | 25 | **10** | **7** |
-| Tempo médio por quadro | 46,9 ms | **38,3 ms** | **32,7 ms** |
-
-<sub>RTX 4050 Laptop 6 GB, i5-13420H, 16 GB de RAM, uma sessão cada. A 2.3 rodou no motor clássico e a 2.4 no nativo. As duas primeiras colunas usaram geração de quadros 2×; quadros gerados não são contados. A última também usou XeSS. O trajeto e a forma de contar os travamentos podem diferir da 2.3: são uma direção, não uma promessa.</sub>
+O **Beddie Portwatch**, no launcher, grava o teste que o [PortWatch](https://portwatch-vi.xyz/lab/) pede. A câmera percorre o trajeto sozinha. O Beddie cria um ZIP e não envia nada: você mesmo escolhe o arquivo na página, e os arquivos enviados são públicos. Testes de placas diferentes mostram como o Beddie roda nelas.
 
 ## Requisitos
 
@@ -98,7 +123,16 @@ Sim. O jogo encontra shaders novos e o PC precisa prepará-los. **Prepare o jogo
 
 <br>
 
-Um ponto rosa aparece no menu do launcher quando há versão nova. Os saves são copiados antes e as configurações vêm junto.
+Um ponto rosa aparece no menu do launcher quando há versão nova. Os saves são copiados antes e as configurações vêm junto. Depois de atualizar para a 2.5, abra **Ajustes escolhidos para o seu PC** uma vez e aperte **Aplicar recomendações**: isso também liga o modo de 6/8 GB se a sua placa precisar. Isso troca suas configurações gráficas. Para mantê-las, ligue só o modo em **Configurações > Qualidade e mundo**.
+
+</details>
+
+<details>
+<summary><b>O Native diz que minha placa ou o Resizable BAR não serve</b></summary>
+
+<br>
+
+Ative o Resizable BAR na BIOS. No Windows 10, ou no Windows 11 anterior ao 24H2, ative também o Modo de Desenvolvedor nas configurações do Windows. Se o Native ainda não iniciar, o motor clássico abre no lugar.
 
 </details>
 
