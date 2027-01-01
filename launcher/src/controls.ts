@@ -230,6 +230,12 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
+    key: 'largeCard',
+    label: '12 GB and Larger Graphics Card Mode (Experimental)',
+    description: 'For cards with 10 GB or more. Beddie Native uses free video memory and RAM for more detailed textures and smoother driving. The Console look also gets settings modeled on the PS5 Pro: choose it again on Play after switching. Not measured yet.',
+    control: 'toggle',
+  },
+  {
     key: 'asyncCompute',
     label: 'Async Compute Queue',
     description: 'Can improve smoothness. Turn off if your graphics driver crashes.',

@@ -39,12 +39,12 @@ static KEPT: OnceLock<(usize, Rule)> = OnceLock::new();
 static FINER: AtomicU64 = AtomicU64::new(0);
 static STAYED: AtomicU64 = AtomicU64::new(0);
 
-fn rule(own: Option<&str>, small_card: bool) -> Option<Rule> {
+fn rule(own: Option<&str>, mode: bool) -> Option<Rule> {
     match own.map(|word| word.trim().to_ascii_lowercase()).as_deref() {
         Some("1" | "on" | "true" | "yes") => Some(Rule::On),
         Some("full" | "2") => Some(Rule::Full),
         Some("0" | "off" | "false" | "no" | "game") => None,
-        _ => small_card.then_some(Rule::On),
+        _ => mode.then_some(Rule::On),
     }
 }
 
@@ -115,8 +115,8 @@ pub(crate) fn counts() -> Option<[u64; 2]> {
 /// `base` is the program of the build `hooks` is of, and nothing of it runs yet.
 pub(super) unsafe fn install(base: usize, hooks: &Hooks) {
     let own = std::env::var("LARP_SPEED_TEXTURES").ok();
-    let small_card = small_card::asks("LARP_SMALL_CARD") && small_card::class_of(crate::render::card_memory()).is_some();
-    let Some(rule) = rule(own.as_deref(), small_card) else { return };
+    let mode = small_card::serves_on(crate::render::card_memory(), "LARP_SPEED_TEXTURES");
+    let Some(rule) = rule(own.as_deref(), mode) else { return };
     let Some(motion) = hooks.mip_counts.as_ref().map(|counts| base + counts.motion) else { return };
     // SAFETY: by contract; the whole function is ours from here on, with its arguments and its answer in the whole register.
     match unsafe { larp_loader::replace(base + LEVEL, &LEVEL_CODE, level as *const () as usize) } {

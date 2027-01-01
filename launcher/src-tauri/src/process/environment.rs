@@ -223,8 +223,13 @@ mod native_launch_tests {
         assert_eq!(value(&given, "LARP_SMALL_CARD"), Some("1".as_ref()));
         assert_eq!(value(&given, "LARP_BEDDIE_NATIVE"), Some("1".as_ref()));
         assert_eq!(given.arguments, ["-skipToIIS"]);
+        assert_eq!(value(&given, "LARP_LARGE_CARD"), None);
         config.launch.small_card = false;
         assert_eq!([value(&of(&config), "LARP_SMALL_CARD"), value(&of(&config), "LARP_BEDDIE_NATIVE")], [None; 2]);
+        config.launch.large_card = true;
+        let given = of(&config);
+        assert_eq!([value(&given, "LARP_LARGE_CARD"), value(&given, "LARP_SMALL_CARD")], [Some("1".as_ref()), None]);
+        config.launch.large_card = false;
 
         // Without the rest, the choice of mods still goes along.
         let given = native_launch_of(&config, None, Err(anyhow::anyhow!("no folder")));
@@ -724,6 +729,10 @@ fn build_for_adapter(
         small_card(&mut child, |key| {
             ctx.inherited(key).is_some() || (cfg!(windows) && std::env::var_os(key).is_some())
         });
+    }
+    let by_hand = ctx.inherited("LARP_LARGE_CARD").is_some() || (cfg!(windows) && std::env::var_os("LARP_LARGE_CARD").is_some());
+    if kind == Kind::Play && launch.large_card && !by_hand {
+        child.env("LARP_LARGE_CARD", "1");
     }
     if launch.weather_fix {
         child.env("LARP_WEATHER_FIX", "1");

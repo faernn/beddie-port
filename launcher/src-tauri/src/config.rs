@@ -140,6 +140,9 @@ pub struct LaunchOptions {
     /// it is measured in play. This machine's own: it says nothing about
     /// another player's card.
     pub small_card: bool,
+    /// What the native engine does otherwise on a card of 10 GB and more, off
+    /// until it is measured in play. This machine's own as well.
+    pub large_card: bool,
 }
 
 /// Anything but a string reads as empty instead of failing the whole file.
@@ -168,6 +171,7 @@ impl LaunchOptions {
             game_display: defaults.game_display,
             game_display_name: defaults.game_display_name,
             small_card: defaults.small_card,
+            large_card: defaults.large_card,
             ..self.clone()
         }
     }
@@ -190,6 +194,7 @@ impl LaunchOptions {
             game_display: local.game_display.clone(),
             game_display_name: local.game_display_name.clone(),
             small_card: local.small_card,
+            large_card: local.large_card,
             ..self.clone()
         }
     }
@@ -244,6 +249,7 @@ impl Default for LaunchOptions {
             game_display_name: String::new(),
             safe_start: false,
             small_card: false,
+            large_card: false,
         }
     }
 }

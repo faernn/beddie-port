@@ -1,5 +1,14 @@
 ## Yayımlanmadı
 
+**12 GB ve üstü ekran kartı modu (deneysel, kapalı gelir).** Ayarlar > Kalite ve oyun dünyası'nda. 10 GB ve üstü kartlarda açılır. Böyle bir kartta oyunda denenmedi.
+- Native, 6/8 GB modundan büyük kartta da işe yarayanlar: hızlı sürüşte dokular, yeni gölgelendirici için en çok 8 ms bekleme, okumaya yardım eden iş parçacıkları, boş RAM'de doku, aynı verinin tekrar gönderilmemesi; kart dolarsa da Windows'un taşıdıklarının sayılması, en son taşınacaklar, reddedilen dokunun yeniden istenmesi ve unutulan resimler. Değişkenleri aynı (`LARP_SMALL_READS` gibi).
+- Doku havuzu 16 GB kartta 8 yerine 9, 20 GB ve üstünde 12 yerine en çok 14 GiB (kartın yüzde 60'ını geçmez). 12 GB kart oyunun kendi 6,1 GiB'ında kalır. Kart dolarsa hedef en çok dörtte biri kadar iner, yer açılınca geri gelir (`LARP_SMALL_GIVE_WAY=0` kapatır).
+- 28 GiB ve üstü RAM'de boş bellekten 1 yerine 2 GiB'a kadar doku tutulur.
+- Konsol görünümü bu modda Tequila 1.1.0'ın PS5 Pro ön ayarı örnek alınarak kurulur: yüksek gölge haritaları, insan, giysi ve silahlarda daha keskin doku, 12 GB'tan itibaren Series X ve RTX kartta ham yansımalar, 14 GB'tan itibaren yüksek doku akışı. Mod değişince görünüm yeniden seçilmeli.
+- `LARP_LARGE_CARD=1` ile de açılır.
+
+**Konsol görünümü, her kartta:** Görüntüyü bozduğu bilinen dört ayar artık kapalı: ekran uzayı güneş gölgesi, değişken gölgeleme oranı, ağaç döşemesi ve sınırsız sis çözünürlüğü. Native bunları zaten uygulamıyordu. Başka görünüme geçince eski sürümün kurdukları da geri alınır.
+
 **Native, 6/8 GB ekran kartı modu, unutulan resimler ve daha az iş.** Oyunda denenmedi.
 - Kart darken oyunun 2400 karedir çizmediği ve son 300 karede okunduğu görülmeyen resimler RAM'e taşınıyor, yeniden çizilecekleri zaman önce karta dönüyor. En çok 1 GiB; boş RAM 2,5 GiB'ın altındaysa en çok 512 MiB, 1 GiB'ın altına hiç inmiyor. `LARP_SMALL_FORGOTTEN=0` kapatır.
 - RTX 40 kartlarda DLSS modeli seçilmediyse ve kalite Performans'ın üstündeyse artık M yerine daha hafif olan K kullanılıyor. Performans ve altında M kalıyor. `LARP_SMALL_MODEL=0` kapatır.

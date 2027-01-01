@@ -26,6 +26,12 @@
 //! * pictures nobody writes or reads any more lie in the PC's memory while the card is short ([`super::forgotten`]; `LARP_SMALL_FORGOTTEN`).
 //!
 //! Each of them can be switched by its own variable, whatever the first one says.
+//!
+//! `LARP_LARGE_CARD=1` is the other way round: a card of 10 GiB or more, which has what a small one lacks, gets those of these parts that are about
+//! smooth play and not about thrift ([`serves`]): textures at speed, the short wait for pipelines, more reading, the PC's free memory, nothing sent
+//! twice, and what Windows moved away, what goes last, what was refused and what was forgotten for when such a card is full after all. Beside them the
+//! pool of what is streamed is larger from 14 GiB on (`crate::system::pool_size`) and what the engine aims for gives way on a full card
+//! (`crate::system::follow`). Off by itself: no such card was played with.
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -85,6 +91,51 @@ fn here(kept: &OnceLock<Option<Class>>, own: &str) -> Option<Class> {
     })
 }
 
+/// A card with room, for which [`class_of`] has no class.
+fn is_large(bytes: u64) -> bool {
+    bytes >= 10 * GIB
+}
+
+fn serves_of(bytes: u64, own: Option<&str>, small: Option<&str>, large: Option<&str>) -> bool {
+    match class_of(bytes) {
+        Some(_) => wanted(own, small),
+        None => is_large(bytes) && wanted(own, large),
+    }
+}
+
+/// Whether a part that is of use on both kinds of cards is wanted on a card of so many bytes, by the mode for its kind.
+pub(crate) fn serves_on(bytes: u64, own: &str) -> bool {
+    let of = |name: &str| std::env::var(name).ok();
+    serves_of(bytes, of(own).as_deref(), of("LARP_SMALL_CARD").as_deref(), of("LARP_LARGE_CARD").as_deref())
+}
+
+/// The same for the card we draw with. (Nothing before there is a card, and then it is not remembered.)
+fn serves(kept: &OnceLock<bool>, own: &str) -> bool {
+    if let Some(known) = kept.get() {
+        return *known;
+    }
+    let Some(card) = super::card::get() else { return false };
+    *kept.get_or_init(|| {
+        let on = serves_on(card.memory, own);
+        let how = match class_of(card.memory) {
+            _ if !on => "as on every card".into(),
+            Some(class) => format!("as for a small card ({class:?})"),
+            None => "as for a large card".into(),
+        };
+        tracing::info!("PC renderer: {own}: {how}");
+        on
+    })
+}
+
+/// Whether a card of so many bytes is one with room and the mode for those is on.
+pub(crate) fn large(bytes: u64) -> bool {
+    is_large(bytes) && asks_for("LARP_LARGE_CARD")
+}
+
+fn asks_for(all: &str) -> bool {
+    says(std::env::var(all).ok().as_deref()).unwrap_or(false)
+}
+
 fn margins() -> Option<Class> {
     static KEPT: OnceLock<Option<Class>> = OnceLock::new();
     here(&KEPT, "LARP_SMALL_MARGIN")
@@ -122,14 +173,14 @@ pub(super) fn tight() -> bool {
 
 /// Whether what the card refuses is asked for again.
 pub(super) fn patient() -> bool {
-    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
-    here(&KEPT, "LARP_SMALL_AGAIN").is_some()
+    static KEPT: OnceLock<bool> = OnceLock::new();
+    serves(&KEPT, "LARP_SMALL_AGAIN")
 }
 
 /// Whether it matters what Windows moved off the card ([`super::overflow`]).
 pub(super) fn minds_what_is_away() -> bool {
-    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
-    here(&KEPT, "LARP_SMALL_AWAY").is_some()
+    static KEPT: OnceLock<bool> = OnceLock::new();
+    serves(&KEPT, "LARP_SMALL_AWAY")
 }
 
 /// Whether the game counts on more of a card of 6 GB than Windows gives, while that does no harm ([`super::overflow`]).
@@ -141,20 +192,20 @@ pub(super) fn counts_on_more() -> bool {
 /// So long the draws of one frame wait for their pipelines altogether, if they are of those that come again with the next one
 /// ([`super::programs`]).
 pub(super) fn draws_wait() -> Option<Duration> {
-    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
-    here(&KEPT, "LARP_SMALL_WAIT").map(|_| Duration::from_millis(8))
+    static KEPT: OnceLock<bool> = OnceLock::new();
+    serves(&KEPT, "LARP_SMALL_WAIT").then_some(Duration::from_millis(8))
 }
 
 /// Whether others help the threads that read the game's files while much waits for them.
 pub(crate) fn helps_reading() -> bool {
-    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
-    here(&KEPT, "LARP_SMALL_READS").is_some()
+    static KEPT: OnceLock<bool> = OnceLock::new();
+    serves(&KEPT, "LARP_SMALL_READS")
 }
 
 /// Whether what was unpacked may take more of the PC's memory while that is free.
 pub(crate) fn uses_free_memory() -> bool {
-    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
-    here(&KEPT, "LARP_SMALL_RAM").is_some()
+    static KEPT: OnceLock<bool> = OnceLock::new();
+    serves(&KEPT, "LARP_SMALL_RAM")
 }
 
 /// Whether what shaders write in place of a depth texture is made only when they write it ([`super::written_depth`]).
@@ -165,8 +216,8 @@ pub(super) fn writes_depth_late() -> bool {
 
 /// Whether what is small and read by everybody counts more than the rest when Windows has to put something away ([`super::card::stays`]).
 pub(super) fn ranks() -> bool {
-    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
-    here(&KEPT, "LARP_SMALL_RANK").is_some()
+    static KEPT: OnceLock<bool> = OnceLock::new();
+    serves(&KEPT, "LARP_SMALL_RANK")
 }
 
 /// Whether DLSS takes the model that costs less, if the player chose none ([`super::dlss`]).
@@ -177,14 +228,14 @@ pub(super) fn lighter_model() -> bool {
 
 /// Whether a buffer's bytes that are the same as before are not copied to the card again ([`super::unchanged`]).
 pub(super) fn same_stays() -> bool {
-    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
-    here(&KEPT, "LARP_SMALL_SAME").is_some()
+    static KEPT: OnceLock<bool> = OnceLock::new();
+    serves(&KEPT, "LARP_SMALL_SAME")
 }
 
 /// Whether pictures the game forgot go into the PC's memory while the card is short ([`super::forgotten`]).
 pub(super) fn forgets() -> bool {
-    static KEPT: OnceLock<Option<Class>> = OnceLock::new();
-    here(&KEPT, "LARP_SMALL_FORGOTTEN").is_some()
+    static KEPT: OnceLock<bool> = OnceLock::new();
+    serves(&KEPT, "LARP_SMALL_FORGOTTEN")
 }
 
 /// What the engine aims to have of textures on a card of 6 GB, if the player named nothing: half of what Windows gives, as the classic engine does, and
@@ -255,6 +306,17 @@ mod tests {
     fn a_parts_own_word_comes_before_the_one_for_all() {
         assert!(!wanted(None, None) && wanted(None, Some("1")) && wanted(Some("on"), Some("0")) && !wanted(Some("0"), Some("1")));
         assert!(wanted(Some("what"), Some("1")), "a word nobody knows says nothing");
+    }
+
+    #[test]
+    fn each_mode_is_for_its_own_cards() {
+        let on = Some("1");
+        for (gib, [small, large]) in [(0, [false; 2]), (6, [true, false]), (8, [true, false]), (10, [false, true]), (12, [false, true]), (24, [false, true])] {
+            let of = |own, a, b| serves_of(gib * GIB, own, a, b);
+            assert_eq!([of(None, on, None), of(None, None, on)], [small, large], "{gib}");
+            assert!(!of(Some("0"), on, on) && !of(None, None, None), "{gib}");
+            assert_eq!(of(on, None, None), gib != 0);
+        }
     }
 
     #[test]

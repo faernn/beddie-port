@@ -413,7 +413,7 @@ fn launch_values(opt: &config::LaunchOptions) -> serde_json::Map<String, serde_j
         "vsync": opt.vsync, "allowTearing": opt.allow_tearing, "ultrawide": opt.ultrawide,
         "mipBias": opt.mip_bias, "streamBudget": opt.stream_budget, "cardBudget": opt.card_budget,
         "keptMipsMb": opt.kept_mips_mb, "subrenderWorkers": opt.subrender_workers,
-        "gameDisplay": crate::displays::kind(&opt.game_display), "smallCard": opt.small_card,
+        "gameDisplay": crate::displays::kind(&opt.game_display), "smallCard": opt.small_card, "largeCard": opt.large_card,
     }) else {
         unreachable!("an object literal")
     };

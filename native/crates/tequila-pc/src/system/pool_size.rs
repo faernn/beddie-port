@@ -7,6 +7,8 @@
 //! grows from frame to frame as long as the card has room, and shrinks again when nothing was refused for a while. A card without room makes it shrink
 //! at once, down to the engine's own size.
 //!
+//! Beddie: with `LARP_LARGE_CARD=1` it begins with 9 and 14 GiB in the place of 8 and 12, never more than the 60 hundredths.
+//!
 //! From Tequila's `crates/larp-gpu/src/pager.rs` and `apps/larp/src/hooks.rs` (GPL-3.0-or-later), there after larp-more-better v0.6.3, LarpCity's #5691
 //! and VODKA v0.8.1 and v0.9.1. What is told of the card is not: the textures nobody shows, which stay on it only while there is room, do not count.
 use std::sync::OnceLock;
@@ -19,6 +21,8 @@ const LEAST_CARD: u64 = 14 * GIB;
 const LARGE_CARD: u64 = 19_968 << 20;
 const USUAL: u64 = 12 * GIB;
 const USUAL_MIDDLE: u64 = 8 * GIB;
+/// The same two while the mode for large cards is on.
+const LARGE_MODE: [u64; 2] = [14 * GIB, 9 * GIB];
 const MOST_ASKED: u64 = 16 * GIB;
 /// It grows and shrinks by so much in a frame.
 const STEP: u64 = 32 << 20;
@@ -35,18 +39,18 @@ fn on(name: &str) -> bool {
 }
 
 /// What a card of `card` bytes begins with in the place of the engine's `own`, in a pool with `addresses` for so many bytes; nothing: with that.
-/// (`asked`: what the player wants; `middle`: whether cards of 16 GB get 8 GiB at the most.)
-fn begins_with(asked: Option<u64>, own: u64, addresses: u64, card: u64, middle: bool) -> Option<u64> {
+/// (`asked`: what the player wants; `middle`: whether cards of 16 GB get the second of `usual` at the most, and not its first.)
+fn begins_with(asked: Option<u64>, own: u64, addresses: u64, card: u64, middle: bool, usual: [u64; 2]) -> Option<u64> {
     if own == 0 || card < LEAST_CARD {
         return None;
     }
     let mut size = match asked {
         Some(asked) if asked > own => asked.min(MOST_ASKED).min(card / 4 * 3),
         Some(_) => return None,
-        None => USUAL.min(card / 5 * 3),
+        None => usual[0].min(card / 5 * 3),
     };
     if middle && card < LARGE_CARD {
-        size = size.min(USUAL_MIDDLE);
+        size = size.min(usual[1]);
     }
     size = size.min(addresses / 4 * 3) & !0xffff;
     (size > own).then_some(size)
@@ -94,7 +98,8 @@ pub(super) fn begins(own: u64, asked: Option<u64>, addresses: u64, card: u64) ->
     }
     // (NVIDIA's card under Wine counts its memory otherwise: as in Tequila it keeps the engine's size.)
     let wine = crate::panels::f1::base::rig::on_wine() && crate::render::is_nvidia();
-    let size = (on("LARP_STREAM_POOL_12G") && !wine).then(|| begins_with(asked, own, addresses, card, on("LARP_STREAM_POOL_16G_CAP"))).flatten().unwrap_or(own);
+    let usual = if crate::render::small_card::large(card) { LARGE_MODE } else { [USUAL, USUAL_MIDDLE] };
+    let size = (on("LARP_STREAM_POOL_12G") && !wine).then(|| begins_with(asked, own, addresses, card, on("LARP_STREAM_POOL_16G_CAP"), usual)).flatten().unwrap_or(own);
     OWN.store(own, Relaxed);
     MOST.store(addresses.max(own), Relaxed);
     BEGAN.store(size, Release);
@@ -178,14 +183,17 @@ mod tests {
 
     #[test]
     fn a_card_with_room_begins_with_more() {
-        let of = |asked: Option<u64>, card: u64, addresses: u64, middle: bool| begins_with(asked, OWN, addresses, card, middle);
+        let of = |asked: Option<u64>, card: u64, addresses: u64, middle: bool| begins_with(asked, OWN, addresses, card, middle, [USUAL, USUAL_MIDDLE]);
         let (addresses, card) = (24 * GIB, 16_048 << 20);
         // One of 16 GB: 8 GiB (as Tequila says of this very card), or its 60 hundredths.
         assert_eq!(of(None, card, addresses, true), Some(8 * GIB));
         assert_eq!(of(None, card, addresses, false), Some(card / 5 * 3 & !0xffff));
         assert_eq!((of(None, 24 * GIB, addresses, true), of(None, 32 * GIB, addresses, true)), (Some(12 * GIB), Some(12 * GIB)));
         // Small ones, those with few addresses, and an engine that has said nothing keep theirs.
-        assert_eq!((of(None, 12 * GIB, addresses, true), of(None, card, 8 * GIB, true), begins_with(None, 0, addresses, card, true)), (None, None, None));
+        assert_eq!((of(None, 12 * GIB, addresses, true), of(None, card, 8 * GIB, true), begins_with(None, 0, addresses, card, true, [USUAL, USUAL_MIDDLE])), (None, None, None));
+        // The mode for large cards: more, as far as 60 hundredths of the card go, and a card of 12 GB keeps the engine's.
+        let large = |card: u64| begins_with(None, OWN, addresses, card, true, LARGE_MODE);
+        assert_eq!([12 * GIB, card, 20 * GIB, 24 * GIB, 32 * GIB].map(large), [None, Some(9 * GIB), Some(12 * GIB), Some(14 * GIB), Some(14 * GIB)]);
         // The player's word, up and down.
         assert_eq!((of(Some(4 * GIB), card, addresses, true), of(Some(30 * GIB), 32 * GIB, 32 * GIB, true)), (None, Some(16 * GIB)));
         assert_eq!(of(Some(9 * GIB), 24 * GIB, addresses, true), Some(9 * GIB));

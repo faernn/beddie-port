@@ -71,6 +71,7 @@ const PIPELINE_CODE: &str = env!("LARP_PIPELINE_CODE");
 const RUNTIME_ONLY: &[&str] = &[
     // For the native engine alone; the launcher gives it to both.
     "LARP_SMALL_CARD",
+    "LARP_LARGE_CARD",
     "LARP_MESH_DRAIN",
     "LARP_QUEUE_COALESCE",
     "LARP_CACHE_GC",

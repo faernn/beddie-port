@@ -13,7 +13,7 @@ const FIRST = ['upscaler', 'upscaler_mode', 'frame_rate', 'frame_generation', 't
 type Row = { label: string; value: string; yours?: string }
 
 const gigabytes = (bytes: number | null | undefined): number | null => bytes ? bytes / 2 ** 30 : null
-const enginePlan = () => planEngine(gigabytes(state.hardware?.vramBytes), gigabytes(state.hardware?.ramBytes))
+const enginePlan = () => planEngine(gigabytes(state.hardware?.vramBytes), gigabytes(state.hardware?.ramBytes), state.config.launch.largeCard)
 
 function planRows(): Row[] {
   const look = graphicsPresets().find(item => item.recommended)

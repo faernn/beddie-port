@@ -346,6 +346,9 @@ pub fn load(path: PathBuf) {
     tequila_input::pad_bindings::load(file.entries().map(|e| (e.key, e.value)));
     let mut opts = options(&path, &file);
     let turned_off = without_what_lost_the_card(&path, &mut opts);
+    if crate::render::small_card::large(crate::render::card_memory()) {
+        raw_as_the_launcher_says(&file, &mut opts);
+    }
     let set = opts.iter().filter(|o| o.value().is_some());
     let (later, now): (Vec<_>, Vec<_>) = set.partition(|o| idle(o.def));
     let [now, later] = [now, later].map(|some| some.into_iter().filter_map(|o| Some((o.def.key, o.text(o.value()?)))).collect::<Vec<_>>());
@@ -380,6 +383,17 @@ pub(crate) fn off_after_loss(key: &str) {
     match std::fs::write(&path, key) {
         Ok(()) => tracing::warn!("settings: the run ends with {key} on, which may be why: the next start turns it off"),
         Err(e) => tracing::warn!("settings: the run ends with {key} on, which the next start does not know: {e}"),
+    }
+}
+
+/// The launcher writes the classic engine's word for raw reflections. In the mode for large cards it counts here too, unless our own is in the file.
+fn raw_as_the_launcher_says(file: &file::File, opts: &mut [Opt]) {
+    if !file.entries().any(|e| e.key == "raw_reflections" && ["on", "1"].contains(&e.value.trim())) {
+        return;
+    }
+    if let Some(o) = opts.iter_mut().find(|o| o.def.key == "beer_rr" && o.pick.is_none()) {
+        o.pick = choice(o.def, "on").flatten();
+        o.running = o.pick;
     }
 }
 
@@ -1258,6 +1272,18 @@ mod tests {
         let mut want: Vec<&str> = vec![];
         want.sort_by_key(|k| SETTINGS.iter().position(|s| s.key == *k));
         assert_eq!(missing, want);
+    }
+
+    #[test]
+    fn the_launchers_raw_reflections_count_unless_ours_says_otherwise() {
+        let of = |text: &str| {
+            let (file, mut all) = (file::File::parse(text), opts(text));
+            raw_as_the_launcher_says(&file, &mut all);
+            opt(&mut all, "beer_rr").value()
+        };
+        assert_eq!(of("[picture]\nraw_reflections = on\n"), Some(1.0));
+        assert_eq!(of("[picture]\nraw_reflections = on\nbeer_rr = off\n"), Some(0.0));
+        assert_eq!([of("[picture]\nraw_reflections = off\n"), of("[picture]\nbeer_rr = default\n")], [None, None]);
     }
 
     /// One file for both ways to run the game: what this program does not know stays as it is, and so does the size of the picture.

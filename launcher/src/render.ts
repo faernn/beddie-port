@@ -265,6 +265,10 @@ function getFieldDimState(key: string): { disabled: boolean; offHint?: string } 
     const large = (state.hardware?.vramBytes ?? 0) >= 10 * 2 ** 30
     return large && !state.config.launch.smallCard ? { disabled: true, offHint: t('Only for graphics cards with less than 10 GB.') } : { disabled: false }
   }
+  if (key === 'largeCard') {
+    const bytes = state.hardware?.vramBytes ?? 0
+    return bytes && bytes < 10 * 2 ** 30 && !state.config.launch.largeCard ? { disabled: true, offHint: t('Only for graphics cards with 10 GB or more.') } : { disabled: false }
+  }
   if (!isNvidiaGpu() && ['dlssPreset', 'dlssInt8', 'ray_reconstruction', 'reflex', 'mfgUnlocker', 'useMfgUnlocker'].includes(key)) {
     return { disabled: true, offHint: t('DLSS needs an RTX card. FSR works on most GPUs.') }
   }

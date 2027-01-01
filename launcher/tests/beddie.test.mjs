@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { launcherScript } from './launcher-source.mjs'
 import { BRAND } from '../src/brand.ts'
 import { adviseAfterPlay, ENOUGH, goesInByItself, measuredVram, newPlaySession, readPlayLine } from '../src/play-advice.ts'
-import { consoleSettings, valuesAfter, valuesBefore } from '../src/console-look.ts'
+import { consoleSettings, consoleSettingsFor, valuesAfter, valuesBefore } from '../src/console-look.ts'
 import { consoleTooHeavy, gpuTier, outputFor, planConsole, planLooks, recommendedLook } from '../src/pc-looks.ts'
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
@@ -121,12 +121,35 @@ test('every PC has the console look, with a warning under 16 GB, of values the e
   assert.deepEqual([4, 8, 16].map(cores => planConsole(pc('NVIDIA GeForce RTX 4090', 24, { cores })).population), ['50%', '75%', '100%'])
   const engine = read('../../crates/larp-game/src/settings.rs')
   const levels = { QUALITY: ['low', 'medium', 'high', 'ultra'], SWITCH: ['off', 'on'] }
-  for (const [key, value] of Object.entries(consoleSettings)) {
+  for (const [key, value] of [...Object.entries(consoleSettings), ...Object.entries(consoleSettingsFor(true, 24, true)).filter(([key]) => key !== 'raw_reflections')]) {
     const [, about, kind] = engine.match(new RegExp(`untested\\("${key}", "[^"]*", "([^"]*)", 0x\\w+, Kind::\\w+, (.*?), When::`)) ?? []
     assert.ok(kind, key)
     assert.doesNotMatch(about, /no reader of it was found/, key)
     assert.ok(levels[kind]?.includes(value) || kind.includes(`c("${value}"`), key)
   }
+})
+
+test('in the mode for large cards the console look is the PS5 Pro one, from 12 GB on', () => {
+  const large = (gpu, gb) => planConsole(pc(gpu, gb, { largeCard: true }))
+  const twelve = large('NVIDIA GeForce RTX 4070', 11.99)
+  assert.deepEqual([twelve.console, twelve.fps, twelve.rayReconstruction], ['series-x', '30', 'on'])
+  assert.equal(large('NVIDIA GeForce RTX 3060', 12).console, 'series-s', 'a card of a lower tier keeps Series S')
+  assert.deepEqual([11.99, 10.9].map(gb => consoleTooHeavy(pc('NVIDIA GeForce RTX 4070', gb, { largeCard: true }))), [false, true])
+  const of = (...args) => { const s = consoleSettingsFor(...args); return [s.local_shadow_quality, s.ped_max_texture_quality, s.texture_streaming_quality, s.raw_reflections] }
+  assert.deepEqual(consoleSettingsFor(false, 24, true), consoleSettings)
+  assert.deepEqual(of(true, 11.99, true), ['high', 'ultra', 'medium', 'on'])
+  assert.deepEqual(of(true, 15.9, false), ['high', 'ultra', 'high', undefined])
+  assert.equal(of(true, 10.9, true)[3], undefined)
+  // What holds the engine back in both modes: these break the picture.
+  for (const key of ['vrs_enabled', 'tree_tessellation_enabled', 'volumetrics_raymarch_resolution_unclamped']) assert.equal(consoleSettingsFor(true, 24, true)[key], 'off')
+})
+
+test('leaving the console look puts back what the mode and earlier versions set too', () => {
+  const values = {}
+  const before = valuesBefore(key => values[key] ?? 'default')
+  Object.assign(values, consoleSettingsFor(true, 24, true), { vrs_enabled: 'on', directional_screen_space_shadow_quality: '2' })
+  const after = valuesAfter(before, key => values[key] ?? 'default')
+  for (const key of ['raw_reflections', 'vrs_enabled', 'directional_screen_space_shadow_quality', 'texture_streaming_quality', 'ped_max_texture_quality']) assert.equal(after[key], 'default', key)
 })
 
 test('leaving the console look puts back what it replaced, and nothing the player changed since', () => {

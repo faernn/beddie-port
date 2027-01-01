@@ -19,6 +19,8 @@ export type Pc = {
   ramGb?: number | null
   /** Lines of the picture the game puts out. */
   lines: number
+  /** The mode for cards of 10 GB and more is on, and this is one. */
+  largeCard?: boolean
 }
 
 export type LookPlan = {
@@ -170,20 +172,21 @@ export function planLooks(pc: Pc): LookPlan[] {
   })
 }
 
-/** A 16 GB card reports a little less than 16. */
-const consoleGb = 15
+/** A 16 GB card reports a little less than 16. In the mode for large cards the look is made for 12 GB too. */
+const consoleGb = (pc: Pc): number => pc.largeCard ? 11 : 15
 
 /** True where the card is known to have less memory than the console look is made for. */
-export const consoleTooHeavy = (pc: Pc): boolean => pc.vramGb !== null && pc.vramGb < consoleGb
+export const consoleTooHeavy = (pc: Pc): boolean => pc.vramGb !== null && pc.vramGb < consoleGb(pc)
 
 /** The fourth look (`console-look.ts` has its settings). Shown on every PC, with a warning where `consoleTooHeavy`. */
 export function planConsole(pc: Pc): LookPlan {
-  // The preset's own advice: Series S up to 12 GB.
-  const roomy = (pc.vramGb ?? 0) >= consoleGb
+  // The preset's own advice: Series S up to 12 GB. Tequila has Series X from 12 GB on, for
+  // the console's pool of textures: so has the mode for large cards, on a card strong enough.
+  const roomy = (pc.vramGb ?? 0) >= 15 || (!!pc.largeCard && gpuTier(pc.gpu) >= 2 && (pc.vramGb ?? 0) >= 11)
   const provider = providerFor(pc)
   return {
     id: 'console', console: roomy ? 'series-x' : 'series-s', provider, mode: 'quality',
-    fps: roomy && gpuTier(pc.gpu) === 3 ? '40' : '30', frameGeneration: '2x',
+    fps: (pc.vramGb ?? 0) >= 15 && gpuTier(pc.gpu) === 3 ? '40' : '30', frameGeneration: '2x',
     texture: 'full', draw: '100%', population: !pc.cores || pc.cores > 8 ? '100%' : pc.cores > 4 ? '75%' : '50%',
     rays: 'default', blur: 'off', rayReconstruction: provider === 'dlss' ? 'on' : 'default',
   }

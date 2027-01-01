@@ -62,6 +62,7 @@ export interface LaunchOptions {
   vsync: boolean
   asyncCompute: boolean
   smallCard: boolean
+  largeCard: boolean
   weatherFix: boolean
   rainFix: boolean
   gpuCrashDiagnostics: boolean

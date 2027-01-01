@@ -4,7 +4,7 @@
 //! has no memory for a read. `LARP_INFLATE_CACHE_MB`: how much there is of it (0: none; not said: by the PC's memory).
 //!
 //! Beddie: with `LARP_SMALL_CARD=1` (`LARP_SMALL_RAM`) it grows by up to 1 GiB into memory of the PC's nobody uses, and gives that back as soon as
-//! others want it ([`more`]).
+//! others want it ([`more`]). By up to 2 GiB with `LARP_LARGE_CARD=1` on a PC with 28 GiB or more: a larger pool of textures asks for more of them.
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
@@ -84,6 +84,8 @@ pub(super) struct Warm {
     most: AtomicUsize,
     /// It may have more than the least, and when that was looked at last (seconds since `began`).
     grows: bool,
+    /// By so much at the most.
+    beyond: u64,
     began: Instant,
     looked: AtomicU64,
     hits: AtomicU64,
@@ -105,14 +107,22 @@ fn mib(gib: Option<u64>) -> usize {
 
 /// Bytes beyond the least for a PC with so many free bytes, of which `now` are in use already. (What Windows calls free holds what it keeps of files,
 /// which is of use too: so half of what is there beyond [`ALONE`], and nothing new for less than a step.)
-fn more(free: u64, now: usize) -> usize {
+fn more(free: u64, now: usize, most: u64) -> usize {
     let there = (free + now as u64).saturating_sub(ALONE) / 2;
-    (there.min(MORE) / STEP * STEP) as usize
+    (there.min(most) / STEP * STEP) as usize
 }
 
 /// So much stays free for everybody else. ([`super::trim`] begins at 3 GiB.)
 const ALONE: u64 = 4 << 30;
 const MORE: u64 = 1 << 30;
+const MORE_BESIDE_A_LARGE_CARD: u64 = 2 << 30;
+/// (Windows says some less than the 32 GB there are.)
+const MUCH: u64 = 28;
+
+fn most_more(gib: Option<u64>, large: bool) -> u64 {
+    if large && gib >= Some(MUCH) { MORE_BESIDE_A_LARGE_CARD } else { MORE }
+}
+
 const STEP: u64 = 64 << 20;
 
 fn free() -> Option<u64> {
@@ -133,14 +143,15 @@ impl Warm {
         let said = std::env::var("LARP_INFLATE_CACHE_MB").ok().and_then(|v| v.trim().parse::<usize>().ok());
         let mib = said.unwrap_or_else(|| mib(gib())).min(2048);
         let grows = said.is_none() && mib != 0 && crate::render::small_card::uses_free_memory();
-        let beyond = if grows { ", up to 1024 more while the PC has memory to spare" } else { "" };
-        tracing::info!("files: {mib} MiB for streams unpacked a short time ago{beyond}");
-        Warm { grows, ..Warm::new(mib << 20) }
+        let beyond = most_more(gib(), crate::render::small_card::large(crate::render::card_memory()));
+        let more = if grows { format!(", up to {} more while the PC has memory to spare", beyond >> 20) } else { String::new() };
+        tracing::info!("files: {mib} MiB for streams unpacked a short time ago{more}");
+        Warm { grows, beyond, ..Warm::new(mib << 20) }
     }
 
     fn new(bytes: usize) -> Warm {
         let (least, most) = (bytes / PARTS, AtomicUsize::new(bytes / PARTS));
-        Warm { parts: Default::default(), least, most, grows: false, began: Instant::now(), looked: AtomicU64::new(0), hits: AtomicU64::new(0) }
+        Warm { parts: Default::default(), least, most, grows: false, beyond: MORE, began: Instant::now(), looked: AtomicU64::new(0), hits: AtomicU64::new(0) }
     }
 
     /// Once a second: as much as the PC can spare. What is too much then goes at once.
@@ -151,7 +162,7 @@ impl Warm {
             return;
         }
         let bytes: usize = self.parts.iter().map(|part| lock(part).bytes).sum();
-        let beyond = free().map_or(0, |free| more(free, bytes.saturating_sub(self.least * PARTS)));
+        let beyond = free().map_or(0, |free| more(free, bytes.saturating_sub(self.least * PARTS), self.beyond));
         self.may_have(self.least + beyond / PARTS);
     }
 
@@ -256,7 +267,8 @@ mod tests {
     #[test]
     fn it_grows_into_memory_nobody_uses() {
         const GIB: u64 = 1 << 30;
-        let mib = |free: u64, now: usize| more(free, now << 20) >> 20;
+        let mib = |free: u64, now: usize| more(free, now << 20, MORE) >> 20;
+        assert_eq!([most_more(Some(31), true), most_more(Some(15), true), most_more(Some(31), false), most_more(None, true)], [2 << 30, MORE, MORE, MORE]);
         assert_eq!([0, 2 * GIB, 4 * GIB, 4 * GIB + (100 << 20)].map(|free| mib(free, 0)), [0; 4]);
         assert_eq!([5 * GIB, 6 * GIB, 30 * GIB].map(|free| mib(free, 0)), [512, 1024, 1024]);
         // What it took itself does not count against it, and others' use does.

@@ -12,6 +12,7 @@ use std::sync::{Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::follow::{self, Follow};
+use crate::render::small_card;
 use super::memory::{self, PAGE};
 
 const SLOT: usize = 4 << 10;
@@ -606,7 +607,7 @@ extern "system" fn begin(bytes: usize, _memory: usize) -> bool {
             shares(target, budget);
             // (A budget the player names is the player's: it gives way only when the card really holds no more.)
             let named = asked.is_some_and(|asked| asked.asked.is_some());
-            if let Some(asked) = asked.filter(|_| if named { follow::gives_way() } else { follow::wanted() }) {
+            if let Some(asked) = asked.filter(|asked| if named { follow::gives_way(asked.card) } else { follow::wanted() }) {
                 *FOLLOW.lock().unwrap_or_else(PoisonError::into_inner) = Some({
                     let follow = Follow::new(asked.card, budget, target, own, stand()).looking_ahead(follow::ahead());
                     if named { follow.named() } else { follow }
@@ -614,6 +615,10 @@ extern "system" fn begin(bytes: usize, _memory: usize) -> bool {
                 tracing::info!("streamed memory: what the engine aims for {}", if named { "gives way when the card holds no more" } else { "follows the card's free memory" });
             }
             tracing::info!("streamed memory: the engine aims for {} MiB, in a pool of {} MiB", target >> 20, budget >> 20);
+        } else if let Some(card) = asked.map(|asked| asked.card).filter(|&card| small_card::large(card) && follow::gives_way(card)) {
+            let own = std::array::from_fn::<_, { follow::KINDS }, _>(|i| figure(place::SHARES + 8 * i).load(Relaxed));
+            *FOLLOW.lock().unwrap_or_else(PoisonError::into_inner) = Some(Follow::new(card, budget, budget, own, own).looking_ahead(follow::ahead()).whole());
+            tracing::info!("streamed memory: the engine aims for all of its {} MiB, and for less while the card holds no more", budget >> 20);
         }
         let awaited = asked.map_or((|_, _| false) as fn(usize, usize) -> bool, |asked| asked.awaited);
         POOL.set(Mutex::new(Pool::new(at, bytes, figures, awaited))).is_ok()

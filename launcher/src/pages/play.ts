@@ -189,6 +189,8 @@ const presetNotes: Record<string, string> = {
   sharp: 'Clearest picture. Asks the most of your card.',
   console: 'Close to a PS5 Pro. Made for cards with 16 GB of VRAM.',
 }
+// With the mode for large cards it is made for these too.
+const largeCardNote = 'Close to a PS5 Pro. Made for cards with 12 GB of VRAM.'
 
 // How the looks stand to each other, out of 5. No frame rate: that is the PC's to say.
 const presetLevels: Record<string, { speed: number; picture: number }> = {
@@ -237,7 +239,7 @@ function renderPresetCards(): string {
       <button type="button" class="look-card" role="radio" id="graphics-${item.id}" data-action="graphics-preset"
         data-profile="${item.id}" title="${esc(item.description)}" aria-checked="${item === current}"
         tabindex="${item === entry ? 0 : -1}"${locked}>${tx(item.label)}</button>`).join('')}</div>
-    <p class="look-about">${current ? tx(presetNotes[current.id]) : ''}</p>
+    <p class="look-about">${!current ? '' : tx(current.id === 'console' && state.config.launch.largeCard ? largeCardNote : presetNotes[current.id])}</p>
     <div class="look-meters">
       ${level ? `<div class="look-levels">${renderLevel('Speed', level.speed)}${renderLevel('Picture', level.picture)}</div>` : ''}
       ${renderPcPlan()}

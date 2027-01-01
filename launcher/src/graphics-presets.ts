@@ -1,4 +1,4 @@
-import { consoleSettings, valuesAfter, valuesBefore } from './console-look'
+import { consoleSettingsFor, valuesAfter, valuesBefore } from './console-look'
 import { advancedEngineFields, graphicsTabFields, postfxFields, upscalingTabFields, worldFields } from './controls'
 import { t } from './i18n'
 import { flushSettingWrites, refreshSettings, saveConfig } from './persistence'
@@ -38,7 +38,7 @@ function thisPc(): { pc: Pc; output: string } {
   const output = chosen !== 'default' || state.config.linux ? ''
     : outputFor(screenSize(), vramGb, gpu, state.definitions.get('resolution')?.choices ?? [])
   const lines = Number((output || chosen).split('x')[1]) || 1080
-  return { pc: { gpu, nvidia: isNvidiaGpu(), vramGb, ramGb, cores: state.hardware?.logicalCores ?? 0, lines }, output }
+  return { pc: { gpu, nvidia: isNvidiaGpu(), vramGb, ramGb, cores: state.hardware?.logicalCores ?? 0, lines, largeCard: !!state.config.launch.largeCard && vramGb !== null && vramGb >= 10 }, output }
 }
 
 // What play on this PC has taught Beddie, look by look. Another card starts afresh.
@@ -78,7 +78,7 @@ function graphicsPresets() {
       motion_blur: look.blur, depth_of_field: look.blur,
     }
     if (pc.nvidia) settings.reflex = look.id === 'console' ? 'boost' : 'on'
-    if (look.id === 'console') Object.assign(settings, consoleSettings)
+    if (look.id === 'console') Object.assign(settings, consoleSettingsFor(!!pc.largeCard, pc.vramGb, look.rayReconstruction === 'on'))
     const overrides = presetOverrides()
     const excluded = overrides.map(([key, value]) =>
       t('{0}: {1}', t(state.definitions.get(key)?.label ?? key), formatChoiceLabel(value)))
@@ -150,9 +150,11 @@ function keptBefore(): Values | undefined {
 }
 
 function enterConsole(preset: GraphicsPreset): GraphicsPreset {
-  if (!keptBefore()) {
-    beforeConsole = valuesBefore(settingValue)
-    try { localStorage.setItem(beforeConsoleKey, JSON.stringify(beforeConsole)) } catch { /* session only */ }
+  // (What an earlier version kept lacks the settings the look has gained since.)
+  const all = { ...valuesBefore(settingValue), ...keptBefore() }
+  if (Object.keys(all).length !== Object.keys(keptBefore() ?? {}).length) {
+    beforeConsole = all
+    try { localStorage.setItem(beforeConsoleKey, JSON.stringify(all)) } catch { /* session only */ }
   }
   return preset
 }
