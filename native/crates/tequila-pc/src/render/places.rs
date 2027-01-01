@@ -57,6 +57,14 @@ impl Places {
         }
     }
 
+    /// Asks the processor for what [`Self::of`] reads.
+    #[inline]
+    pub(crate) fn ahead(&self, place: u32) {
+        if let Some(of) = self.of.get(place as usize) {
+            super::engine::ahead(std::ptr::from_ref(of) as usize);
+        }
+    }
+
     /// Nobody else writes a view or words for `place` until this is dropped.
     pub(crate) fn making(&self, place: u32) -> MutexGuard<'_, ()> {
         lock(&self.making[place as usize % SHARDS])

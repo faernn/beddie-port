@@ -2236,11 +2236,28 @@ impl Recorder {
                 return;
             }
             let (counts, mut lines) = layout.lines();
+            let early = draws_ahead();
+            if early {
+                let (_, mut lines) = layout.lines();
+                for (kind, count) in counts.into_iter().enumerate() {
+                    lines.by_ref().take(count).for_each(|line| r.engine.record_ahead(self.ctx, kind, line));
+                }
+            }
             for (kind, count) in counts.into_iter().enumerate() {
                 for line in lines.by_ref().take(count) {
                     let record = r.engine.record(self.ctx, pipe, kind, line);
                     if let Some(c) = t.cells.get_mut(line.entry as usize) {
                         *c = Cell { record, known: false, ..EMPTY };
+                    }
+                }
+            }
+            // (All of a draw's own table is read right after this, one entry behind the other.)
+            if early {
+                let first = get::<u64>(r.engine.views);
+                for c in t.cells.iter().filter(|c| c.record != 0) {
+                    match c.record.wrapping_sub(first) / 32 {
+                        place if place < u64::from(TITLE) => r.views.place_ahead(place as u32),
+                        _ => engine::ahead(c.record as usize),
                     }
                 }
             }
@@ -2904,6 +2921,18 @@ impl Recorder {
 }
 
 /// Counts why and gives nothing.
+/// Whether what a draw's tables lead to is asked for before it is read (`LARP_BEDDIE_DRAW_AHEAD`): the same is read, in the same order.
+fn draws_ahead() -> bool {
+    static ON: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
+        let on = beddie_native::cpu::part(beddie_native::cpu::AHEAD);
+        if on {
+            tracing::info!("recorder: what a draw's tables lead to is asked for ahead");
+        }
+        on
+    });
+    *ON
+}
+
 fn why<T>(r: &Renderer, why: &str) -> Option<T> {
     r.why(why);
     None

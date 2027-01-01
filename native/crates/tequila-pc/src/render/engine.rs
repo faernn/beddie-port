@@ -167,6 +167,14 @@ impl TableLayout {
     }
 }
 
+/// Asks the processor for the line of memory at `address`. It may be any number: one that is no memory is passed over.
+#[inline]
+pub(super) fn ahead(address: usize) {
+    use std::arch::x86_64::{_MM_HINT_T0, _mm_prefetch};
+    // SAFETY: a hint, which neither reads for the program nor faults.
+    unsafe { _mm_prefetch::<_MM_HINT_T0>(address as *const i8) };
+}
+
 /// What the programs of a pipe take, by the root parameters of the title's signature.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub(crate) struct Roots {
@@ -470,6 +478,24 @@ impl Engine {
         unsafe {
             let null = self.null(2, 0) as usize;
             null != 0 && record != 0 && get::<[u32; 3]>(null) == get::<[u32; 3]>(record)
+        }
+    }
+
+    /// Asks the processor for what [`Self::record`] of the same line reads. Reads the slot and nothing else.
+    ///
+    /// # Safety
+    /// As [`Self::record`].
+    #[inline]
+    pub(crate) unsafe fn record_ahead(&self, ctx: usize, kind: usize, line: Entry) {
+        let (objects, record) = match kind {
+            0 => (at::SHADER, VIEW_RECORD),
+            1 => (at::UNORDERED, VIEW_RECORD),
+            _ => (at::CONSTANT, CONSTANT_RECORD),
+        };
+        // SAFETY: the caller's: a slot of the context.
+        let object = unsafe { get::<usize>(ctx + objects + 8 * line.slot) };
+        if object != 0 {
+            ahead(object + record);
         }
     }
 

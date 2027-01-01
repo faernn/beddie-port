@@ -137,6 +137,17 @@ static TICKS_PER_MS: AtomicU64 = AtomicU64::new(1);
 static SEEN_MADE: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)];
 static DESC_ACTIVE: AtomicBool = AtomicBool::new(false);
 
+/// The main thread looks before it sleeps (`LARP_BEDDIE_WAIT_LOOK`), for so long, where there are so many processors at least.
+static LOOKS: AtomicBool = AtomicBool::new(false);
+const LOOK_FOR: Duration = Duration::from_micros(30);
+const LOOK_WITH: usize = 8;
+/// Waits, those looked at, and those that were over by then.
+static LOOKED: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
+
+thread_local! {
+    static PLACES: std::cell::RefCell<beddie_native::cpu::Places> = const { std::cell::RefCell::new(beddie_native::cpu::Places::NEW) };
+}
+
 struct Counters {
     joins: AtomicU64,
     queued0: AtomicU64,
@@ -331,7 +342,7 @@ unsafe extern "C" fn wait_entered(regs: *mut Regs) {
     };
     // Only identification needs the return offset.
     let ret_off = if main == 0 { ret.wrapping_sub(BASE.load(Relaxed) as u64) } else { 0 };
-    entered(graph, ret_off, count, nodes, start, main, tid);
+    entered(graph, ret, ret_off, count, nodes, start, main, tid);
 }
 
 fn main_priority(raw: Option<&str>, before: i32, report_only: bool) -> Option<i32> {
@@ -368,7 +379,8 @@ fn identify_main() {
     }
 }
 
-fn entered(graph: u64, ret_off: u64, count: u32, nodes: u32, start: Option<u64>, main: u32, tid: u32) {
+#[expect(clippy::too_many_arguments, reason = "what one look at the wait says")]
+fn entered(graph: u64, ret: u64, ret_off: u64, count: u32, nodes: u32, start: Option<u64>, main: u32, tid: u32) {
     if main == 0 {
         if ret_off == MAIN_JOIN_RET {
             if MAIN_TID.compare_exchange(0, tid, Relaxed, Relaxed).is_err() {
@@ -397,9 +409,55 @@ fn entered(graph: u64, ret_off: u64, count: u32, nodes: u32, start: Option<u64>,
     })
     .unwrap_or([(0, 0); 3]);
     let woke = run_plan(m, &plan, start.map(|_| &C.wake_calls));
+    if m.wakes() && LOOKS.load(Relaxed) {
+        look(graph, ret);
+    }
     if let Some(t) = start {
         let _ = OPEN.try_with(|o| o.set((graph, t, u64::from(woke))));
     }
+}
+
+/// The main thread is about to sleep until `graph` is done. What is left of it may take less than going to sleep and getting up again: the count of
+/// that is looked at for a moment first. Nothing of the engine's is written; its own function reads the count again next, and sleeps if it has to.
+fn look(graph: u64, ret: u64) {
+    let _ = PLACES.try_with(|places| {
+        let mut places = places.borrow_mut();
+        if !places.worth(ret) {
+            return;
+        }
+        // SAFETY: the graph's count, which its workers take down.
+        let left = unsafe { &*((graph + 0x48) as *const AtomicU32) };
+        let over = until_none(left, LOOK_FOR);
+        places.told(ret, over);
+        let looks = std::mem::take(&mut places.looks);
+        for (all, now) in LOOKED.iter().zip([looks.waits, looks.looked, looks.paid]) {
+            all.fetch_add(u64::from(now), Relaxed);
+        }
+    });
+}
+
+fn until_none(left: &AtomicU32, most: Duration) -> bool {
+    let since = Instant::now();
+    loop {
+        for _ in 0..16 {
+            if left.load(std::sync::atomic::Ordering::Acquire) == 0 {
+                return true;
+            }
+            std::hint::spin_loop();
+        }
+        if since.elapsed() >= most {
+            return false;
+        }
+    }
+}
+
+/// What the looks were good for since the last time, for the log.
+pub(crate) fn line() -> Option<String> {
+    if !LOOKS.load(Relaxed) {
+        return None;
+    }
+    let [waits, looked, paid] = [0, 1, 2].map(|k: usize| LOOKED[k].swap(0, Relaxed));
+    (looked > 0).then(|| format!("main thread: looked before {looked} of its waits, {paid} were over without sleep ({waits} waits up to the last look)"))
 }
 
 fn pool_plan(m: Mode, measure: bool) -> [(usize, u32); 3] {
@@ -659,6 +717,10 @@ pub(super) unsafe fn install(blake3_hex: &str, base: usize) {
         },
         Relaxed,
     );
+    if mode.wakes() && beddie_native::cpu::part(beddie_native::cpu::LOOK) && std::thread::available_parallelism().is_ok_and(|n| n.get() >= LOOK_WITH) {
+        LOOKS.store(true, Relaxed);
+        tracing::info!("join wake: the main thread looks for {LOOK_FOR:?} before it sleeps");
+    }
     ACTIVE.store(true, Relaxed);
     tracing::info!(
         timing_mark_ms = mark,
@@ -675,6 +737,20 @@ pub(super) unsafe fn install(blake3_hex: &str, base: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_look_ends_with_the_graph_or_with_its_time() {
+        let left = AtomicU32::new(0);
+        assert!(until_none(&left, Duration::ZERO));
+        // (The top bit alone: somebody sleeps for it already.)
+        left.store(0x8000_0000, Relaxed);
+        assert!(!until_none(&left, LOOK_FOR));
+        left.store(3, Relaxed);
+        std::thread::scope(|s| {
+            s.spawn(|| (0..3).for_each(|_| drop(left.fetch_sub(1, Relaxed))));
+            assert!(until_none(&left, Duration::from_secs(20)));
+        });
+    }
 
     #[test]
     fn only_report_or_explicit_timing_needs_the_join_end_hook() {

@@ -1,5 +1,11 @@
 ## Yayımlanmadı
 
+**İşlemci hızlandırma (deneysel, kapalı gelir), Native.** Ayarlar > Kalite ve oyun dünyası'nda. Oyunun sonraki açılışında geçerlidir. `LARP_BEDDIE_FAST_CPU=1` ile de açılır. Oyunda denenmedi, kazancı ölçülmedi.
+- Işıklandırmanın kaydı, karenin açık ara en uzun işi, en çok dört parçaya bölünüyor. Oyunun kendi beş kayıt iş parçacığıyla ve asenkron hesaplama açıkken de çalışıyor; önceden elle açılsa bile bu durumda devreye girmiyordu. Işıklar bozuk görünürse `LARP_LIGHTING_SPLIT=0` yalnız bunu kapatır.
+- Oyunun ana iş parçacığı uyumadan önce en çok 30 mikrosaniye bakıyor; bunun işe yaramadığı yerlerde kendiliğinden bırakıyor. En az 8 iş parçacıklı işlemcide (`LARP_BEDDIE_WAIT_LOOK=0` kapatır).
+- Bir çizimin tablolarının gösterdiği veriler okunmadan önce önbelleğe isteniyor (`LARP_BEDDIE_DRAW_AHEAD=0` kapatır).
+- Günlük: `recording with the lighting in parts`, `main thread: looked before`.
+
 **Temiz görüntü (deneysel, kapalı gelir).** Ayarlar > Kalite ve oyun dünyası'nda, iki motorda da. Köşe ve kenar kararmasını, nişan ve hız kararmasını, ekran üstü dokusunu, mercek parlamasını ve odak bulanıklığını kaldırır. Oyunun sonraki açılışında geçerlidir, gölgelendiriciler yeniden hazırlanmaz. Grafik ayarlarında elle seçilen satır önce gelir. `LARP_BEDDIE_CLEAN_PICTURE=1` ile de açılır. Oyunda denenmedi.
 
 **Klasik motorda kenar kararması:** Satır kapatılınca gökyüzünde çıkabilen kare bloklar için, kararma artık oyunun onu hesapladığı yerde de kapatılıyor; bütün geçişler aynı değeri görüyor. Oyunda denenmedi.

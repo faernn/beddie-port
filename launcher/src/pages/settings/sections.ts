@@ -12,7 +12,7 @@ export function settingsSections(definitions: Iterable<Definition>, overrides: r
     graphics: graphicsTabFields,
     upscaling: upscalingTabFields,
     // (Not one of worldFields: a look neither sets it nor is undone by it.)
-    quality: [...worldFields, 'smallCard', 'largeCard', 'cleanPicture'],
+    quality: [...worldFields, 'smallCard', 'largeCard', 'cleanPicture', 'fastCpu'],
     effects: postfxFields,
     keybinds: [...Object.keys(bindingDefaults), ...keybindGroups.flatMap(group => group.actions.map(action => action.key))],
     controller: dualsenseFields,
@@ -36,7 +36,7 @@ export const everydayTabs: ReadonlySet<SettingsTab> = new Set(['graphics', 'upsc
 const everydayKeys = new Set([
   'resolution', 'display_mode', 'hdr', 'vsync', 'match_refresh', 'block_overlays', 'frame_rate', 'frame_pacing', 'perfOverlay',
   'upscaler', 'upscaler_mode', 'upscaler_sharpening', 'frame_generation',
-  'texture_detail', 'draw_scale', 'crowd_density', 'traffic_density', 'smallCard', 'largeCard', 'cleanPicture',
+  'texture_detail', 'draw_scale', 'crowd_density', 'traffic_density', 'smallCard', 'largeCard', 'cleanPicture', 'fastCpu',
   'language', 'uiScale', 'desktopShortcut', 'gameLanguage', 'skipIntro', 'rainFix',
 ])
 

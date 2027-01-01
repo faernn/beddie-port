@@ -20,7 +20,7 @@ mod hair;
 mod hotspots;
 mod image;
 mod jobpool;
-mod joinwake;
+pub(crate) mod joinwake;
 mod lock_retry;
 mod node_lock;
 mod node_wait;
@@ -130,10 +130,8 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         draw_distance::install(base, hooks)?;
         speed_textures::install(base, hooks);
         view_watch::install(base);
-        // (The lighting in parts comes with an order of its own.)
-        if !split::active() {
-            order::install(base, hooks)?;
-        }
+        // (The lighting in parts comes with an order of its own: then this only measures.)
+        order::install(base, hooks, split::active())?;
         effects::install(base)?;
         first_person::install(base, hooks)?;
         view_angle::install(base)?;

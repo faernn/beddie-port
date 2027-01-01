@@ -638,6 +638,16 @@ impl Views {
         }
     }
 
+    /// Asks the processor for what is read next of persistent place `place`: who it names, and its own slot's bytes and word.
+    #[inline]
+    pub(crate) fn place_ahead(&self, place: u32) {
+        let slot = place as usize;
+        self.places.ahead(place);
+        for at in [self.va_of.get(slot).map(|a| std::ptr::from_ref(a) as usize), self.short_of.get(slot).map(|a| std::ptr::from_ref(a) as usize)] {
+            super::engine::ahead(at.unwrap_or(0));
+        }
+    }
+
     /// The slot with the view of persistent place `place`: its own, or that of the record it holds a copy of.
     #[inline]
     pub(crate) fn of(&self, place: u32) -> u32 {

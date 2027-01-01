@@ -864,6 +864,10 @@ const OPTIONAL_OVERRIDES: &[&str] = &[
     "LARP_D3D12_DRED",
     "LARP_DUALSENSE",
     "LARP_DS_SDL",
+    // (What is set by hand goes before the switch of the same name.)
+    "LARP_LARGE_CARD",
+    "LARP_BEDDIE_CLEAN_PICTURE",
+    "LARP_BEDDIE_FAST_CPU",
 ];
 
 /// Every `"LARP_*"` key literal in `prepare_command`'s source, so a key added there later

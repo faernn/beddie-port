@@ -49,6 +49,15 @@ struct Kind {
     begins: AtomicU32,
 }
 
+/// The lighting's parts: how `split.rs` numbers them, and what kinds and names they have here. (The engine has none so high.)
+const PARTS: [(u8, usize, &str); 4] =
+    [(1, KINDS - 4, "lighting, part 1"), (5, KINDS - 3, "lighting, part 2"), (2, KINDS - 2, "lighting, part 3"), (3, KINDS - 1, "lighting, part 4")];
+
+/// The kind a job counts as: the engine's `number`, or a part's.
+fn kind_of(number: u32, part: u8) -> usize {
+    PARTS.iter().find(|p| p.0 == part).map_or(number as usize, |p| p.1)
+}
+
 /// A job a thread took out of the ring.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Took {
@@ -97,6 +106,8 @@ struct State {
     threads: usize,
     /// Whether anything is changed.
     on: bool,
+    /// The lighting is in parts, and `split.rs` orders the jobs.
+    parts: bool,
     kinds: [Kind; KINDS],
     since: Instant,
     /// The frame under way: when its first job was queued (microseconds after `since`), how many there are, and which was done last, and when: that times
@@ -187,13 +198,14 @@ fn raise() -> Option<i32> {
 }
 
 impl State {
-    fn new(ring: &'static PhaseRing, names: &'static [(u32, &'static str)], lock: usize, threads: usize, on: bool) -> State {
+    fn new(ring: &'static PhaseRing, names: &'static [(u32, &'static str)], lock: usize, threads: usize, on: bool, parts: bool) -> State {
         State {
             ring,
             names,
             lock,
             threads,
             on,
+            parts,
             kinds: [const { Kind { takes: AtomicU32::new(0), taken: AtomicU32::new(0), ready: AtomicU32::new(0), begins: AtomicU32::new(0) } }; KINDS],
             since: Instant::now(),
             began: AtomicU64::new(0),
@@ -295,6 +307,9 @@ impl State {
     }
 
     fn name(&self, kind: usize) -> String {
+        if let Some(part) = PARTS.iter().find(|p| p.1 == kind) {
+            return part.2.into();
+        }
         self.names.iter().find(|(id, _)| *id as usize == kind).map_or_else(|| format!("job {kind}"), |(_, name)| name.to_string())
     }
 
@@ -313,7 +328,7 @@ impl State {
         Some(format!(
             "recording{}: {} frames of {:.0} jobs; all done {:.1} ms after the first was queued (half of the frames; 9 of 10 {:.1}, 99 of 100 {:.1}), and {:.1} ms until the \
              next frame's; last done: {}; the longest: {}",
-            if self.on { "" } else { " in the engine's order" },
+            if self.parts { " with the lighting in parts" } else if self.on { "" } else { " in the engine's order" },
             t.frames,
             t.jobs as f64 / f64::from(t.frames),
             t.within(50),
@@ -329,6 +344,16 @@ impl State {
 /// How the recording of the frames since the last time went, for the log.
 pub(crate) fn line() -> Option<String> {
     STATE.get()?.line()
+}
+
+/// `split.rs` has taken a job for this thread, which is recorded next.
+pub(super) fn announce(number: u32, part: u8) {
+    let Some(s) = STATE.get() else { return };
+    let kind = kind_of(number, part);
+    TOOK.set(s.kinds.get(kind).map(|k| {
+        k.taken.store(s.now(), Relaxed);
+        Took { kind, ahead: false }
+    }));
 }
 
 /// In place of the engine's `(job, record, number, index, count)`: a job is about to be queued, as the frame's `index`th.
@@ -366,20 +391,27 @@ extern "system" fn record(what: usize) -> u64 {
 
 /// # Safety
 /// See [`super::install`].
-pub(super) unsafe fn install(base: usize, hooks: &'static Hooks) -> Result<(), String> {
+/// `parts`: `split.rs` orders them, and has the place where a thread takes one.
+pub(super) unsafe fn install(base: usize, hooks: &'static Hooks, parts: bool) -> Result<(), String> {
     const WHAT: &str = "the recording jobs' order";
     let phases = super::known(hooks.render_phases.as_ref(), WHAT)?;
     let ring = &phases.ring;
-    let on = std::env::var("LARP_PC_JOB_ORDER").map_or(true, |v| v.trim() != "0");
+    let on = !parts && std::env::var("LARP_PC_JOB_ORDER").map_or(true, |v| v.trim() != "0");
     let to = i32::from_le_bytes(ring.take.bytes[1..].try_into().expect("four bytes"));
     let lock = (base + ring.take.rva + 5).wrapping_add_signed(to as isize);
-    let _ = STATE.set(State::new(ring, phases.names, lock, base + ring.threads, on));
+    let _ = STATE.set(State::new(ring, phases.names, lock, base + ring.threads, on, parts));
     // SAFETY (all of it): by contract; ours take and give what the engine's do.
     unsafe {
         super::before(base, &phases.invoke, record as *const () as usize, &RECORD, WHAT)?;
         super::before(base, &ring.task_init, made as *const () as usize, &MADE, WHAT)?;
-        larp_loader::call_site(base + ring.take.rva, &ring.take.bytes, lock_to_take as *const () as usize)
-            .map_err(|e| format!("the engine: {WHAT} at +{:#x}: {e}", ring.take.rva))?;
+        if !parts {
+            larp_loader::call_site(base + ring.take.rva, &ring.take.bytes, lock_to_take as *const () as usize)
+                .map_err(|e| format!("the engine: {WHAT} at +{:#x}: {e}", ring.take.rva))?;
+        }
+    }
+    if parts {
+        tracing::info!("the engine: the lighting is recorded in parts, which comes with an order of jobs of its own");
+        return Ok(());
     }
     tracing::info!("the engine: {}", if on { "the longest recording jobs go first" } else { "its recording jobs keep their order" });
     Ok(())
@@ -456,6 +488,14 @@ mod tests {
     }
 
     #[test]
+    fn the_lightings_parts_are_told_apart() {
+        assert_eq!((kind_of(1, 0), kind_of(1, 4), kind_of(70, 0)), (1, 1, 70));
+        let mut kinds = [1, 5, 2, 3].map(|part| kind_of(1, part));
+        kinds.sort();
+        assert_eq!(kinds, [252, 253, 254, 255]);
+    }
+
+    #[test]
     fn when_a_job_can_begin_is_learnt() {
         assert_eq!(ready_at(0, 100, 150), 0, "it began when it was taken: no reason to think it has to wait");
         assert_eq!(ready_at(0, 100, 4_100), 4_100, "its thread stood for 4 ms");
@@ -491,7 +531,7 @@ mod tests {
         fn new(read: u32, on: bool) -> Ring {
             let phases = super::super::places().unwrap().render_phases.as_ref().unwrap();
             let threads = Box::leak(Box::new(8u32));
-            let state = State::new(&phases.ring, phases.names, 0, std::ptr::from_ref(threads) as usize, on);
+            let state = State::new(&phases.ring, phases.names, 0, std::ptr::from_ref(threads) as usize, on, false);
             let mut ring = Ring { words: vec![0; phases.ring.len + 8], jobs: Vec::new(), state };
             ring.set(phases.ring.read_at, read);
             ring

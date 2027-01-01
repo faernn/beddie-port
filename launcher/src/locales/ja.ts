@@ -587,6 +587,8 @@ export default {
   "For cards with 10 GB or more. Both engines use free video memory and RAM for more detailed textures and smoother driving. The Console look also gets settings modeled on the PS5 Pro: choose it again on Play after switching. Not measured yet.": "10 GB 以上のカード向けです。どちらのエンジンも空いているビデオメモリと RAM を使い、テクスチャをより細かく、走行をより滑らかにします。「コンソール」の画質にも PS5 Pro を参考にした設定が入ります。切り替えた後、プレイ画面で選び直してください。まだ測定していません。",
   "Clean Picture (Experimental)": "クリアな画面（試験的）",
   "Removes darker corners and edges, the texture over the picture, lens flares and focus blur, in both engines. Cutscenes lose their focus blur too. Anything you set yourself under Graphics stays. Works from the next start.": "どちらのエンジンでも、画面の隅と端の暗さ、画面に重なるテクスチャ、レンズフレア、ピントのぼけをなくします。カットシーンのぼけもなくなります。グラフィックで自分で設定した項目は変わりません。次回の起動から有効です。",
+  "Processor Boost (Experimental)": "プロセッサの高速化（試験的）",
+  "For Beddie Native. Splits the longest job of each frame across several processor threads and cuts short waits. May raise the frame rate when the processor is the limit. Turn it off if lighting looks wrong. Not measured yet. Works from the next start.": "Beddie Native 用です。各フレームで最も長い処理を複数のプロセッサスレッドに分け、短い待ち時間を減らします。プロセッサが限界のとき、フレームレートが上がる可能性があります。ライティングがおかしく見える場合はオフにしてください。まだ計測していません。次回の起動から有効です。",
   "Only for graphics cards with 10 GB or more.": "10 GB 以上のグラフィックカード専用です。",
   "Restores missing rain in free roam on build 1.0.2.1. Missions and cutscenes keep their own weather.": "ビルド 1.0.2.1 のフリーロームで雨が降らない問題を修正します。ミッションやカットシーンの天候は変わりません。",
   "Rain Fix override (F10)": "雨の修正の上書き (F10)",

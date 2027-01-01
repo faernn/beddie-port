@@ -65,3 +65,8 @@
 - **Siyah kareler düzeltmesi alınmadı:** Darner'ın düzeltmesi oyun programının kod sözcüklerini değiştiriyor. O program elimizde yok; kendimiz yazamayız, onunkini kopyalamak da kurala aykırı.
 - **Klasikte büyük havuz RAM'e bağlı:** Native'den farklı olarak havuz PC belleğinde duruyor. 16 GB RAM'de büyütmek takılma yapardı.
 - **Klasikte 6/8 GB modu, kapalı duran iki kuralı açıyor:** `LARP_STREAM_SPEED_RULE=soft` ve `LARP_STREAM_STANDING`. Mod dışında ikisi de kapalı kalır. 10 GB altı kartta yeni kurulum bu modla başladığı için bu parçalar orada da açık gelir.
+- **İşlemci hızlandırma kapalı gelir:** Kullanıcının günlüğünde ışıklandırma tek iş parçacığında 18,75 ms, bütün kayıt 20,6 ms sürüyor; bölmenin yeri belli. Ama bölünmüş hali Native'in çizicisiyle kimse görmedi, ışıklarda hata çıkabilir. Tequila'nın tek ölçümünde kazanç 0,7 ms'ydi, kendi notlarında "sonuç değil" diyor.
+- **Parçaların birbirini bekletmesi:** Tequila'da parçalar ortak asenkron bağlamları kapıyordu. Bizde beş iş parçacığının her birinin kendi bağlamı var, düzeltilecek bir şey yok; kod eklenmedi.
+- **Altı kayıt iş parçacığı yapılmadı:** 4P+4E işlemcide altıncısı yavaş çekirdeğe düşebilir ve asenkron hesaplamayı kapatır.
+- **Ana iş parçacığının bakışı:** Fikir Tequila 1.1.0'dan, kural bizim: her bekleme yerinin bir güven puanı var, bakış boşa çıktıkça düşer, sıfırda 32 beklemede bir denenir.
+- **`beddie-native` Native'e `Cargo.toml` ile bağlandı:** Native'in kilit dosyası gölgelendirici önbelleğinin kimliğinde değil; kökteki ise öyle, orada yol ile bağlama sürüyor.

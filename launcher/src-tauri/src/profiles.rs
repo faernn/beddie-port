@@ -158,6 +158,7 @@ fn portable_launch(json: &str) -> Result<LaunchOptions> {
         "smallCard",
         "largeCard",
         "cleanPicture",
+        "fastCpu",
     ] {
         fields.remove(local_key);
     }
@@ -502,7 +503,7 @@ pub(crate) fn export(config: Config, path: &Path) -> Result<()> {
     })?;
     // Older launchers reject unknown keys even when set to local defaults.
     if let Some(launch) = file["launch"].as_object_mut() {
-        for key in ["steadierSound", "gpuCrashAuto", "gameDisplay", "gameDisplayName", "smallCard", "largeCard", "cleanPicture"] {
+        for key in ["steadierSound", "gpuCrashAuto", "gameDisplay", "gameDisplayName", "smallCard", "largeCard", "cleanPicture", "fastCpu"] {
             launch.remove(key);
         }
         if launch.get("rrPreset").and_then(Value::as_str) == Some("auto") {
@@ -849,7 +850,7 @@ mod tests {
         let file: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
         assert_eq!(file["name"], "Default");
         let mut launch = serde_json::to_value(crate::config::LaunchOptions::default()).unwrap();
-        for key in ["steadierSound", "gpuCrashAuto", "gameDisplay", "gameDisplayName", "smallCard", "largeCard", "cleanPicture"] {
+        for key in ["steadierSound", "gpuCrashAuto", "gameDisplay", "gameDisplayName", "smallCard", "largeCard", "cleanPicture", "fastCpu"] {
             assert!(launch.as_object_mut().unwrap().remove(key).is_some());
         }
         assert_eq!(launch.as_object_mut().unwrap().remove("rrPreset").unwrap(), "auto");

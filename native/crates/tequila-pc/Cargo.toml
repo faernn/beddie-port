@@ -19,6 +19,7 @@ larp-game.workspace = true
 larp-loader.workspace = true
 larp-modman.workspace = true
 larp-overlay = { path = "../../../crates/larp-overlay" }
+beddie-native = { path = "../../../beddie-native" }
 larp-pe.workspace = true
 memchr.workspace = true
 tracing.workspace = true

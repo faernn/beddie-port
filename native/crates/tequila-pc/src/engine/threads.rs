@@ -905,7 +905,12 @@ pub fn recording_threads(base: usize) {
         return;
     };
     // Eight at most: a recording thread's context takes a bit of a byte.
-    let Some(threads) = asked((BUILT + s.added.len().min(larp_loader::MAX_ADDED)).min(8)) else { return };
+    let Some(threads) = asked((BUILT + s.added.len().min(larp_loader::MAX_ADDED)).min(8)) else {
+        if super::split::wanted() {
+            split_on_own_threads(s, base);
+        }
+        return;
+    };
     let added = &s.added[..threads - BUILT];
     let Some(tls) = larp_loader::title_tls_index() else {
         tracing::warn!("recording threads: the title's TLS index is not known; the title keeps its {BUILT}");
@@ -949,6 +954,22 @@ pub fn recording_threads(base: usize) {
             }
         }
         Err(e) => tracing::warn!("recording threads: {e}; the title keeps its {BUILT}"),
+    }
+}
+
+/// The lighting's job is cut up for the title's own threads, which stay as they are: all it takes is to stand around the function that queues a
+/// frame's jobs. (Each of the five keeps its own context for asynchronous compute, so the parts take none from each other.)
+fn split_on_own_threads(s: &'static Subrender, base: usize) {
+    // SAFETY: the table is for this exact image, mapped at `base`, of which nothing runs yet; the detour decodes the function it is placed in.
+    let placed = unsafe {
+        match larp_loader::function_ends(base, &[s.run_phases as u32]).first().copied().flatten() {
+            Some(end) => larp_loader::detour_found(base + s.run_phases, base + end as usize, run_phases as *const () as usize, &RUN_PHASES).map_err(|e| e.to_string()),
+            None => Err("no function of the image".into()),
+        }
+    };
+    match placed {
+        Ok(()) => super::split::install(crate::title::BUILD, s, base, BUILT),
+        Err(e) => tracing::warn!("recording threads: the lighting stays in one: title+{:#x}: {e}", s.run_phases),
     }
 }
 

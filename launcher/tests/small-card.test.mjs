@@ -8,7 +8,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 test('the 6/8 GB mode has a row, and no look sets it or is undone by it', () => {
   assert.equal(launchFields.find(f => f.key === 'smallCard')?.control, 'toggle')
   assert.ok(![...worldFields, ...graphicsTabFields, ...advancedEngineFields, ...postfxFields, ...upscalingTabFields].includes('smallCard'))
-  assert.match(read('../src/pages/settings/sections.ts'), /quality: \[\.\.\.worldFields, 'smallCard', 'largeCard', 'cleanPicture'\]/)
+  assert.match(read('../src/pages/settings/sections.ts'), /quality: \[\.\.\.worldFields, 'smallCard', 'largeCard', 'cleanPicture', 'fastCpu'\]/)
 })
 
 test('large cards are not offered the 6/8 GB mode, but can always switch it off', () => {
@@ -39,8 +39,8 @@ test('the mode for large cards has a row, is only for them, and can always be sw
   }
 })
 
-test('the clean picture has a row and its words in every language', () => {
-  const field = launchFields.find(f => f.key === 'cleanPicture')
+for (const key of ['cleanPicture', 'fastCpu']) test(`${key} has a row and its words in every language`, () => {
+  const field = launchFields.find(f => f.key === key)
   assert.equal(field?.control, 'toggle')
   for (const file of readdirSync(new URL('../src/locales/', import.meta.url)).filter(name => name.endsWith('.ts'))) {
     const text = read(`../src/locales/${file}`)

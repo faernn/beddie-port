@@ -22,6 +22,7 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 - [x] Beddie Fluxer düğmesi beş sayfanın hepsinde
 - [x] Hazırlık ekranı yeni tasarımda: Oyna düğmesi ilerleme çubuğuna dönüşür, üstünde kalan süre, geçen süre ve shader sayısı
 - [x] Native 6/8 GB için bir tur daha (`TUR-9.md`): önceden sezme, eksik kadar geri çekilme, daha sıkı doku blokları
+- [x] "İşlemci hızlandırma (deneysel)" (`fastCpu`, `LARP_BEDDIE_FAST_CPU=1`), yalnız Native, varsayılan kapalı; oyunda denenmedi. Sıradaki: aynı ayarlarla kapalı ve açık iki Portwatch testi, günlükte `recording` satırları
 - [x] "Temiz görüntü (deneysel)" (`cleanPicture`, `LARP_BEDDIE_CLEAN_PICTURE=1`), iki motorda, varsayılan kapalı; oyunda denenmedi
 - [x] Klasik motorda 6/8 GB ve 12 GB modlarının yeni parçaları (`beddie-native/src/modes.rs`); oyunda denenmedi
 - [ ] Panjur arkasındaki camlarda siyah kareler: oyunun o gölgelendiricisi elde olmadan yazılamıyor

@@ -64,6 +64,7 @@ export interface LaunchOptions {
   smallCard: boolean
   largeCard: boolean
   cleanPicture: boolean
+  fastCpu: boolean
   weatherFix: boolean
   rainFix: boolean
   gpuCrashDiagnostics: boolean

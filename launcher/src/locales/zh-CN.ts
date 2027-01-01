@@ -657,6 +657,8 @@ export default {
   "For cards with 10 GB or more. Both engines use free video memory and RAM for more detailed textures and smoother driving. The Console look also gets settings modeled on the PS5 Pro: choose it again on Play after switching. Not measured yet.": "适用于 10 GB 及以上的显卡。两种引擎都会利用空闲的显存和内存，让纹理更精细、驾驶更流畅。“主机”画面方案也会采用参考 PS5 Pro 的设置：切换后请在开始页面重新选择该方案。尚未测量。",
   "Clean Picture (Experimental)": "干净画面（实验性）",
   "Removes darker corners and edges, the texture over the picture, lens flares and focus blur, in both engines. Cutscenes lose their focus blur too. Anything you set yourself under Graphics stays. Works from the next start.": "在两种引擎中去除画面暗角和暗边、覆盖在画面上的纹理、镜头光晕和对焦模糊，过场动画中也没有对焦模糊。你在图形设置中自行选择的项目保持不变。下次启动游戏时生效。",
+  "Processor Boost (Experimental)": "处理器加速（实验性）",
+  "For Beddie Native. Splits the longest job of each frame across several processor threads and cuts short waits. May raise the frame rate when the processor is the limit. Turn it off if lighting looks wrong. Not measured yet. Works from the next start.": "用于 Beddie Native。把每帧最长的任务分给多个处理器线程，并减少短暂等待。处理器成为瓶颈时可能提高帧率。如果光照看起来不对，请关闭。尚未测量。下次启动游戏时生效。",
   "Only for graphics cards with 10 GB or more.": "仅适用于 10 GB 及以上的显卡。",
   "Restores missing rain in free roam on build 1.0.2.1. Missions and cutscenes keep their own weather.": "修复 1.0.2.1 版本中自由探索时本应下雨却没有雨的问题。任务和过场动画的天气保持不变。",
   "Rain Fix override (F10)": "覆盖降雨修复设置（F10）",

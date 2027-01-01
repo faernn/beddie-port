@@ -242,6 +242,12 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
+    key: 'fastCpu',
+    label: 'Processor Boost (Experimental)',
+    description: 'For Beddie Native. Splits the longest job of each frame across several processor threads and cuts short waits. May raise the frame rate when the processor is the limit. Turn it off if lighting looks wrong. Not measured yet. Works from the next start.',
+    control: 'toggle',
+  },
+  {
     key: 'asyncCompute',
     label: 'Async Compute Queue',
     description: 'Can improve smoothness. Turn off if your graphics driver crashes.',

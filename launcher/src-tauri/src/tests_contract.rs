@@ -93,7 +93,7 @@ fn empty_config_has_the_windows_wire_defaults() {
             "gpuCrashDiagnostics": false, "gpuCrashAuto": true,
             "dsInput": "auto", "dsTriggers": true, "dsTriggerStrength": "strong",
             "dsLightbar": "dynamic", "dsHaptics": true, "dstorageCacheGb": null,
-            "useMfgUnlocker": true, "mfgUnlocker": "", "safeStart": false, "smallCard": false, "largeCard": false, "cleanPicture": false
+            "useMfgUnlocker": true, "mfgUnlocker": "", "safeStart": false, "smallCard": false, "largeCard": false, "cleanPicture": false, "fastCpu": false
         }
     }"#,
     )

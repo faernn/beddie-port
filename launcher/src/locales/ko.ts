@@ -662,6 +662,8 @@ export default {
   "For cards with 10 GB or more. Both engines use free video memory and RAM for more detailed textures and smoother driving. The Console look also gets settings modeled on the PS5 Pro: choose it again on Play after switching. Not measured yet.": "10GB 이상인 카드용입니다. 두 엔진 모두 남는 비디오 메모리와 RAM을 사용해 텍스처를 더 세밀하게, 주행을 더 부드럽게 합니다. 콘솔 화면 설정에도 PS5 Pro를 참고한 설정이 적용됩니다. 전환한 뒤 플레이에서 다시 선택하세요. 아직 측정하지 않았습니다.",
   "Clean Picture (Experimental)": "깨끗한 화면(실험적)",
   "Removes darker corners and edges, the texture over the picture, lens flares and focus blur, in both engines. Cutscenes lose their focus blur too. Anything you set yourself under Graphics stays. Works from the next start.": "두 엔진에서 화면 모서리와 가장자리의 어두움, 화면 위 텍스처, 렌즈 플레어, 초점 흐림을 없앱니다. 컷신의 초점 흐림도 사라집니다. 그래픽에서 직접 설정한 항목은 그대로 유지됩니다. 다음 실행부터 적용됩니다.",
+  "Processor Boost (Experimental)": "프로세서 가속(실험적)",
+  "For Beddie Native. Splits the longest job of each frame across several processor threads and cuts short waits. May raise the frame rate when the processor is the limit. Turn it off if lighting looks wrong. Not measured yet. Works from the next start.": "Beddie Native용입니다. 매 프레임에서 가장 긴 작업을 여러 프로세서 스레드에 나누고 짧은 대기를 줄입니다. 프로세서가 한계일 때 프레임 속도가 오를 수 있습니다. 조명이 이상하게 보이면 끄세요. 아직 측정하지 않았습니다. 다음 실행부터 적용됩니다.",
   "Only for graphics cards with 10 GB or more.": "10GB 이상인 그래픽 카드 전용입니다.",
   "Restores missing rain in free roam on build 1.0.2.1. Missions and cutscenes keep their own weather.": "빌드 1.0.2.1에서 자유 탐험 중 비가 내리지 않는 문제를 수정합니다. 임무와 컷신의 날씨는 그대로 유지됩니다.",
   "Rain Fix override (F10)": "비 효과 수정 설정 재정의 (F10)",

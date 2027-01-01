@@ -234,6 +234,10 @@ mod native_launch_tests {
         config.launch.clean_picture = true;
         assert_eq!(value(&of(&config), "LARP_BEDDIE_CLEAN_PICTURE"), Some("1".as_ref()));
         config.launch.clean_picture = false;
+        assert_eq!(value(&of(&config), "LARP_BEDDIE_FAST_CPU"), None);
+        config.launch.fast_cpu = true;
+        assert_eq!(value(&of(&config), "LARP_BEDDIE_FAST_CPU"), Some("1".as_ref()));
+        config.launch.fast_cpu = false;
 
         // Without the rest, the choice of mods still goes along.
         let given = native_launch_of(&config, None, Err(anyhow::anyhow!("no folder")));
@@ -738,6 +742,11 @@ fn build_for_adapter(
     let by_hand = ctx.inherited(CLEAN).is_some() || (cfg!(windows) && std::env::var_os(CLEAN).is_some());
     if kind == Kind::Play && launch.clean_picture && !by_hand {
         child.env(CLEAN, "1");
+    }
+    const FAST_CPU: &str = "LARP_BEDDIE_FAST_CPU";
+    let by_hand = ctx.inherited(FAST_CPU).is_some() || (cfg!(windows) && std::env::var_os(FAST_CPU).is_some());
+    if kind == Kind::Play && launch.fast_cpu && !by_hand {
+        child.env(FAST_CPU, "1");
     }
     let by_hand = ctx.inherited("LARP_LARGE_CARD").is_some() || (cfg!(windows) && std::env::var_os("LARP_LARGE_CARD").is_some());
     if kind == Kind::Play && launch.large_card && !by_hand {

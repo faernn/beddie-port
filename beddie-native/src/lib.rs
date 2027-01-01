@@ -10,6 +10,7 @@
 
 pub mod again;
 pub mod cores;
+pub mod cpu;
 pub mod finer;
 pub mod forecast;
 pub mod keep;

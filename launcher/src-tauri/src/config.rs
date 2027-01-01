@@ -146,6 +146,9 @@ pub struct LaunchOptions {
     /// Nothing laid over the whole picture: darker corners and edges, a texture,
     /// lens flares, focus blur. Off until it is seen in play.
     pub clean_picture: bool,
+    /// Beddie Native shares a frame's work out better among the processor's
+    /// threads. Off until it is seen in play.
+    pub fast_cpu: bool,
 }
 
 /// Anything but a string reads as empty instead of failing the whole file.
@@ -176,6 +179,7 @@ impl LaunchOptions {
             small_card: defaults.small_card,
             large_card: defaults.large_card,
             clean_picture: defaults.clean_picture,
+            fast_cpu: defaults.fast_cpu,
             ..self.clone()
         }
     }
@@ -200,6 +204,7 @@ impl LaunchOptions {
             small_card: local.small_card,
             large_card: local.large_card,
             clean_picture: local.clean_picture,
+            fast_cpu: local.fast_cpu,
             ..self.clone()
         }
     }
@@ -256,6 +261,7 @@ impl Default for LaunchOptions {
             small_card: false,
             large_card: false,
             clean_picture: false,
+            fast_cpu: false,
         }
     }
 }

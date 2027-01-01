@@ -1,4 +1,4 @@
-//! The lighting's recording job in up to four, each on a thread of its own (`LARP_LIGHTING_SPLIT=1`; off here).
+//! The lighting's recording job in up to four, each on a thread of its own (`LARP_LIGHTING_SPLIT=1`, or the launcher's faster processor mode; else off).
 //!
 //! It is by far the longest of a frame's jobs, and with it first (`order.rs`) a frame can be recorded no faster than this one. Here it is cut at places
 //! where no pass is open, its parts go into the ring one behind the other, so the card runs them as before, and each waits for what it reads of the
@@ -26,11 +26,15 @@ pub(super) fn active() -> bool {
 }
 
 pub(super) fn wanted() -> bool {
-    asked_for(std::env::var("LARP_LIGHTING_SPLIT").ok().as_deref())
+    asked_for(std::env::var("LARP_LIGHTING_SPLIT").ok().as_deref(), beddie_native::cpu::fast())
 }
 
-fn asked_for(value: Option<&str>) -> bool {
-    value.is_some_and(|v| ["1", "on", "true", "yes"].iter().any(|on| v.trim().eq_ignore_ascii_case(on)))
+/// `fast`: the launcher's mode is on. What somebody says by name goes first.
+fn asked_for(value: Option<&str>, fast: bool) -> bool {
+    match value.map(str::trim).filter(|v| !v.is_empty()) {
+        Some(v) => ["1", "on", "true", "yes"].iter().any(|on| v.eq_ignore_ascii_case(on)),
+        None => fast,
+    }
 }
 
 /// Before the engine queues a frame's jobs (`list`).
@@ -3601,6 +3605,7 @@ extern "system" fn lpt_exec_task(task: usize, gctx: usize, async_ctx: usize) -> 
     let base = LPT_BASE.load(Ordering::Relaxed);
     let mut kind = ExecKind::default();
     let mut ema_slot: Option<usize> = None;
+    let mut number = None;
     if task != 0 && base != 0 {
         // SAFETY: `task` is a live record in `[0x9c3be60..]`; `[task]` is the phase object.
         unsafe {
@@ -3610,6 +3615,7 @@ extern "system" fn lpt_exec_task(task: usize, gctx: usize, async_ctx: usize) -> 
                 let pid = ((phase + 0x1C) as *const u32).read();
                 let fn_rva = fn_ptr.wrapping_sub(base);
                 kind = classify_exec_phase(phase, fn_rva, pid);
+                number = Some(pid);
                 if matches!(lpt_mode(), LptMode::Dynamic | LptMode::All) {
                     let seed = match (kind.light, kind.p11) {
                         (1, _) => PhaseSeedKind::LightA,
@@ -3684,6 +3690,9 @@ extern "system" fn lpt_exec_task(task: usize, gctx: usize, async_ctx: usize) -> 
 
     // SAFETY: `base + 0x43c4370` is `subrender_exec_task`.
     let exec: extern "system" fn(usize, usize, usize) -> u64 = unsafe { std::mem::transmute(base + 0x43C_4370) };
+    if let Some(number) = number {
+        super::order::announce(number, light_kind);
+    }
     let res = exec(task, gctx, async_ctx);
 
     let dt = if t0 != 0 { light_prof_now_us().saturating_sub(t0) } else { 0 };
@@ -4087,8 +4096,11 @@ mod tests {
 
     #[test]
     fn only_when_asked_for() {
-        assert!([Some("1"), Some(" On ")].into_iter().all(asked_for));
-        assert!(![None, Some(""), Some("0"), Some("off")].into_iter().any(asked_for));
+        for fast in [false, true] {
+            assert!([Some("1"), Some(" On ")].into_iter().all(|v| asked_for(v, fast)));
+            assert!(![Some("0"), Some("off")].into_iter().any(|v| asked_for(v, fast)));
+            assert!([None, Some("")].into_iter().all(|v| asked_for(v, fast) == fast));
+        }
     }
 
     #[test]
