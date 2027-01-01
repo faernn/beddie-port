@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://fluxer.gg/yPhZRkvX"><img src="../.github/assets/buttons/fluxer.svg" height="52" alt="Fluxer'da topluluğa katıl"></a>
+  <a href="https://fluxer.gg/oQR8xL3N"><img src="../.github/assets/buttons/fluxer.svg" height="52" alt="Fluxer'da topluluğa katıl"></a>
   <a href="https://x.com/beddieport"><img src="../.github/assets/buttons/x.svg" height="52" alt="X'te @beddieport, resmî hesap"></a>
 </p>
 

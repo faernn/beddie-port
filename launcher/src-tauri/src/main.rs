@@ -815,7 +815,7 @@ const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("releases", "https://git.gtahub.st/skuza/vodka/releases"),
     ("report-issue", diagnostics::ISSUE_URL),
     ("website", "https://vodka.build/"),
-    ("fluxer", "https://fluxer.gg/yPhZRkvX"),
+    ("fluxer", "https://fluxer.gg/oQR8xL3N"),
     ("portwatch", "https://portwatch-vi.xyz/lab/#report/beddie-port"),
     // The same form with Series S picked, which Beddie's recording is of.
     ("portwatch-series-s", "https://portwatch-vi.xyz/lab/#report/beddie-port/ss"),
