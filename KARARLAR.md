@@ -57,3 +57,4 @@
 - **RAM'in etkisi:** Native'in RAM önbelleği RAM'e göre zaten değişiyor. Tek yeni kural: 24 GB'tan az RAM'de Konsol görünümü önerilmez, Dengeli önerilir. Bu tahmin, ölçülmedi.
 - **`LARP_SMALL_CARD` klasik motorda:** Klasik motor bu değişkeni kullanmıyor ama gölgelendirici listesinin kimliğine katıyordu. Artık katılmıyor.
 - **Dokular her görünümde tam:** Kullanıcının isteği. Native'de karttaki doku miktarını zaten hedef (6 GB'ta 2600 MB) sınırlıyor. Klasik motorda 6 GB için oyuncular "2 seviye düşük olmazsa açılmıyor" demişti; orada denenmedi, sorun çıkarsa doku ayarı elle düşürülür.
+- **Eski doku önerisi:** 2.4.1 kart belleği dolunca önce dokuyu düşürüp bunu görünüme kaydediyordu. Dokular tam istendiği için o kayıttan yalnız doku siliniyor; FPS, kalabalık gibi öğrenilenler kalıyor. Yeni sürümde doku son çare olarak düşerse o kayıt tutuluyor.

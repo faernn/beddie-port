@@ -9,6 +9,12 @@
 
 **Launcher:** DLSS modelindeki "Varsayılan (K)" yazısı "Varsayılan (K / M)" oldu, çünkü karta ve kaliteye göre değişiyor (bütün diller).
 
+**Son inceleme:**
+- 2.4.1 ve öncesinde oyun sonrası önerinin düşürdüğü doku ayarı artık görünümlere geri gelmiyor. O önerinin diğer ayarları kalıyor.
+- "Bilgisayarın için seçilen ayarlar" penceresi görünümün kurduğu her şeyi gösteriyor: çözünürlük, kare oluşturucu, ışınlar, bulanıklık, Reflex ve diğerleri. Önceden gösterilmeyen bir ayar farklıyken de "Hepsi kullanılıyor" diyebiliyordu.
+- Konsol görünümü 4 ve daha az iş parçacıklı işlemcide kalabalığı %75 yerine %50 yapıyor, diğer görünümler gibi.
+- Native: DLSS'in okuduğu pozlama ve maskeler, ışın işlerinin yazdığı resimler ve ışın yapılarının boyutu da yeni bellek kurallarında sayılıyor. Bilinen bir hata değildi, önlem. Oyunda denenmedi.
+
 **Native `nvapi_cvv = on` satırını görmüyordu:** Launcher'ın kart denetimi ayarı `7952987A\storage\settings.ini` içinde arıyordu, Beddie'nin dosyası ise `7952987A\settings.ini`. Resizable BAR açık olan bir RTX 3080 bu yüzden klasik motora düşüyordu. Artık doğru dosya okunur, Portwatch'ın native kaydı da bu seçimi alır. Gerçek kartta denenmedi. 2.4.1'de geçici çözüm: `LARP_CVV=1` ortam değişkeni.
 
 **Native, Windows 10 ve 11 24H2 öncesinde:** Bu Windows'lar kart belleğini işlemciye yalnız program ister ve Geliştirici Modu açıksa verir (`D3D12GPUUploadHeapsOnUnsupportedOS`). Native artık ister. Kapalıysa mesaj Geliştirici Modu'nu söyler. NVIDIA sürücüsü `nvapi_cvv`'ye hayır derse (RTX 3080, Windows 10: `-104`) hata penceresi yerine klasik motor açılır. Windows 10'da denenmedi.

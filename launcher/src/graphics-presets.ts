@@ -46,7 +46,11 @@ const tuningKey = 'beddie.tuning'
 function tunings(): Partial<Record<LookId, Tuning>> {
   try {
     const saved = JSON.parse(localStorage.getItem(tuningKey) ?? 'null')
-    return saved?.card === tuningCard() && saved.looks ? saved.looks : {}
+    const looks: Partial<Record<LookId, Tuning>> = saved?.card === tuningCard() && saved.looks ? saved.looks : {}
+    // Until 2.4.1 textures were the first thing taken away. They are the last now,
+    // so what was learned then about them alone is not kept.
+    if (!saved?.texturesLast) for (const look of Object.values(looks)) delete look?.texture
+    return Object.fromEntries(Object.entries(looks).filter(([, look]) => look && Object.keys(look).length))
   } catch { return {} }
 }
 
@@ -56,7 +60,7 @@ function tuningCard(): string {
 
 function saveTuning(id: LookId, tuning: Tuning | undefined): void {
   const looks = { ...tunings(), [id]: tuning }
-  try { localStorage.setItem(tuningKey, JSON.stringify({ card: tuningCard(), looks })) } catch { /* the settings still apply */ }
+  try { localStorage.setItem(tuningKey, JSON.stringify({ card: tuningCard(), looks, texturesLast: true })) } catch { /* the settings still apply */ }
 }
 
 const lookLabels: Record<LookId, string> = { smooth: 'Smooth', balanced: 'Balanced', sharp: 'Sharp', console: 'Console' }

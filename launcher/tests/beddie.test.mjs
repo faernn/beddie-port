@@ -118,6 +118,7 @@ test('every PC has the console look, with a warning under 16 GB, of values the e
   assert.deepEqual([look.console, look.fps, look.frameGeneration, look.rayReconstruction], ['series-s', '30', '2x', 'on'])
   const strong = planConsole(pc('NVIDIA GeForce RTX 4090', 24))
   assert.deepEqual([strong.console, strong.fps], ['series-x', '40'])
+  assert.deepEqual([4, 8, 16].map(cores => planConsole(pc('NVIDIA GeForce RTX 4090', 24, { cores })).population), ['50%', '75%', '100%'])
   const engine = read('../../crates/larp-game/src/settings.rs')
   const levels = { QUALITY: ['low', 'medium', 'high', 'ultra'], SWITCH: ['off', 'on'] }
   for (const [key, value] of Object.entries(consoleSettings)) {

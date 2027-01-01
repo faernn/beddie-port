@@ -486,7 +486,9 @@ impl Recorder {
             }
             _ => (None, None, false),
         };
-        let tex = object.and_then(|object| textures.get(object)).ok_or_else(|| format!("{what} is not there"))?;
+        // (One of ours writes it as a program of the engine's would: it is on the card for that.)
+        let there = |object| textures.get(object).and_then(|t| if unordered { textures.to_be_written(object, t) } else { Some(t) });
+        let tex = object.and_then(there).ok_or_else(|| format!("{what} is not there"))?;
         let (words, part) = tex.view(words.as_ref(), unordered).ok_or_else(|| format!("{what} is a view that the card cannot have"))?;
         // (`D3D12_UAV_DIMENSION_TEXTURE2D` is the same number. Another order of the colours is a view our programs do not know.)
         let colours = match words[0] {

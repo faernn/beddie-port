@@ -184,7 +184,7 @@ export function planConsole(pc: Pc): LookPlan {
   return {
     id: 'console', console: roomy ? 'series-x' : 'series-s', provider, mode: 'quality',
     fps: roomy && gpuTier(pc.gpu) === 3 ? '40' : '30', frameGeneration: '2x',
-    texture: 'full', draw: '100%', population: !pc.cores || pc.cores > 8 ? '100%' : '75%',
+    texture: 'full', draw: '100%', population: !pc.cores || pc.cores > 8 ? '100%' : pc.cores > 4 ? '75%' : '50%',
     rays: 'default', blur: 'off', rayReconstruction: provider === 'dlss' ? 'on' : 'default',
   }
 }

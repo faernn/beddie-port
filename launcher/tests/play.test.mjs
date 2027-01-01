@@ -344,6 +344,13 @@ test('a suggestion stays with its look, can be undone, and never follows to anot
   s.applyTuning({ fps: '20' })
   s.hardware = { ...s.hardware, gpu: 'NVIDIA GeForce RTX 5060' }
   assert.ok(s.graphicsPresets().every(look => !look.tuned && look.settings.frame_rate !== '20'))
+  // What 2.4.1 and older learned about textures is forgotten, the rest stays.
+  saved.set('beddie.tuning', JSON.stringify({ card: `${s.hardware.gpu} ${s.hardware.vramBytes}`,
+    looks: { smooth: { texture: '2 levels down' }, balanced: { texture: '1 level down', fps: '20' } } }))
+  const [smooth, balanced] = s.graphicsPresets()
+  assert.deepEqual([smooth.tuned, smooth.settings.texture_detail, balanced.tuned, balanced.settings.texture_detail, balanced.settings.frame_rate],
+    [false, 'full', true, 'full', '20'])
+  saved.clear()
   // A player's own mix gets only the suggested settings.
   s.values = { upscaler_mode: 'quality', frame_rate: '60' }
   s.applyTuning({ fps: '30' })

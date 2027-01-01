@@ -92,6 +92,8 @@ Günlükten: 26,5 gerçek FPS, 11,6 uzun kare/dk (50 ms ve olağanın 1,5 katı 
 - [x] Deneme paketi kart süresini program program günlüğe yazar (`BEDDIE_TEST_TIMES` derlerken verilirse). Yayın paketinde kapalı.
 - [ ] Kısa gölgelendiriciler: 7 programdan 3'ü bizde zaten var (`117143a278e9a631`, `488b12f581b37bfc`, `2f03a2df10503cef`). Kalan 4'ü yazılmadı, gerekçesi `KARARLAR.md`'de.
 
+- [x] 2.4.1'den sonraki kod yeniden baştan sona okundu. Launcher'da üç hata düzeltildi (eski doku önerisi, eksik liste, Konsol'da kalabalık), Native'e üç önlem eklendi.
+
 ## Sıradaki adım
 Kullanıcı yeni paketle, doku hedefi 2600 iken en az 30 dakika oynar. Günlükte `forgotten ones`, `stayed at home`, DLSS modeli ve program başına kart süreleri okunur.
 

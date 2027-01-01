@@ -8,6 +8,8 @@ import { state } from './state'
 import { esc } from './ui'
 import './pc-plan.css'
 
+const FIRST = ['upscaler', 'upscaler_mode', 'frame_rate', 'frame_generation', 'texture_detail', 'draw_scale', 'crowd_density', 'traffic_density']
+
 type Row = { label: string; value: string; yours?: string }
 
 const gigabytes = (bytes: number | null | undefined): number | null => bytes ? bytes / 2 ** 30 : null
@@ -24,14 +26,19 @@ function planRows(): Row[] {
   const choice = (value: string): string => value === 'default' ? t('Auto') : formatChoiceLabel(value)
   const number = (value: number): string => value.toLocaleString(getLanguage())
   const megabytes = (value: number | null): string => value === null ? t('Default') : `${number(value)} MB`
+  const switched = (value: string): string => t(value === 'on' ? 'On' : 'Off')
+  const label = (key: string): string => t(state.definitions.get(key)?.label ?? key)
   const rows = [row(t('Console Profile'), look.launch.console!, launch.console, consoles)]
-  for (const key of ['upscaler', 'upscaler_mode', 'frame_rate', 'frame_generation', 'texture_detail', 'draw_scale', 'crowd_density', 'traffic_density']) {
-    const wanted = look.settings[key]
-    if (wanted) rows.push(row(t(state.definitions.get(key)?.label ?? key), wanted, settingValue(key), choice))
-  }
-  if (engine.smallCard) rows.push(row(t('6/8 GB mode'), 'on', launch.smallCard ? 'on' : 'off', value => t(value === 'on' ? 'On' : 'Off')))
+  const output = look.launch.resolution ?? launch.resolution
+  if (output !== 'default') rows.push(row(label('resolution'), output, launch.resolution, choice))
+  // All the look sets, so that "in use" means the whole of it: what players know best first.
+  const keys = [...new Set([...FIRST, ...Object.keys(look.settings)])].filter(key => look.settings[key])
+  rows.push(...keys.map(key => row(label(key), look.settings[key], settingValue(key), choice)))
+  if (look.launch.useMfgUnlocker) rows.push(row(t('Frame generation unlocker'), 'on', launch.useMfgUnlocker ? 'on' : 'off', switched))
+  if (engine.smallCard) rows.push(row(t('6/8 GB mode'), 'on', launch.smallCard ? 'on' : 'off', switched))
   const asked = launch.streamBudget
-  rows.push({ label: t('Texture memory (Native)'), value: megabytes(engine.textureMb),
+  // (Under Wine the engine goes by other numbers.)
+  if (!state.config.linux) rows.push({ label: t('Texture memory (Native)'), value: megabytes(engine.textureMb),
     ...(asked && asked !== engine.textureMb ? { yours: megabytes(asked) } : {}) })
   if (engine.cacheMb) {
     rows.push({ label: t('PC memory for textures (Native)'),
@@ -72,7 +79,7 @@ export function applyPcPlan(): void {
   const { launch } = state.config
   if (engine.smallCard) launch.smallCard = true
   // Empty, each engine takes its own: the native one the amount shown.
-  if (launch.streamBudget !== engine.textureMb) launch.streamBudget = null
+  if (!state.config.linux && launch.streamBudget !== engine.textureMb) launch.streamBudget = null
   el('pc-plan')?.hidePopover()
   applyGraphicsPreset(look.id) // saves the launch options too
 }

@@ -926,7 +926,7 @@ unsafe fn evaluate(r: &mut Recorder, name: usize, desc: *const u8) -> Result<(),
     let number = |offset: usize| unsafe { field::<f32>(desc, offset) };
     let texture = |offset: usize, what: &str| renderer.texture(at(offset), offset == 0x138).ok_or_else(|| format!("there is no {what} (object {:#x})", at(offset)));
     let (color, depth, vectors, out) = (texture(0x18, "picture")?, texture(0x48, "depth")?, texture(0x78, "movement")?, texture(0x138, "place for it")?);
-    let exposure = renderer.textures.get(at(0xA8));
+    let exposure = renderer.texture(at(0xA8), false);
     let (render, output) = (pair(0x178), pair(0x180));
     let numbers = Numbers {
         jitter: [number(0x168), number(0x16C)],
@@ -943,7 +943,7 @@ unsafe fn evaluate(r: &mut Recorder, name: usize, desc: *const u8) -> Result<(),
     // (Nought where the engine has no such mask.)
     let policy = Masks::now().wants();
     let wants = |i: usize| asked.other.is_some() || policy[i];
-    let mut masks = [(0, 0xD8), (1, 0x108)].map(|(i, offset)| if wants(i) { renderer.textures.get(at(offset)) } else { None });
+    let mut masks = [(0, 0xD8), (1, 0x108)].map(|(i, offset)| if wants(i) { renderer.texture(at(offset), false) } else { None });
     if asked.other.is_none() && masks[1].as_ref().is_some_and(|b| masks[0].as_ref().is_some_and(|a| a.id == b.id) || dlss_inputs::mask_format(b, render).is_none()) {
         masks[1] = None;
     }
