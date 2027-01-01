@@ -10,7 +10,7 @@ import { esc } from './ui'
 
 const KEY = 'beddie.portwatchInvite'
 /** Shorter games are often only a look at the settings. */
-export const LONG_ENOUGH = 10 * 60_000
+export const LONG_ENOUGH = 5 * 60_000
 const WEEK = 7 * 24 * 60 * 60_000
 
 interface Result { average: number; low: number }
