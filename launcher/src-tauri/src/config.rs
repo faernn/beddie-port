@@ -143,6 +143,9 @@ pub struct LaunchOptions {
     /// What the native engine does otherwise on a card of 10 GB and more, off
     /// until it is measured in play. This machine's own as well.
     pub large_card: bool,
+    /// Nothing laid over the whole picture: darker corners and edges, a texture,
+    /// lens flares, focus blur. Off until it is seen in play.
+    pub clean_picture: bool,
 }
 
 /// Anything but a string reads as empty instead of failing the whole file.
@@ -172,6 +175,7 @@ impl LaunchOptions {
             game_display_name: defaults.game_display_name,
             small_card: defaults.small_card,
             large_card: defaults.large_card,
+            clean_picture: defaults.clean_picture,
             ..self.clone()
         }
     }
@@ -195,6 +199,7 @@ impl LaunchOptions {
             game_display_name: local.game_display_name.clone(),
             small_card: local.small_card,
             large_card: local.large_card,
+            clean_picture: local.clean_picture,
             ..self.clone()
         }
     }
@@ -250,6 +255,7 @@ impl Default for LaunchOptions {
             safe_start: false,
             small_card: false,
             large_card: false,
+            clean_picture: false,
         }
     }
 }

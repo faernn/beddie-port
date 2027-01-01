@@ -22,6 +22,9 @@ Oturum kesilirse önce bu dosyayı, sonra `KARARLAR.md`'yi oku.
 - [x] Beddie Fluxer düğmesi beş sayfanın hepsinde
 - [x] Hazırlık ekranı yeni tasarımda: Oyna düğmesi ilerleme çubuğuna dönüşür, üstünde kalan süre, geçen süre ve shader sayısı
 - [x] Native 6/8 GB için bir tur daha (`TUR-9.md`): önceden sezme, eksik kadar geri çekilme, daha sıkı doku blokları
+- [x] "Temiz görüntü (deneysel)" (`cleanPicture`, `LARP_BEDDIE_CLEAN_PICTURE=1`), iki motorda, varsayılan kapalı; oyunda denenmedi
+- [x] Klasik motorda 6/8 GB ve 12 GB modlarının yeni parçaları (`beddie-native/src/modes.rs`); oyunda denenmedi
+- [ ] Panjur arkasındaki camlarda siyah kareler: oyunun o gölgelendiricisi elde olmadan yazılamıyor
 - [x] "12 GB ve üstü ekran kartı modu (deneysel)" (`LARP_LARGE_CARD=1`, `largeCard`), varsayılan kapalı; Konsol görünümü bu modda PS5 Pro ayarlarıyla. 12 GB ve üstü kartta denenmedi
 - [x] Launcher'da "6/8 GB ekran kartı modu (deneysel)" ayarı (Ayarlar > Kalite ve oyun dünyası), varsayılan kapalı
 - [x] Native'in kart denetimi oyunun Direct3D'siyle (RTX 3080 bildirimi; Windows 10'da denenmedi)

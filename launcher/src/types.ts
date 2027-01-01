@@ -63,6 +63,7 @@ export interface LaunchOptions {
   asyncCompute: boolean
   smallCard: boolean
   largeCard: boolean
+  cleanPicture: boolean
   weatherFix: boolean
   rainFix: boolean
   gpuCrashDiagnostics: boolean

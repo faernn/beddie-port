@@ -230,6 +230,10 @@ mod native_launch_tests {
         let given = of(&config);
         assert_eq!([value(&given, "LARP_LARGE_CARD"), value(&given, "LARP_SMALL_CARD")], [Some("1".as_ref()), None]);
         config.launch.large_card = false;
+        assert_eq!(value(&of(&config), "LARP_BEDDIE_CLEAN_PICTURE"), None);
+        config.launch.clean_picture = true;
+        assert_eq!(value(&of(&config), "LARP_BEDDIE_CLEAN_PICTURE"), Some("1".as_ref()));
+        config.launch.clean_picture = false;
 
         // Without the rest, the choice of mods still goes along.
         let given = native_launch_of(&config, None, Err(anyhow::anyhow!("no folder")));
@@ -729,6 +733,11 @@ fn build_for_adapter(
         small_card(&mut child, |key| {
             ctx.inherited(key).is_some() || (cfg!(windows) && std::env::var_os(key).is_some())
         });
+    }
+    const CLEAN: &str = "LARP_BEDDIE_CLEAN_PICTURE";
+    let by_hand = ctx.inherited(CLEAN).is_some() || (cfg!(windows) && std::env::var_os(CLEAN).is_some());
+    if kind == Kind::Play && launch.clean_picture && !by_hand {
+        child.env(CLEAN, "1");
     }
     let by_hand = ctx.inherited("LARP_LARGE_CARD").is_some() || (cfg!(windows) && std::env::var_os("LARP_LARGE_CARD").is_some());
     if kind == Kind::Play && launch.large_card && !by_hand {

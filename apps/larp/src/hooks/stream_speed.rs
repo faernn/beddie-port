@@ -2,6 +2,7 @@
 //! with other streaming policies and must stay untouched. Credit for the
 //! speed-limit idea goes to Jarvis-69 and the bogdy fork.
 
+use larp_gpu::beddie::modes;
 use larp_hle::modules::dstorage::score;
 use std::sync::OnceLock;
 
@@ -42,6 +43,11 @@ impl Rule {
         // the preceding soft upgrade and force another load on recovery.
         if self == Self::Soft { title.max(current) } else { title }
     }
+}
+
+/// The rule asked for, else the soft one in the launcher's modes for a graphics card.
+fn rule(asked: Option<&str>, mode: bool) -> Rule {
+    if mode && asked.is_none_or(|v| v.trim().is_empty()) { Rule::Soft } else { Rule::parse(asked) }
 }
 
 static MOTION: OnceLock<(usize, Rule)> = OnceLock::new();
@@ -89,7 +95,7 @@ extern "system" fn choose(wanted: u8, current: u8, object: usize) -> u32 {
 
 pub(super) fn install(hash: &str, base: usize) {
     let score_on = std::env::var("LARP_STREAM_SCORE").as_deref() == Ok("1");
-    let rule = Rule::parse(std::env::var("LARP_STREAM_SPEED_RULE").ok().as_deref());
+    let rule = rule(std::env::var("LARP_STREAM_SPEED_RULE").ok().as_deref(), modes::small() || modes::large());
     if !score_on && rule == Rule::Title { return; }
     let Some((f, m)) = larp_game::hooks::hooks(hash).and_then(|h| h.stream_speed.zip(h.mip_counts)) else {
         tracing::warn!("stream speed: unknown motion rule");
@@ -135,6 +141,12 @@ mod tests {
         assert!(!Rule::Off.applies(3, 0, || unreachable!()));
         assert!(!Rule::Soft.applies(3, 0, || false));
         assert!(Rule::Title.applies(3, 0, || true));
+    }
+
+    #[test]
+    fn the_modes_take_the_soft_rule_unless_one_is_named() {
+        assert_eq!([rule(None, true), rule(None, false)], [Rule::Soft, Rule::Title]);
+        assert_eq!([rule(Some("title"), true), rule(Some("off"), true), rule(Some("soft"), false)], [Rule::Title, Rule::Off, Rule::Soft]);
     }
 
     #[test]

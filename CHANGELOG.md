@@ -1,5 +1,14 @@
 ## Yayımlanmadı
 
+**Temiz görüntü (deneysel, kapalı gelir).** Ayarlar > Kalite ve oyun dünyası'nda, iki motorda da. Köşe ve kenar kararmasını, nişan ve hız kararmasını, ekran üstü dokusunu, mercek parlamasını ve odak bulanıklığını kaldırır. Oyunun sonraki açılışında geçerlidir, gölgelendiriciler yeniden hazırlanmaz. Grafik ayarlarında elle seçilen satır önce gelir. `LARP_BEDDIE_CLEAN_PICTURE=1` ile de açılır. Oyunda denenmedi.
+
+**Klasik motorda kenar kararması:** Satır kapatılınca gökyüzünde çıkabilen kare bloklar için, kararma artık oyunun onu hesapladığı yerde de kapatılıyor; bütün geçişler aynı değeri görüyor. Oyunda denenmedi.
+
+**Klasik motorda ekran kartı modları (deneysel).** Mod kapalıyken hiçbiri çalışmaz, hiçbiri oyunda ölçülmedi.
+- İki modda: hızlı sürüşte daha ayrıntılı dokular, kart sıkışınca veya okuma gecikince oyunun kendi kuralı (`LARP_STREAM_SPEED_RULE=title` kapatır). Boş RAM'de 1 GiB'a, 12 GB modunda 28 GiB ve üstü RAM ile 2 GiB'a kadar açılmış veri; 3 GiB her zaman boş bırakılır (`LARP_BEDDIE_WARM=0`).
+- 6/8 GB modunda: doku hedefi oyun sırasında izlenir, kart dolunca en çok dörtte biri kadar iner, yer açılınca geri çıkar. Oyuncunun seçtiği hedefin üstüne çıkmaz (`LARP_STREAM_STANDING=0`).
+- 12 GB ve üstü modunda: 16 GB kartta 9, 20 GB ve üstünde en çok 14 GiB doku havuzu. Havuz klasikte PC RAM'inde durduğu için en az 28 GiB RAM ister ve RAM'in sekizde birinden fazla büyümez. Kart dolunca oyunun kendi boyutuna iner (`LARP_BEDDIE_POOL=0`).
+
 **12 GB ve üstü ekran kartı modu (deneysel, kapalı gelir).** Ayarlar > Kalite ve oyun dünyası'nda. 10 GB ve üstü kartlarda açılır. Böyle bir kartta oyunda denenmedi.
 - Native, 6/8 GB modundan büyük kartta da işe yarayanlar: hızlı sürüşte dokular, yeni gölgelendirici için en çok 8 ms bekleme, okumaya yardım eden iş parçacıkları, boş RAM'de doku, aynı verinin tekrar gönderilmemesi; kart dolarsa da Windows'un taşıdıklarının sayılması, en son taşınacaklar, reddedilen dokunun yeniden istenmesi ve unutulan resimler. Değişkenleri aynı (`LARP_SMALL_READS` gibi).
 - Doku havuzu 16 GB kartta 8 yerine 9, 20 GB ve üstünde 12 yerine en çok 14 GiB (kartın yüzde 60'ını geçmez). 12 GB kart oyunun kendi 6,1 GiB'ında kalır. Kart dolarsa hedef en çok dörtte biri kadar iner, yer açılınca geri gelir (`LARP_SMALL_GIVE_WAY=0` kapatır).

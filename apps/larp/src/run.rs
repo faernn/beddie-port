@@ -413,6 +413,7 @@ pub fn run(
     unsafe { crate::batch_contexts::install(&hash, image.base()) };
     crate::hooks::population(&hash, image.base());
     crate::hooks::aim_vignette(&hash, image.base());
+    crate::hooks::clean_picture::install(&hash, image.base());
     // SAFETY: this image is mapped for the original hash, before any title thread starts.
     unsafe { gi_ultra::full_reflections(&hash, image.base()) };
     crate::hooks::letterbox(&hash, image.base(), image.info().size_of_image as usize);

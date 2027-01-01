@@ -13,6 +13,7 @@ pub mod cores;
 pub mod finer;
 pub mod forecast;
 pub mod keep;
+pub mod modes;
 pub mod rescale;
 pub mod steady;
 

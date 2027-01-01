@@ -966,13 +966,14 @@ pub fn output_size() -> Option<(u32, u32)> {
 /// file's at the start; kept at default and before the settings are loaded): for
 /// `apps/larp`'s patch before the title runs.
 pub fn screen_effect_kept(effect: ScreenEffect) -> bool {
+    screen_effect_said(effect).unwrap_or(true)
+}
+
+/// What the player said of one of them, by the variable or the file; nothing at default.
+pub fn screen_effect_said(effect: ScreenEffect) -> Option<bool> {
     let guard = state();
-    let Some(s) = guard.as_ref() else { return true };
-    s.opts
-        .iter()
-        .find(|o| o.def.target == Target::ScreenEffect(effect))
-        .and_then(Opt::written)
-        .is_none_or(|v| v >= 0.5)
+    let opt = guard.as_ref()?.opts.iter().find(|o| o.def.target == Target::ScreenEffect(effect))?;
+    opt.written().map(|v| v >= 0.5)
 }
 
 /// The title's settings manager is hooked: its apply always, its update's

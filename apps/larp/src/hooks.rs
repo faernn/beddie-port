@@ -59,6 +59,8 @@ const WATCHDOG_BUILD: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd
 
 mod watchdog_table;
 mod stream_speed;
+mod texture_job;
+pub mod clean_picture;
 
 /// #1889: the worker at +0x27efac enters the title's recursive lock. Its
 /// contended path at +0xa7c3ee loops immediately when +0x6180 cannot retain
@@ -2620,6 +2622,9 @@ extern "system" fn stream_band(d2: f32, thresholds: *const f32, n: u32, scale: f
 /// detail of the menu then takes effect. Call before the title runs.
 pub fn stream_band_choice(blake3_hex: &str, base: usize) {
     stream_speed::install(blake3_hex, base);
+    if larp_game::identify(blake3_hex).is_some() {
+        texture_job::install(base);
+    }
     const WITHOUT: &str = "the texture detail option does nothing";
     let Some(f) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.stream_band) else {
         tracing::warn!("hook: none for this build (tex_stream_band_from_thresholds): {WITHOUT}");
@@ -3106,7 +3111,7 @@ pub fn settings(blake3_hex: &str, base: usize) {
 /// git.gtahub.st/trustno1/Darner, release v2026.12.04.01), one of ZiZc3's VI-Patch effects.
 pub fn aim_vignette(blake3_hex: &str, base: usize) {
     use larp_game::settings::ScreenEffect;
-    if larp_hle::settings::screen_effect_kept(ScreenEffect::AimVignette) {
+    if clean_picture::kept(ScreenEffect::AimVignette) {
         return;
     }
     let Some(p) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.aim_vignette.as_ref()) else {

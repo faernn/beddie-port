@@ -785,6 +785,20 @@ fn total_ram_gib() -> Option<u64> {
     None
 }
 
+/// The PC's memory nobody uses now, in bytes.
+#[cfg(windows)]
+fn free_ram() -> Option<u64> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut mem = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    // SAFETY: as in `total_ram_gib`. What may still be committed counts as well.
+    (unsafe { GlobalMemoryStatusEx(&mut mem) } != 0).then_some(mem.ullAvailPhys.min(mem.ullAvailPageFile))
+}
+
+#[cfg(not(windows))]
+fn free_ram() -> Option<u64> {
+    None
+}
+
 /// Physical-RAM worker tiers matching `larp_gpu::pipeline::make::memory_cap`.
 ///
 /// RAM shared with pipeline compilation, staging and per-worker decode

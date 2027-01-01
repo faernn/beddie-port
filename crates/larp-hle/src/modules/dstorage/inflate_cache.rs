@@ -72,6 +72,19 @@ impl Shard {
         self.used += cost;
         self.data.insert(key, (value, false));
     }
+
+    /// Takes out the oldest until no more than `limit` bytes are held.
+    fn shrink(&mut self, limit: usize) -> Vec<Arc<Vec<u8>>> {
+        let mut gone = Vec::new();
+        while self.used > limit {
+            let Some(old) = self.order.pop_front() else { break };
+            if let Some((old, _)) = self.data.remove(&old) {
+                self.used -= old.capacity();
+                gone.push(old);
+            }
+        }
+        gone
+    }
 }
 
 /// The most a worker keeps in evicted buffers for its next outputs, beside
@@ -260,6 +273,49 @@ fn budget() -> usize {
     })
 }
 
+/// What each shard may hold beyond [`budget`], in memory of the PC's nobody uses
+/// (`larp_gpu::beddie::modes::warm`, `LARP_BEDDIE_WARM`; only in the launcher's modes
+/// for a graphics card). 0 unless it runs.
+static BEYOND: AtomicU64 = AtomicU64::new(0);
+
+/// [`budget`] and what free memory adds, looked at once a second.
+fn budget_now() -> usize {
+    use larp_gpu::beddie::modes;
+    static MOST: OnceLock<u64> = OnceLock::new();
+    static LOOKED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    let usual = budget();
+    // (A cache the player turned off stays off.)
+    let most = *MOST.get_or_init(|| match super::total_ram_gib() {
+        Some(ram) if usual != 0 && modes::either(modes::WARM) => modes::warm_most(ram, modes::large()),
+        _ => 0,
+    });
+    if most == 0 {
+        return usual;
+    }
+    if let Ok(mut looked) = LOOKED.try_lock()
+        && looked.is_none_or(|at| at.elapsed().as_secs() >= 1)
+        && let Some(free) = super::free_ram()
+    {
+        *looked = Some(std::time::Instant::now());
+        drop(looked);
+        let now = BEYOND.load(Relaxed) * SHARDS as u64;
+        let next = modes::warm(now, free, most);
+        BEYOND.store(next / SHARDS as u64, Relaxed);
+        if next < now {
+            shrink_to(usual + next as usize / SHARDS);
+        }
+    }
+    usual + BEYOND.load(Relaxed) as usize
+}
+
+/// Lets each shard go down to `limit` bytes, the oldest first; freed outside the locks.
+fn shrink_to(limit: usize) {
+    for shard in CACHE.get().into_iter().flatten() {
+        let gone = shard.lock().unwrap_or_else(|e| e.into_inner()).shrink(limit);
+        drop(gone);
+    }
+}
+
 static CACHE: OnceLock<[Mutex<Shard>; SHARDS]> = OnceLock::new();
 
 /// Give back disposable decoded blocks under resource pressure. In-flight
@@ -362,7 +418,7 @@ pub(super) struct Miss(Option<(Key, usize)>);
 /// handle. A new open always receives a fresh generation, even at the same
 /// path and object address. Memory sources can be overwritten between reads.
 pub(super) fn lookup(request: &Request) -> Lookup {
-    lookup_with_limit(request, if under_pressure() { 0 } else { budget() })
+    lookup_with_limit(request, if under_pressure() { 0 } else { budget_now() })
 }
 
 fn lookup_with_limit(request: &Request, limit: usize) -> Lookup {

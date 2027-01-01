@@ -814,19 +814,19 @@ fn standing_next(stands: u64, free: u64, used: u64, budget: u64, own: u64, asked
 /// most once every [`STAND_EVERY_MS`].
 /// Beddie: whether the standing target is on. **Default off** until the
 /// descent is verified in game (the review's word): `LARP_STREAM_STANDING=1`
-/// turns it on for trials.
+/// turns it on for trials, and so does the mode for cards of 6 and 8 GB.
 fn standing_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         std::env::var("LARP_STREAM_STANDING")
             .ok()
             .and_then(|v| v.trim().parse::<u8>().ok())
-            .map_or(false, |on| on != 0)
+            .map_or_else(crate::beddie::modes::small, |on| on != 0)
     })
 }
 
 fn restand_categories() {
-    if !standing_enabled() {
+    if !standing_enabled() || RAISED_FROM.load(Relaxed) != 0 {
         return;
     }
     let now = crate::host::now_ms() as i64;
@@ -841,10 +841,21 @@ fn restand_categories() {
         return;
     }
     let asked = ASKED_BASE.load(Ordering::Relaxed).max(1);
-    let stands = STANDS.load(Ordering::Relaxed).max(asked);
     let Some(f) = crate::cardmem::figures() else { return };
     let free = f.budget.saturating_sub(f.used);
-    let to = standing_next(stands, free, f.used, f.budget, own, asked);
+    let small = crate::beddie::modes::small();
+    let stands = match STANDS.load(Ordering::Relaxed) {
+        0 => asked,
+        stands if small => stands,
+        stands => stands.max(asked),
+    };
+    // In the mode for small cards it also gives way under the first guess while
+    // the card holds more than it may, and never goes above what the player asked for.
+    let most = if small && ASKED.load(Relaxed) != 0 { asked } else { own };
+    let to = small
+        .then(|| crate::beddie::modes::give_way(stands, asked, f.used, f.budget))
+        .flatten()
+        .unwrap_or_else(|| standing_next(stands, free, f.used, f.budget, most, asked));
     if to == stands {
         return;
     }
@@ -947,6 +958,75 @@ fn lower_categories() {
     );
 }
 
+/// Whether the title's job for textures can be told of a larger pool than its own
+/// (`apps/larp` `hooks/texture_job.rs`): without that the pool stays as it is.
+static CAN_RAISE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The title's own pool, where [`raise_pool`] made it larger; 0: it did not.
+static RAISED_FROM: AtomicU64 = AtomicU64::new(0);
+
+/// The title's job for textures is guarded ([`countable`]): the pool may be larger.
+pub fn allow_raise() {
+    CAN_RAISE.store(true, Relaxed);
+}
+
+/// The free bytes of the pool as the title's job for textures can count them: it keeps
+/// the free pages of 64 KiB in 16 bits with a sign, and brings nothing once they are
+/// below nought. Only for a pool made larger; else as they are.
+pub fn countable(free: u64) -> u64 {
+    if RAISED_FROM.load(Relaxed) == 0 { free } else { in_sixteen_bits(free) }
+}
+
+/// (Below nought, the pool holds more than it may: that the job has to see.)
+fn in_sixteen_bits(free: u64) -> u64 {
+    if (free as i64) <= 0 { free } else { free.min(0x7FFF << 16) }
+}
+
+/// Begins with a larger pool on a card of 16 GB or more in the mode for large cards
+/// (`crate::beddie::modes::pool`), each category with its part of it. The title's own
+/// size, if it did.
+fn raise_pool(arena: u64) -> Option<u64> {
+    RAISED_FROM.store(0, Relaxed);
+    if !CAN_RAISE.load(Relaxed) || ASKED.load(Relaxed) != 0 || ASKED_BASE.load(Ordering::Relaxed) != 0 {
+        return None;
+    }
+    let card = crate::host::host().map_or(0, |h| h.adapter_memory());
+    let ram = installed_memory().unwrap_or(0);
+    let t = title();
+    // SAFETY: init is paused; the title's pool budget and ten category budgets are live.
+    unsafe {
+        let own = (t.budget as *const u64).read_volatile();
+        let size = crate::beddie::modes::pool(own, card, ram, arena)?;
+        let native: [u64; CATEGORIES] = std::array::from_fn(|i| ((t.categories + i * 8) as *const u64).read_volatile());
+        let written = crate::beddie::rescale::larger(&native, own, size, CATEGORY_FLOOR, PAGE as u64);
+        for (i, &share) in written.iter().enumerate() {
+            ((t.categories + i * 8) as *mut u64).write_volatile(share);
+        }
+        (t.budget as *mut u64).write_volatile(size);
+        *STANDING.lock().unwrap_or_else(|e| e.into_inner()) = Some(Standing { native, written });
+        tracing::info!(from_mb = own >> 20, to_mb = size >> 20, "streamed memory: a larger pool (the mode for large cards)");
+        Some(own)
+    }
+}
+
+/// The categories follow a pool made larger when it shrinks and grows again.
+fn raised_categories(own: u64, to: u64) {
+    let mut g = STANDING.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(held) = g.as_mut() else { return };
+    let t = title();
+    let at = |i: usize| (t.categories + i * 8) as *mut u64;
+    // SAFETY: the title's ten live category budgets, each one aligned word.
+    if (0..CATEGORIES).any(|i| unsafe { at(i).read_volatile() } != held.written[i]) {
+        // The title set one itself: its values stay from now on.
+        *g = None;
+        return;
+    }
+    held.written = crate::beddie::rescale::larger(&held.native, own, to, CATEGORY_FLOOR, PAGE as u64);
+    for (i, &share) in held.written.iter().enumerate() {
+        // SAFETY: as above.
+        unsafe { at(i).write_volatile(share) };
+    }
+}
+
 /// Category protection adapted from larp-more-better v0.6.3 (GPL-3.0-or-later)
 /// on 2026-12-18. Keep small categories and this much of larger ones.
 const CATEGORY_FLOOR: u64 = 16 << 20;
@@ -1034,7 +1114,12 @@ pub fn open(base: usize, len: usize) {
     }
     drop(lifecycle);
     lower_categories();
-    elastic_arm(pages as u64 * PAGE as u64);
+    let arena = pages as u64 * PAGE as u64;
+    let own = raise_pool(arena);
+    elastic_arm(arena);
+    if let Some(own) = own {
+        RAISED_FROM.store(own, Relaxed);
+    }
     tracing::debug!(
         base = format_args!("{base:#x}"),
         len = format_args!("{:#x}", pages as usize * PAGE),
@@ -2836,6 +2921,9 @@ pub(crate) fn elastic_tick(card: u64, room: u64, target: u64, refused: u64) -> (
     if base == 0 || ARENA.arena().1 == 0 {
         return (None, false);
     }
+    // A pool we made larger goes back to the title's own size while the card is full.
+    let raised_from = RAISED_FROM.load(Relaxed);
+    let base = if raised_from != 0 && card > target { raised_from } else { base };
     let calm = if refused > 0 {
         ELASTIC_CALM_FRAMES.store(0, Relaxed);
         0
@@ -2854,7 +2942,11 @@ pub(crate) fn elastic_tick(card: u64, room: u64, target: u64, refused: u64) -> (
     if next(used, budget) == budget {
         return (None, held);
     }
-    (apply_elastic_step(&Locked::take(), next), held)
+    let moved = apply_elastic_step(&Locked::take(), next);
+    if let Some(to) = moved.filter(|_| raised_from != 0) {
+        raised_categories(raised_from, to);
+    }
+    (moved, held)
 }
 
 // The unlocked sample only avoids taking the lock on steady frames.
@@ -5493,6 +5585,15 @@ mod standing_tests {
         assert!(!unsafe { stand_categories(at, own, 2500 * M, &mut held) });
         // SAFETY: as above.
         assert_eq!(unsafe { (at as *const u64).read_volatile() }, 5 * M);
+    }
+
+    #[test]
+    fn free_bytes_fit_the_titles_count_of_pages() {
+        let pages = |free: u64| in_sixteen_bits(free) >> 16;
+        assert_eq!([pages(9 << 30), pages(1 << 30)], [0x7FFF, 1 << 14]);
+        assert!(i16::try_from(pages(14 << 30)).is_ok());
+        let over = (-5i64) as u64;
+        assert_eq!([in_sixteen_bits(over), in_sixteen_bits(0)], [over, 0]);
     }
 
     #[test]

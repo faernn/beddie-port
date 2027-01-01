@@ -349,6 +349,9 @@ pub fn load(path: PathBuf) {
     if crate::render::small_card::large(crate::render::card_memory()) {
         raw_as_the_launcher_says(&file, &mut opts);
     }
+    if std::env::var("LARP_BEDDIE_CLEAN_PICTURE").is_ok_and(|v| v.trim() == "1") {
+        clean_picture(&mut opts);
+    }
     let set = opts.iter().filter(|o| o.value().is_some());
     let (later, now): (Vec<_>, Vec<_>) = set.partition(|o| idle(o.def));
     let [now, later] = [now, later].map(|some| some.into_iter().filter_map(|o| Some((o.def.key, o.text(o.value()?)))).collect::<Vec<_>>());
@@ -383,6 +386,15 @@ pub(crate) fn off_after_loss(key: &str) {
     match std::fs::write(&path, key) {
         Ok(()) => tracing::warn!("settings: the run ends with {key} on, which may be why: the next start turns it off"),
         Err(e) => tracing::warn!("settings: the run ends with {key} on, which the next start does not know: {e}"),
+    }
+}
+
+/// The launcher's switch for a clean picture: what is laid over all of it is off, unless the player said otherwise of a row.
+fn clean_picture(opts: &mut [Opt]) {
+    const ROWS: [&str; 6] = ["vignette", "aim_vignette", "dark_edges", "screen_overlay", "lens_flare", "depth_of_field"];
+    for o in opts.iter_mut().filter(|o| ROWS.contains(&o.def.key) && o.value().is_none()) {
+        o.pick = choice(o.def, "off").flatten();
+        o.running = o.pick;
     }
 }
 
@@ -1272,6 +1284,17 @@ mod tests {
         let mut want: Vec<&str> = vec![];
         want.sort_by_key(|k| SETTINGS.iter().position(|s| s.key == *k));
         assert_eq!(missing, want);
+    }
+
+    #[test]
+    fn a_clean_picture_turns_off_what_the_player_left_at_default() {
+        let mut all = opts("[picture]\nvignette = on\n");
+        clean_picture(&mut all);
+        assert_eq!(opt(&mut all, "vignette").value(), Some(1.0));
+        for key in ["aim_vignette", "dark_edges", "screen_overlay", "lens_flare", "depth_of_field"] {
+            assert_eq!(opt(&mut all, key).value(), Some(0.0), "{key}");
+        }
+        assert_eq!(opt(&mut all, "heat_haze").value(), None);
     }
 
     #[test]

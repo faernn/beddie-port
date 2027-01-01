@@ -232,7 +232,13 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'largeCard',
     label: '12 GB and Larger Graphics Card Mode (Experimental)',
-    description: 'For cards with 10 GB or more. Beddie Native uses free video memory and RAM for more detailed textures and smoother driving. The Console look also gets settings modeled on the PS5 Pro: choose it again on Play after switching. Not measured yet.',
+    description: 'For cards with 10 GB or more. Both engines use free video memory and RAM for more detailed textures and smoother driving. The Console look also gets settings modeled on the PS5 Pro: choose it again on Play after switching. Not measured yet.',
+    control: 'toggle',
+  },
+  {
+    key: 'cleanPicture',
+    label: 'Clean Picture (Experimental)',
+    description: 'Removes darker corners and edges, the texture over the picture, lens flares and focus blur, in both engines. Cutscenes lose their focus blur too. Anything you set yourself under Graphics stays. Works from the next start.',
     control: 'toggle',
   },
   {

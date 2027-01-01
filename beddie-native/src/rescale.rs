@@ -6,7 +6,8 @@
 
 /// `native` budgets out of a pool of `own` bytes, brought to a pool of `to`.
 /// Budgets up to `floor` stay, larger ones never go below it, and all are
-/// whole `grain`s. With `to` at or above `own` they are the native ones.
+/// whole `grain`s. With `to` at or above `own` they are the native ones; for a
+/// pool made larger see [`larger`].
 pub fn shares<const N: usize>(native: &[u64; N], own: u64, to: u64, floor: u64, grain: u64) -> [u64; N] {
     if own == 0 || to == 0 || to >= own {
         return *native;
@@ -23,9 +24,28 @@ pub fn shares<const N: usize>(native: &[u64; N], own: u64, to: u64, floor: u64, 
     })
 }
 
+/// The same for a pool that grew from `own` to `to` bytes: each budget above
+/// `floor` by the same part. At or under `own`, the native ones.
+pub fn larger<const N: usize>(native: &[u64; N], own: u64, to: u64, floor: u64, grain: u64) -> [u64; N] {
+    if own == 0 || to <= own {
+        return *native;
+    }
+    native.map(|n| {
+        let share = (u128::from(n) * u128::from(to) / u128::from(own)) as u64;
+        if n <= floor { n } else { share - share % grain.max(1) }
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::shares;
+    use super::{larger, shares};
+
+    #[test]
+    fn a_larger_pool_makes_all_but_the_small_ones_larger() {
+        let of = |to: u64| larger(&NATIVE, 3000 * M, to * M, 16 * M, 64 << 10);
+        assert_eq!(of(4500), [8 * M, 600 * M, 1350 * M, 1800 * M]);
+        assert_eq!([of(3000), of(100)], [NATIVE; 2]);
+    }
 
     const M: u64 = 1 << 20;
     const NATIVE: [u64; 4] = [8 * M, 400 * M, 900 * M, 1200 * M];
